@@ -20,6 +20,7 @@ model User {
   twoFactorSecret  String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
+  profile          userProfile?
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
 }
@@ -48,3 +49,30 @@ model RefreshToken {
   @@index([userId])
   @@index([expiresAt])
 }
+//profile table 
+model userProfile{
+  id        String @id @default(cuid())
+  skills    String?
+  bio       String?
+  imageUrl  String?
+  name      String?
+  lastName  String?
+  email     String?
+  //teams table
+  created   DateTime @default(now())
+  updated   DateTime @updatedAt
+  id_user   String     @unique
+  auth      User @relation(fields: [id_user], references: [id], onDelete: Cascade)
+}
+
+model Teams{
+  id          String @id @default(cuid())
+  bio         String?
+  imageUrl    String?
+  created     DateTime @default(now())
+  updated     DateTime @updatedAt
+  adminUser   String @unique
+  // users       User[]
+
+}
+
