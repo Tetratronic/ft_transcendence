@@ -21,6 +21,7 @@ model User {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
   profile          userProfile?
+  Team             TeamMember?
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
 }
@@ -45,9 +46,10 @@ model RefreshToken {
   revokedAt DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  
   @@index([userId])
   @@index([expiresAt])
+
 }
 //profile table 
 model userProfile{
@@ -59,20 +61,38 @@ model userProfile{
   lastName  String?
   email     String?
   //teams table
-  created   DateTime @default(now())
-  updated   DateTime @updatedAt
-  id_user   String     @unique
+  created   DateTime    @default(now())
+  updated   DateTime    @updatedAt
+  id_user   String      @unique
+  
   auth      User @relation(fields: [id_user], references: [id], onDelete: Cascade)
+  @@index([id, id_user, imageUrl, name])
 }
-
+enum Role {
+  USER
+  OWNER
+  ADMIN
+}
+model TeamMember{
+  id      String    @id @default(cuid())
+  role    Role      @default(USER)
+  Teams   Teams[]    
+  User_id String    @unique
+  auth  User @relation(fields: [User_id], references: [id], onDelete: Cascade)
+}
 model Teams{
   id          String @id @default(cuid())
   bio         String?
+  name        String
   imageUrl    String?
   created     DateTime @default(now())
   updated     DateTime @updatedAt
-  adminUser   String @unique
+  Owner_id    String @unique
+  category    String
+  member      TeamMember[]
+  @@index([id])
+  @@unique([category, name])
   // users       User[]
-
+// category visibily
 }
 

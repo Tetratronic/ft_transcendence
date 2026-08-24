@@ -3,15 +3,19 @@ import { IsString, MaxLength, minLength, IsEmail } from "class-validator";
 export class CreateProfileDto {
  
     @IsString()
-    skills!: string;
+     @MaxLength(100)
+    skills: string | undefined;
+    @MaxLength(1000)
+    bio: string | undefined;
+    @MaxLength(1000)
+    imageUrl: string | undefined;
     @IsString()
-    bio!: string;
-    @IsString()
-    imageUrl!: string;
-    @IsString()
+    @MaxLength(40)
     name!: string;
     @IsString()
-    lastName!: string;
+    @MaxLength(40)
+    lastName: string | undefined;
     @IsEmail()
-    email!: string;
+    @MaxLength(40)
+    email: string | undefined;
 }

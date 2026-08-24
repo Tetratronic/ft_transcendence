@@ -15,14 +15,7 @@ import { AccessTokenPayload } from 'src/auth/jwt.strategy';
 // PATCH  /profile/me               → update your own profile
 // PATCH  /profile/me/avatar        → upload/update avatar image
 // DELETE /profile/me               → delete (soft-delete) your own profile
-// POST	/teams	Create a team (creator becomes owner automatically)
-// GET	/teams	List all teams (paginated)
-// GET	/teams/:id	Get one team's details
-// GET	/teams/:id/members	List members of a team
-// POST	/teams/:id/join	Join a team
-// POST	/teams/:id/leave	Leave a team
-// PATCH	/teams/:id	Update team (owner only)
-// DELETE	/teams/:id	Delete team (owner only)
+
 @Controller('profile')
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
