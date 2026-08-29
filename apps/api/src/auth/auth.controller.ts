@@ -59,6 +59,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Get('me')
   async me(@Req() request: Request & { user: AccessTokenPayload }) {
+ 
     const user = await this.authService.getCurrentUser(request.user.sub);
     if (!user) throw new UnauthorizedException();
     return user;

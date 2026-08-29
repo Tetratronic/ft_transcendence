@@ -20,8 +20,10 @@ model User {
   twoFactorSecret  String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
+  profile_id        String  
   profile          userProfile?
-  Team             TeamMember?
+  membership       TeamMember[]
+  Team             Teams[] @relation("Owner")
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
 }
@@ -51,21 +53,19 @@ model RefreshToken {
   @@index([expiresAt])
 
 }
-//profile table 
+
 model userProfile{
   id        String @id @default(cuid())
   skills    String?
   bio       String?
   imageUrl  String?
-  name      String?
+  name      String? 
   lastName  String?
   email     String?
-  //teams table
   created   DateTime    @default(now())
   updated   DateTime    @updatedAt
   id_user   String      @unique
-  
-  auth      User @relation(fields: [id_user], references: [id], onDelete: Cascade)
+  auth      User @relation( fields: [id_user], references: [id], onDelete: Cascade)
   @@index([id, id_user, imageUrl, name])
 }
 enum Role {
@@ -74,23 +74,30 @@ enum Role {
   ADMIN
 }
 model TeamMember{
-  id      String    @id @default(cuid())
-  role    Role      @default(USER)
-  Teams   Teams[]    
-  User_id String    @unique
-  auth  User @relation(fields: [User_id], references: [id], onDelete: Cascade)
+  id          String    @id @default(cuid())
+  role        Role      @default(USER)
+    
+  User_id     String    
+  team_id     String
+  team        Teams   @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  auth        User    @relation(fields: [User_id], references: [id], onDelete: Cascade)
+  @@unique([User_id, team_id])
+
 }
 model Teams{
   id          String @id @default(cuid())
   bio         String?
-  name        String
+  category    String?
+  name        String?
   imageUrl    String?
   created     DateTime @default(now())
   updated     DateTime @updatedAt
-  Owner_id    String @unique
-  category    String
+  Owner_id    String 
+  Owner       User @relation("Owner", fields: [Owner_id], references: [id])
   member      TeamMember[]
+  @@index([Owner_id])
   @@index([id])
+  @@index([name])
   @@unique([category, name])
   // users       User[]
 // category visibily

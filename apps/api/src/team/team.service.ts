@@ -1,26 +1,113 @@
 import { Injectable } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
+import { PrismaService } from '../prisma/prisma.service'
 
 @Injectable()
 export class TeamService {
-  create(createTeamDto: CreateTeamDto) {
-    return 'This action adds a new team';
+  constructor( private readonly prisma: PrismaService){}
+  async create(createTeamDto: CreateTeamDto, user_id :string) {
+ try{
+  return await this.prisma.teams.create({
+     data:{ name: createTeamDto.name,
+             bio: createTeamDto.bio,
+             imageUrl: createTeamDto.imageUrl,
+             category: createTeamDto.category,
+             Owner_id: user_id,
+             member: {create:{
+               role:   "OWNER",
+               auth:{
+                 connect:
+                   {
+                     id: user_id,
+                   }
+               }
+             }}
+      }
+ 
+   })
+
+ }
+  catch(error){
+
+    return {message: "creation of team failed ", error};
+  }
+  
   }
 
-  findAll() {
-    return `This action returns all team`;
+  async  findAll() {
+    return await this.prisma.teams.findMany();
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} team`;
+ async  findOne(id: string) {
+    return await this.prisma.teams.findMany({where: {id: id}})
   }
 
-  update(id: number, updateTeamDto: UpdateTeamDto) {
-    return `This action updates a #${id} team`;
+ async update(id: string, updateTeamDto: UpdateTeamDto, user_id : string) {
+    // id is of the user just the
+    const member = await this.prisma.teams.findUnique({where:{id: id},
+      include:{
+        member:{where:{User_id: user_id}}
+      }
+    })
+    if (!member?.member)
+        throw new Error("member is not part of this team");
+    return await  this.prisma.teams.update({
+      where:{id: id},
+      data:{
+        name: updateTeamDto.name,
+        bio: updateTeamDto.bio,
+        imageUrl: updateTeamDto.imageUrl,
+        category: updateTeamDto.category,
+      }
+    });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} team`;
+  async remove(id: string) {
+    return  await this.prisma.teams.delete({where:{id: id}});
   }
+
+  async findTeamMembers(id: string){
+    const member  = await this.prisma.teams.findFirst({where:{id: id}, 
+      include: {member: {include: {
+        auth:{
+            include:{
+              profile: true
+            },
+        },
+      },
+    },
+  }
+})
+    return member;
+  }
+
+async joinTeam(user_id: string, id: string){
+
+   
+   return await this.prisma.teams.update(
+      {where:{id: id},
+    data:{
+      member:{
+        // User_id: user_id,
+        connect:{id: user_id}
+      }      
+    }})
+  }
+
+  async LeaveTeam(user_id: string, id: string){
+
+    
+   
+    return await this.prisma.teams.update(
+    { where:{id: id},
+      data:{
+        member:{
+          disconnect:{id: user_id}
+      }      
+    }
+  })
+  }
+
+
 }
