@@ -10,7 +10,9 @@ datasource db {
 enum OAuthProvider {
   GITHUB
 }
-
+//gender 
+// username sperate than full name 
+// 
 model User {
   id               String         @id @default(cuid())
   email            String?        @unique
@@ -20,6 +22,10 @@ model User {
   twoFactorSecret  String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
+  // profile_id        String  
+  profile          userProfile?
+  membership       TeamMember[]
+  Team             Teams[] @relation("Owner")
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
 }
@@ -44,7 +50,58 @@ model RefreshToken {
   revokedAt DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  
   @@index([userId])
   @@index([expiresAt])
+
 }
+
+model userProfile{
+  id        String @id @default(cuid())
+  skills    String?
+  bio       String?
+  imageUrl  String?
+  name      String? 
+  lastName  String?
+  email     String?
+  created   DateTime    @default(now())
+  updated   DateTime    @updatedAt
+  id_user   String      @unique
+  auth      User @relation( fields: [id_user], references: [id], onDelete: Cascade)
+  @@index([id, id_user, imageUrl, name])
+}
+enum Role {
+  USER
+  OWNER
+  ADMIN
+}
+model TeamMember{
+  id          String    @id @default(cuid())
+  role        Role      @default(USER)
+    
+  User_id     String    
+  team_id     String
+  team        Teams   @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  auth        User    @relation(fields: [User_id], references: [id], onDelete: Cascade)
+  @@unique([User_id, team_id])
+
+}
+model Teams{
+  id          String @id @default(cuid())
+  bio         String?
+  category    String?
+  name        String?
+  imageUrl    String?
+  created     DateTime @default(now())
+  updated     DateTime @updatedAt
+  Owner_id    String 
+  Owner       User @relation("Owner", fields: [Owner_id], references: [id])
+  member      TeamMember[]
+  @@index([Owner_id])
+  @@index([id])
+  @@index([name])
+  @@unique([category, name])
+  // users       User[]
+// category visibily
+}
+
