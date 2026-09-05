@@ -18,6 +18,8 @@ interface RefreshTokenPayload {
   sessionId: string;
 }
 
+
+
 export interface AuthSession {
   accessToken: string;
   refreshToken: string;
@@ -51,7 +53,21 @@ export class AuthService {
     const user = await this.prisma.user.create({
       data: { email, username, passwordHash },
     });
-
+    await this.prisma.userProfile.create({
+      data:{
+        imageUrl: null,
+        name: user.username,
+        lastName: null,
+        email: user.email,
+        skills: null,
+        bio: null,
+        auth:{
+          connect: {
+            id: user.id,
+        }
+      }
+    }
+    })
     return this.createSession(user.id, user.username);
   }
 
@@ -121,8 +137,8 @@ export class AuthService {
 
   getCurrentUser(id: string) {
     return this.usersService.findSafeById(id);
-  }
 
+  }
   async findOrCreateGitHubUser(githubId: string, githubLogin: string) {
     const existingAccount = await this.prisma.oAuthAccount.findUnique({
       where: {
