@@ -1,8 +1,57 @@
 @import "tailwindcss";
 
 :root {
-  --background: #000000;
+  --background: #000000 ;
   --foreground: #ffffff;
+    --color-primary: #2563eb;
+  --color-secondary: #9333ea;
+  --color-background: #ffffff;
+  --color-text: #111827;
+ /* Backgrounds */
+  --bg: oklch(0.13 0.01 260);
+  --surface: oklch(0.17 0.01 260);
+  --surface-elevated: oklch(0.21 0.01 260);
+  --surface-hover: oklch(0.24 0.01 260);
+
+  /* Text */
+  --fg: oklch(0.93 0.01 80);
+  --fg-secondary: oklch(0.65 0.01 80);
+  --fg-muted: oklch(0.45 0.01 80);
+
+  /* Accent */
+  --accent: oklch(0.72 0.12 60);
+  --accent-hover: oklch(0.78 0.12 60);
+  --accent-dim: oklch(0.25 0.06 60);
+
+  /* Borders */
+  --border: oklch(0.25 0.01 260);
+  --border-strong: oklch(0.32 0.01 260);
+
+  /* Status */
+  --success: oklch(0.72 0.15 160);
+  --warning: oklch(0.75 0.14 80);
+  --error: oklch(0.65 0.18 25);
+  --info: oklch(0.70 0.10 240);
+
+  /* Fonts */
+  --font-display: 'Charter', 'Georgia', 'Times New Roman', serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.4);
+  --shadow-lg: 0 8px 24px oklch(0 0 0 / 0.5);
+  --shadow-glow: 0 0 20px oklch(0.72 0.12 60 / 0.15);
+}
+html{
+  font-size: 16px;
 }
 
 @theme inline {
@@ -10,6 +59,45 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-zaka: var(--color-zaka);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-fg: var(--fg);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-dim: var(--accent-dim);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-info: var(--info);
+
+  /* Fonts → generates font-display, font-body, font-mono */
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+
+  /* Radius → generates rounded-sm, rounded-md, etc. (overrides Tailwind defaults) */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  /* Shadows → generates shadow-sm, shadow-md, shadow-lg, shadow-glow */
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-glow: var(--shadow-glow)
 }
 
 * {
@@ -17,8 +105,12 @@
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.6;
+  height: 290vh;
+  font-family: var(--font-body) ;
+  /* background: var(--color-zaka) ; */
 }
 
 .cyber-grid {

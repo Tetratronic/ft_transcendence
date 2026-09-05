@@ -10,7 +10,9 @@ datasource db {
 enum OAuthProvider {
   GITHUB
 }
-
+//gender 
+// username sperate than full name 
+// 
 model User {
   id               String         @id @default(cuid())
   email            String?        @unique
@@ -20,7 +22,7 @@ model User {
   twoFactorSecret  String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
-  profile_id        String  
+  // profile_id        String  
   profile          userProfile?
   membership       TeamMember[]
   Team             Teams[] @relation("Owner")
