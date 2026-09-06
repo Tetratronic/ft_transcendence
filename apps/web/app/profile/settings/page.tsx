@@ -2,12 +2,13 @@
 import ImageDisplay from "../../../components/Avatar"
 import InputForm from "@/components/InputForm"
 import DragInput from "@/components/Draginput"
+import DeleteCard from "@/components/DeleteCard"
 //top - 0 ot put elment to  to 
 export default function Setting(){
 
     return (<div className="flex justify-center       " >
             
-        <div ><div className="flex justify-center " >
+        <div className=" max-w-160 py-[34xp] px-[24xp]" ><div className="flex justify-center " >
 
         <ImageDisplay url="/zoro.webp" name="zel-yama" />
         </div>
@@ -155,7 +156,9 @@ export default function Setting(){
                         role="Show email on profile"
                         opera="Allow others to see your email address"
                         />
-                        
+                       <div>
+                        <DeleteCard/>
+                        </div> 
                     
                     </div>
             </form>
