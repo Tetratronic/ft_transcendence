@@ -14,7 +14,7 @@ export default function InputFrom(arg: input){
     return (
         <div className="border-e-0 gap-1.5 pt-2 text-primary ">  
             <label className="flex pb-2 " htmlFor={arg.forH}>{arg.textContent}</label>
-            <input className="rounded-md  w-120 h-8  " type={arg.type} placeholder={arg.placeHolder} value={arg.value} id={arg.id} name={arg.name}   />
+            <input className="h-8 w-120 border border-border-strong bg-surface text-fg" type={arg.type} placeholder={arg.placeHolder} value={arg.value} id={arg.id} name={arg.name}   />
         </div>
     )
 }
