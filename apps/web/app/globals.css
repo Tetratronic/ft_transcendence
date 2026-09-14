@@ -28,6 +28,7 @@
   --border-strong: oklch(0.32 0.01 260);
 
   /* Status */
+  
   --success: oklch(0.72 0.15 160);
   --warning: oklch(0.75 0.14 80);
   --error: oklch(0.65 0.18 25);
@@ -59,7 +60,7 @@ html{
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --color-zaka: var(--color-zaka);
+ 
 
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -103,12 +104,17 @@ html{
 * {
   box-sizing: border-box;
 }
+/* ::after ::before{
+  box-sizing: border-box;
+  padding: 0;
 
+} */
 body {
-  background: var(--bg);
+  background: var(--surface);
   color: var(--fg);
   line-height: 1.6;
-  height: 290vh;
+  height: 350vh;
+  width: 100%;
   font-family: var(--font-body) ;
   /* background: var(--color-zaka) ; */
 }

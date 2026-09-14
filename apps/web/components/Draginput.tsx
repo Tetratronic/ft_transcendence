@@ -5,15 +5,15 @@ type arg = {
 
 export default function DragInput(arg: arg){
     return (
-        <div>
-            <div className="my-2" >{arg.role}</div>
-        <div className=" w-12 h-7 rounded-2xl  flex float-right   " >
-            <div className="w-5 h-5 bg-blue-200 m-1 rounded-3xl">
+        <div className=" my-3">
+            <div className=" h-2   w-full text-fg  " >{arg.role}</div>
+        <div className=" w-12 h-6 rounded-2xl  flex float-right  bg-accent  " >
+            <div className="w-4 h-4 bg-blue-200 m-1 rounded-3xl">
 
         </div>
         </div>
-         <p>{arg.opera}</p>
-        <hr className="my-3" />
+         <p className="border-b flex pb-1  w-full border-border text-fg-secondary   text-xs" >{arg.opera}</p>
+        
 
         </div>
         
