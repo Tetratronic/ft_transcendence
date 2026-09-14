@@ -13,7 +13,7 @@ export default function DisplayImage({url, name } : User){
         alt={`${name} user profile image`}
         width={100}
         height={104}
-        className="rounded-full flex justify-center "
+        className="rounded-full flex justify-center border-border border "
     
     />)
 

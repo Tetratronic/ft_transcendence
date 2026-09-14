@@ -10,6 +10,6 @@ import { TeamModule } from './team/team.module';
 
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, ProfileModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, ProfileModule, TeamModule],
 })
 export class AppModule {}

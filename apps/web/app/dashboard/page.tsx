@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 type User = {
   username: string;
   email: string | null;
+  userId: string;
   twoFactorEnabled: boolean;
 };
 
@@ -16,7 +17,7 @@ export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    fetch(`${API_URL}/auth/me`, { credentials: "include" })
+    fetch(`${API_URL}/auth/me`, { credentials: "include"})
       .then((response) => {
         if (!response.ok) throw new Error("Unauthenticated");
         return response.json() as Promise<User>;
@@ -39,13 +40,19 @@ export default function DashboardPage() {
         <div className="mt-8 space-y-3 border-y border-white/30 py-5 font-mono text-xs text-white/70">
           <p>IDENTITY: {user?.email ?? "GitHub identity"}</p>
           <p>2FA: {user?.twoFactorEnabled ? "ENABLED" : "NOT CONFIGURED"}</p>
+          <p>this user id  {user?.userId}</p>
         </div>
         <button
           onClick={logout}
           className="mt-8 border border-white bg-white px-4 py-3 font-mono text-sm font-semibold tracking-wider text-black transition hover:bg-black hover:text-white"
         >
           TERMINATE SESSION
+          <br />
         </button>
+        <div className=" flex  py-5 top-5" >
+
+          <a href="/profile/">Profile page</a>
+        </div>
       </section>
     </main>
   );
