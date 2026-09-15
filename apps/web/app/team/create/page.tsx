@@ -2,7 +2,8 @@
 import InputFrom from "@/components/InputForm";
 import BioCard from "@/components/bioCard";
 import InputImage from "@/components/inputImage";
-import SpecializationMultiSelect from "../components/cheboxChoices";
+import SpecializationMultiSelect from "../components/checkboxChoices";
+import SubmitCard from "@/components/submitButtons"
 // type input = { 
 //     id?: string;
 //     name?: string;
@@ -12,7 +13,7 @@ import SpecializationMultiSelect from "../components/cheboxChoices";
 //     type?:       string;
 //     forH?: string;
 // }
-
+ 
 export default function createTeaPage(){
 
 
@@ -39,16 +40,9 @@ export default function createTeaPage(){
                 />
                 <BioCard placeHolder="Team bio" />
                 
-                <InputImage
-                
-                name="imageUrl"
-                placeHolder="image"
-                value="ss"
-                type="file"
-                textContent="image url"
-                
-                />
+          
                 <SpecializationMultiSelect/>
+                <SubmitCard  button1="Create Team" button2="Cancel" onClick={buttonFun} />
             </form>
 
         </div>
