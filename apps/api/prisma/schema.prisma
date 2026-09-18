@@ -91,6 +91,7 @@ model Teams{
   bio         String?
   category    String?
   name        String?
+  country     String?
   imageUrl    String?
   created     DateTime @default(now())
   updated     DateTime @updatedAt

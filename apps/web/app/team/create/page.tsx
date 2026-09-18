@@ -42,7 +42,7 @@ export default function createTeaPage(){
                 
           
                 <SpecializationMultiSelect/>
-                <SubmitCard  button1="Create Team" button2="Cancel" onClick={buttonFun} />
+                <SubmitCard  button1="Create Team" button2="Cancel"  />
             </form>
 
         </div>
