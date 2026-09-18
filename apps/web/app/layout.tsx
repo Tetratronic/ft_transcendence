@@ -13,8 +13,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ft_transcendence",
-  description: "A secure multiplayer platform", 
+  title: {
+    default: "Transcendence | Security community",
+    template: "%s | Transcendence",
+  },
+  description: "An open cybersecurity community for practitioners, teams, and CTF competitors.",
 };
 
 export default function RootLayout({
@@ -28,15 +31,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
     
-      <body className="min-h-full  flex flex-col   ">
-        <div >
-        <div className="w-34 h-full absolute">
-
-        <NavBar/>  
-        </div>  
-        {children}
-        </div>
-        </body>
+      <body>{children}</body>
       
     </html>
   );
