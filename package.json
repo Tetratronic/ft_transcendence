@@ -29,6 +29,8 @@
     "@types/cookie-parser": "^1.4.10",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
+    "install": "^0.13.0",
+    "lucide-react": "^1.47.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   }
