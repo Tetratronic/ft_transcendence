@@ -13,6 +13,8 @@ export class TeamService {
              bio: createTeamDto.bio,
              imageUrl: createTeamDto.imageUrl,
              category: createTeamDto.category,
+             country: createTeamDto.country,
+             status: createTeamDto.status,
              Owner_id: user_id,
              member: {create:{
                role:   "OWNER",
@@ -59,6 +61,9 @@ export class TeamService {
         bio: updateTeamDto.bio,
         imageUrl: updateTeamDto.imageUrl,
         category: updateTeamDto.category,
+        country: updateTeamDto.country,
+        status: updateTeamDto.status,
+
       }
     });
   }
@@ -107,6 +112,12 @@ async joinTeam(user_id: string, id: string){
       }      
     }
   })
+  }
+  async findTeams( status: boolean){
+
+    return await this.prisma.teams.findMany({
+      where:{status : status}
+    })
   }
 
 
