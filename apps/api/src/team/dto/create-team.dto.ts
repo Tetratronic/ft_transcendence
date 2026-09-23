@@ -1,4 +1,4 @@
-import { IsString, MaxLength } from "class-validator";
+import { IsBoolean, isString, IsString, MaxLength } from "class-validator";
 
 export class CreateTeamDto {
     @IsString()
@@ -6,9 +6,13 @@ export class CreateTeamDto {
      name!:  string
     @IsString()
     @MaxLength(40)
-    category!: string  
+    category!: string[]  
     @MaxLength(1000)
     bio!: string; 
     @MaxLength(100)
     imageUrl : string | undefined
+    @IsBoolean()
+    status: boolean | undefined
+    @IsString()
+    country: string | undefined
 }

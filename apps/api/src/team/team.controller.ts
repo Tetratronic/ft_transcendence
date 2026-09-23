@@ -40,7 +40,17 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 		return this.teamService.findAll();
 	}
 
-	
+	@UseGuards(JwtAuthGuard)
+	@Get('/status')
+	async findTeam( @Body() status: boolean){
+		try{
+			return await this.teamService.findTeams( status);
+		}
+		catch(error){
+			return {message: 'Error in find team status', error}
+		}
+	}
+
 	@Get(':id/members')
 	async findTeamMembers(@Param('id') id:string){
 		try {
@@ -51,6 +61,7 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 	}
 
 	}
+	
   	@UseGuards(JwtAuthGuard)
 	@Post(':id/join')
 	async joinTeam(@Param(':id') id:string, @Req() request: Request &{user: AccessTokenPayload}){
@@ -64,6 +75,8 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
     }
 
 	}
+
+
   	@UseGuards(JwtAuthGuard)
 	@Post(':id/leave')
   	async LeaveTeam(@Param(':id') id:string, @Req() request:Request &{user: AccessTokenPayload}){
@@ -76,8 +89,6 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 		}	
 		
 	}
-	
-	
 	@Get(':id')
 	async findOne(@Param('id') id: string) {
 	try{
