@@ -15,4 +15,9 @@ export class CreateTeamDto {
     status: boolean | undefined
     @IsString()
     country: string | undefined
+     
+    ranking: string | undefined
+    
+    requirement: string | undefined
+    
 }
