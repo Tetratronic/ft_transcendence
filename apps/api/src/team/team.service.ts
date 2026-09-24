@@ -10,12 +10,15 @@ export class TeamService {
  try{
   return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
-             bio: createTeamDto.bio,
-             imageUrl: createTeamDto.imageUrl,
-             category: createTeamDto.category,
-             country: createTeamDto.country,
-             status: createTeamDto.status,
+            bio: createTeamDto.bio,
+            imageUrl: createTeamDto.imageUrl,
+            category: createTeamDto.category,
+            country: createTeamDto.country,
+            status: createTeamDto.status,
+            ranking: createTeamDto.ranking,
+            requirement : createTeamDto.requirement,
              Owner_id: user_id,
+            
              member: {create:{
                role:   "OWNER",
                auth:{
@@ -63,7 +66,8 @@ export class TeamService {
         category: updateTeamDto.category,
         country: updateTeamDto.country,
         status: updateTeamDto.status,
-
+        requirement: updateTeamDto.requirement,
+        ranking: updateTeamDto.ranking,
       }
     });
   }

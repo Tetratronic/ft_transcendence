@@ -1,15 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { CreateAvatarDto } from './dto/create-avatar.dto';
-import { UpdateAvatarDto } from './dto/update-avatar.dto';
+
+
 
 @Injectable()
 export class AvatarService {
-  private readonly uploadPath =  './upload/avater';
-  private userAvater = new Map<string, string>();
+  
 
   
-  create(createAvatarDto: CreateAvatarDto) {
-    return 'This action adds a new avatar';
+  create(file: Express.Multer.File) {
+    if (!file){
+      return {message: "no file submitted "}
+    }
+    return {url: file.filename} ;
   }
 
   findAll() {
@@ -20,9 +22,6 @@ export class AvatarService {
     return `This action returns a #${id} avatar`;
   }
 
-  update(id: number, updateAvatarDto: UpdateAvatarDto) {
-    return `This action updates a #${id} avatar`;
-  }
 
   remove(id: number) {
     return `This action removes a #${id} avatar`;
