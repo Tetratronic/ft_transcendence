@@ -34,16 +34,11 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 	return this.teamService.create(createTeamDto, request.user.sub);
 	}
 
-	@Get('all')
-	findAll() {
-		console.log("get all team ")
-		return this.teamService.findAll();
-	}
-
-	@UseGuards(JwtAuthGuard)
-	@Get('/status')
-	async findTeam( @Body() status: boolean){
+	// @UseGuards(JwtAuthGuard)
+	@Get('status')
+	async findTeam(@Param('status') status: boolean){
 		try{
+			console.log("change status")
 			return await this.teamService.findTeams( status);
 		}
 		catch(error){
@@ -51,6 +46,13 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 		}
 	}
 
+	@Get('all')
+	findAll() {
+		console.log("get all team ")
+		return this.teamService.findAll();
+	}
+
+	
 	@Get(':id/members')
 	async findTeamMembers(@Param('id') id:string){
 		try {
