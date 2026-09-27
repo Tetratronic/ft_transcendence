@@ -88,9 +88,9 @@ model TeamMember{
 }
 model Teams{
   id          String @id @default(cuid())
-  bio         String?
+  bio         String
   category    String[]
-  name        String?
+  name        String
   requirement String?
   ranking     String?
   country     String?

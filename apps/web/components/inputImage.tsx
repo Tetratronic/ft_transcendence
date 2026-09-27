@@ -5,27 +5,56 @@ import { Image } from "lucide-react"
 type input = { 
     id?: string;
     name?: string;
-    value?: string;
-    placeHolder: string;
+    placeHolder?: string;
     textContent?: string;
-    type?:       string;
     forH?: string;
-    SetValue?: (str: string)=> void;
+    onFileSelect?: (file: File) => void; 
+    previewUrl?: string | null;          
 }
 
-export default function InputImage(arg:input){
+export default function InputImage(arg: input) {
 
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]; 
+        if (file) {
+            arg.onFileSelect?.(file); 
+        }
+    };
 
     return (
-          <div className="   mt-8 rounded-md bg-bg  px-4 py-2 text-sm font-mono border border-dashed border-border   ">  
-          <div className="flex gap-5" >
-             <Image className="w-10 h-10 text-fg-muted" strokeWidth={1.5} />
-             <span className="text-fg-secondary text-[12px]">PNG or JPG, square, up to 4MB</span>
+        <div className="mt-8 rounded-md bg-bg px-4 py-2 text-sm font-mono border border-dashed border-border">
+            <div className="flex gap-5">
+                {arg.previewUrl ? (
+                    
+                    <img
+                        src={arg.previewUrl}
+                        alt="preview"
+                        className="w-10 h-10 rounded object-cover"
+                    />
+                ) : (
+                    
+                    <Image className="w-10 h-10 text-fg-muted" strokeWidth={1.5} />
+                )}
+                <span className="text-fg-secondary text-[12px]">PNG or JPG, square, up to 4MB</span>
+            </div>
 
-          </div>
-            <label className="   flex pb-2 text-fg-secondary border-border border text-[15px] w-29 p-1 rounded-lg cursor-pointer" htmlFor={arg.forH}>{arg.textContent}</label>
-            <input className=" absolute -translate-y-12 w-26 h-23 opacity-0 bg-accent  " onChange={(e)=>{arg.SetValue?.(e.target.value)}}  accept={"image/*"} type={arg.type} placeholder={arg.placeHolder} value={arg.value} id={arg.id} name={arg.name}   />
+            <label
+                className="flex pb-2 text-fg-secondary border-border border text-[15px] w-29 p-1 rounded-lg cursor-pointer"
+                htmlFor={arg.forH}
+            >
+                {arg.textContent}
+            </label>
+
+            <input
+                className="absolute -translate-y-12 w-26 h-23 opacity-0 bg-accent"
+                onChange={handleChange}
+                accept="image/*"
+                type="file"          
+                placeholder={arg.placeHolder}
+                id={arg.id}
+                name={arg.name}
+              
+            />
         </div>
     )
-
 }
