@@ -71,8 +71,11 @@ const ABBREVIATIONS: Record<string, string> = {
 };
 
 const getAbbr = (name: string) => ABBREVIATIONS[name] ?? name;
-
-export default function SpecializationMultiSelect() {
+type TYPE= {
+ 
+  setArray: (array : string, value: any)=> void;
+}
+export default function SpecializationMultiSelect(arg: TYPE) {
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
 
@@ -80,6 +83,7 @@ export default function SpecializationMultiSelect() {
     setSelected((prev) =>
       prev.includes(value) ? prev.filter((item) => item !== value) : [value, ...prev]
     );
+    arg.setArray("category", selected);
   };
 
   return (
@@ -96,7 +100,7 @@ export default function SpecializationMultiSelect() {
               className="border border-border bg-surface p-1 m-1 rounded-full cursor-pointer"
               title={item} // full name on hover
             >
-              {getAbbr(item)} ✕
+              {getAbbr(item)} ✕ 
             </span>
           ))}
         </div>
@@ -104,7 +108,7 @@ export default function SpecializationMultiSelect() {
         {/* Dropdown trigger */}
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpen((o) => !o) }
           className="w-full text-left border  border-border hover:border-accent-hover p-2 rounded-md"
         >
           Select specializations...

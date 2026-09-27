@@ -11,7 +11,7 @@ export class TeamService {
   return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
             bio: createTeamDto.bio,
-            imageUrl: createTeamDto.imageUrl,
+            imageUrl: createTeamDto.image,
             category: createTeamDto.category,
             country: createTeamDto.country,
             status: createTeamDto.status,
@@ -62,7 +62,7 @@ export class TeamService {
       data:{
         name: updateTeamDto.name,
         bio: updateTeamDto.bio,
-        imageUrl: updateTeamDto.imageUrl,
+        imageUrl: updateTeamDto.image,
         category: updateTeamDto.category,
         country: updateTeamDto.country,
         status: updateTeamDto.status,
@@ -122,6 +122,10 @@ async joinTeam(user_id: string, id: string){
     return await this.prisma.teams.findMany({
       where:{status : status}
     })
+  }
+  async search(str: string){
+
+    return await this.prisma.teams.findMany({where:{name: str}})
   }
 
 

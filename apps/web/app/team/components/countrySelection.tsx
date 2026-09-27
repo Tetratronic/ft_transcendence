@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Search, ChevronDown, Check } from "lucide-react";
 
 // Minimal example list — replace with a full ISO 3166-1 list
-const COUNTRIES = [
+export const COUNTRIES = [
   { code: "MA", name: "Morocco" },
   { code: "FR", name: "France" },
   { code: "US", name: "United States" },
@@ -20,8 +20,10 @@ function codeToEmoji(code: string) {
     .toUpperCase()
     .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
 }
-
-export default function CountrySelect() {
+type T = {
+  func: (str: string, value: any)=>void
+}
+export default function CountrySelect(arg: T) {
   const [selected, setSelected] = useState<string | null>(null); // stores country code
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -40,6 +42,7 @@ export default function CountrySelect() {
     setSelected(code);
     setOpen(false);
     setQuery("");
+    arg.func("country", code);
   };
 
   return (

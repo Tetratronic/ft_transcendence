@@ -1,79 +1,106 @@
 "use client"
-import { AwardIcon } from "lucide-react"
 import TeamCard from "./components/TeamCard"
-import { SearchInput } from "./components/searchInput"
 import InputFrom from "@/components/InputForm"
 import { useState } from "react"
-const func = (str: string)=>{
 
-}
- const   onClickGetALL = async  ( SetTeams:( data:any[])=>void, SetError: (str: string | null)=>void  )=>{
+const onClickGetALL = async (
+  SetTeams: (data: any[]) => void,
+  SetError: (str: string | null) => void,
+  num: number
+) => {
+  try {
+    let response!: Response; 
 
-  try{
-    const response = await fetch("http://localhost:3001/team/all")
-    if (!response.ok){
-      throw  new Error(`Error ${response.status}`);
+    if (num == 1) {
+      response = await fetch("http://localhost:3001/team/all")
+    }
+    if (num == 2) {
+      response = await fetch("http://localhost:3001/team/status?status=true")
+    }
+    if (num == 3) {
+      response = await fetch("http://localhost:3001/team/status?status=false")
+    }
+
+    if (!response.ok) {
+      throw new Error(`Error ${response.status}`);
     }
     const json = await response.json();
 
     SetTeams(json);
     SetError(null);
 
-  }
-  catch(error){
+  } catch (error) {
     SetError("Error i can't find teams or inter error server ");
     console.log(error);
   }
-  
-  
-
 }
 
-export default function TeamProfile(){
+export default function TeamProfile() {
 
   const [Teams, setTeams] = useState<any[]>([]);
   const [Error, SetError] = useState<string | null>("");
 
+  const SearchFetch = async (str: string) => {
+    try {
+      const response = await fetch(`http://localhost:3001/team/search?search=${str}`)
+      if (!response.ok) {
+        // throw new Error(`Error ${response.status}`);
+      }
+      SetError(null)
+
+      const json = await response.json();
+      setTeams(json);
+
+    } catch (error) {
+      alert(error);
+    }
+  }
+
   var style = " p-2 border-border border bg-surface-raised hover:bg-accent  rounded-md  "
-    return (
-    <div className="flex justify-center  h-screen  mt-33 " >
-      <div className=" w-[56%] " >
+
+return (
+    <div className="flex justify-center min-h-screen px-4 py-10 sm:py-16 " >
+      <div className="w-full max-w-3xl " >
         <h1 className="text-fg-muted font-sans text-xs">teams tap search </h1>
-        <h1 className="text-fg text-2xl font-mono font-semibold " >palce where you can find team </h1>
-        <InputFrom placeHolder="search"
-        value=""
-        />
-      
-        <div className="flex justify-around mt-6 " > 
-          <button className={style} onClick={()=>onClickGetALL(setTeams, SetError)} >all</button>
-          <button className={style}  >opened</button>
-          <button className={style}  >closed</button>
+        <h1 className="text-fg text-xl sm:text-2xl font-mono font-semibold mt-1" >palce where you can find team </h1>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-4">
+          <div className="flex-1">
+            <InputFrom placeHolder="search"
+              value=""
+              onChange={SearchFetch}
+            />
+          </div>
+          <div className="flex justify-center sm:justify-end gap-2">
+            <button className={style} onClick={() => onClickGetALL(setTeams, SetError, 1)} >all</button>
+            <button className={style} onClick={() => onClickGetALL(setTeams, SetError, 2)}   >opened</button>
+            <button className={style} onClick={() => onClickGetALL(setTeams, SetError, 3)}  >closed</button>
+          </div>
         </div>
-        <div  >
-          <TeamCard
-          name="Order of the Overflow dddd "
-          imageUrl="/zoro.webp"
-          />
-        </div>
-        <div>
-          {Error && <p className="text-danger border border-border p-3 "  >{Error}</p> }
-          {!Error  && Teams.length !== 0 &&  
-            Teams.map((Team)=>(
-              <div key={Team.id} className=" w-44 h-23 bg-surface-raised  " >
-                <span key={Team.id}>Team bio {Team.bio}</span>
-                <span key={Team.id}>Team id {Team.id} </span>
-                <span key={Team.id}>Team name {Team.name}</span>
-                <span key={Team.id}>Team category{Team.category}</span>
-                
-              </div>
-            ))
+
+        <div className="mt-6">
+          {Error && <p className="text-danger border border-border rounded-md p-3 text-center "  >{Error}</p>}
+          {!Error && Teams.length !== 0 &&
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 justify-items-center">
+              {Teams.map((Team) => (
+                <TeamCard
+                  key={Team.id}
+                  name={Team.name}
+                  imageUrl={Team.imageUrl}
+                  category={Team.category}
+                  status={Team.status}
+                  country={Team.country}
+                />
+              ))}
+            </div>
           }
         </div>
-        <div>
-          <a href="/team/create" className="text-fg-secondary font-mono border p-1 rounded-md  border-border hover:bg-surface-hover  top-[-1]  " >Create team</a>
+
+        <div className="mt-6 flex justify-center sm:justify-start">
+          <a href="/team/create" className="text-fg-secondary font-mono border p-2 rounded-md border-border hover:bg-surface-hover transition-colors" >Create team</a>
         </div>
       </div>
 
     </div>
-    )
+  )
 }
