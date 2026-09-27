@@ -1,26 +1,14 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query } from '@nestjs/common';
 import { TeamService } from './team.service';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
+import { AnyFilesInterceptor } from '@nestjs/platform-express';
+import { UseInterceptors } from '@nestjs/common';
 
 
 
-// POST	/teams	Create a team (creator becomes owner automatically) \//
-// GET	/teams	List all teams (paginated) \//
-// GET	/teams/:id	Get one team's details \//
-// GET	/teams/:id/members	List members of a team
-// POST	/teams/:id/join	Join a team
-// POST	/teams/:id/leave	Leave a team
-// PATCH	/teams/:id	Update team (admins only)
-// DELETE	/teams/:id	Delete team (admins only)
-// team table -> id, name, description, owner_id, created_at, updated_at, admin, owner_id, members,urlIMage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
-// team members table -> id, team_id, role, user_id, 
-// user array teams -> role id 
-// update 
-// delete
-// create
 
 
 	@Controller('team')
@@ -30,15 +18,14 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 	@UseGuards(JwtAuthGuard)
 	@Post('create')
 	create(@Body() createTeamDto: CreateTeamDto, @Req() request: Request &{user: AccessTokenPayload}) {
-	console.log("create team post ") 
-	return this.teamService.create(createTeamDto, request.user.sub);
+		return this.teamService.create(createTeamDto, request.user?.sub);
 	}
 
-	// @UseGuards(JwtAuthGuard)
+	@UseGuards(JwtAuthGuard)
 	@Get('status')
-	async findTeam(@Param('status') status: boolean){
+	async findTeam(@Query('status') status: boolean){
 		try{
-			console.log("change status")
+			 console.log("get  status")
 			return await this.teamService.findTeams( status);
 		}
 		catch(error){
@@ -48,18 +35,28 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 
 	@Get('all')
 	findAll() {
-		console.log("get all team ")
+		
 		return this.teamService.findAll();
 	}
 
+	@Get("search")
+  	async search(@Query('name') name: string) {
+    try{
+      return await this.teamService.search(name)
+      
+    }
+    catch(error){
+      return {message: "team  not found"}
+    }
+  }
 	
 	@Get(':id/members')
 	async findTeamMembers(@Param('id') id:string){
 		try {
-			console.log("get members of team id ");
+			// console.log("get members of team id ");
 			return await this.teamService.findTeamMembers(id);      
 		} catch (error) {
-			return {message: "team not found"}
+			return {message: "Team not found"}
 	}
 
 	}
@@ -68,7 +65,7 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 	@Post(':id/join')
 	async joinTeam(@Param(':id') id:string, @Req() request: Request &{user: AccessTokenPayload}){
     try{
-		console.log(":id/join post  ")
+		// console.log(":id/join post  ")
     	return await  this.teamService.joinTeam(request.user.sub, id);
     }
     catch(error){
@@ -125,4 +122,5 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 			return {message: "the Team was not found"}
 		}
 	}
+
 }

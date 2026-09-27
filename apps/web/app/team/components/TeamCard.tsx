@@ -1,35 +1,53 @@
+import Img from "next/image"
+import Link from "next/link"
+import {Image, Globe} from "lucide-react"
 
-import Image from "next/image"
 type team = {
     name:string;
     imageUrl: string;
+    category: string[];
+    status: false;
+    country: string;
+
 
 }
 
 export default function TeamCard(Team: team){
 
-    let style = "p-1  rounded-full my-2 text-xs border border-border mx-2 bg-bg-suface-eleveted text-fg- ";
+    let style = "px-2.5 py-1 rounded-full text-[11px] font-medium border border-border bg-surface text-fg-secondary whitespace-nowrap";
 
     return (
-        <div className=" border-border  text-[12px] gap-5 flex-1 flex-wrap  w-fit
-         text-fg-secondary border border-bord p-5 my-5 bg-surface-elevated rounded-lg 
-         hover:bg-surface-hover  hover:border-accent hover:-translate-y-1 duration-200 transition-all  shadow   " >
-            
-            <div className="flex items-baseline flex-2 " >
-            
-            <Image alt={Team.name} src={Team.imageUrl} width={52} height={52} className="border-2 border-border hover:border-accent rounded-full" />
-            
-            <div  >
+        <Link href={`team/${encodeURIComponent(Team.name)}`} className="flex flex-col text-[12px] w-full sm:w-72
+         text-fg-secondary border border-border p-4 bg-surface-elevated rounded-xl
+         hover:bg-surface-hover hover:border-accent hover:-translate-y-1 duration-200 transition-all shadow-sm hover:shadow-md cursor-pointer" >
 
-            <img  src="https://flagcdn.com/w40/fr.png" width={33} height={33} alt="Morocco flag" className=" border-2 rounded-lg   ml-4 m-2  "   />
-            <span className="py-1 ml-2  font-serif text-fg-secondary truncate " >{Team.name}</span>
-            
+            <div className="flex items-center gap-3" >
+            {
+                Team.imageUrl ? <img alt={Team.name} src={Team.imageUrl} width={52} height={52} className="border-2 border-border rounded-full object-cover shrink-0" /> :
+                <Image  width={52} height={52} className="border-2 border-border rounded-full p-2 shrink-0" />
+            }
 
+            <div className="flex items-center gap-2 min-w-0" >
+                {
+                    Team.country ? <img  src={`https://flagcdn.com/w40/${Team.country.toLowerCase()}.png`} width={28} height={28} alt={`${Team.country} flag`} className="border-2 border-border rounded-md shrink-0 object-cover"   /> :
+                    <Globe width={28} height={28} className="border-2 border-border rounded-md shrink-0 p-1 text-fg-muted" />
+                }
+
+                <span className="font-serif text-[15px] font-semibold text-fg truncate" >{Team.name}</span>
+            </div>
             </div>
 
+            <div className="flex flex-wrap gap-1.5 mt-3" >
+            {
+                Team.category.map((item)=>(
+                    <span key={item} className={style} >{item} </span>
+                ))
+            }
             </div>
-            <div className="flex flex-wrap"  ><  span className={style}>pwn</span  > <span className={style} >reverse</span> </div>
-            <div className="flex justify-center w-full  mt-3 p-1 " ><span className="border border-border p-1 px-8 rounded-lg bg-surface-raised hover:border-accent hover  " >closed</span></div>
-        </div>
+
+            <div className="flex justify-center w-full mt-4" >
+                <span className="text-[11px] font-medium border border-border py-1 px-6 rounded-full bg-surface-raised hover:border-accent transition-colors" >{Team.status  ? <span className="text-success">● opened</span> : <span className="text-fg-muted">● closed</span> } </span>
+            </div>
+        </Link>
     )
 }
