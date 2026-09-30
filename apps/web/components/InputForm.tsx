@@ -10,6 +10,7 @@ type InputProps = {
   type?: string;
   forH?: string;
   onChange?: (value: string) => void;
+  check: boolean;
 };
 
 export default function InputFrom({
@@ -20,6 +21,7 @@ export default function InputFrom({
   textContent,
   type = "text",
   forH,
+  check,
   onChange,
 }: InputProps) {
 
@@ -29,15 +31,16 @@ export default function InputFrom({
         onChange?.(str);
     }
   return (
-    <div className="relative flex items-center mt-9  text-[11px] w-full min-w-[330px] flex-1 gap-1.5 pt-2 text-primary">
+    <div className="relative flex items-center mt-9  text-[11px] w-full  flex-1 gap-1.5 pt-2 text-primary">
       {textContent && (
         <label className=" absolute top-[-15] text-fg-secondary text-[11px] pb-2 font-mono" htmlFor={forH}>{textContent}</label>
       )}
 
       <Search className="absolute left-3 top-1/2 -translate-y-1/5 w-3.5 h-3.5 text-fg-secondary pointer-events-none" />
 
-      <input
-        className="h-8 w-full pl-9 pr-9 py-2 rounded border border-border-strong bg-surface text-fg focus:outline-none focus:border-accent"
+      <input  
+        required={check}
+        className="h-8 w-99 pl-9 pr-9 py-2 rounded border border-border-strong bg-surface text-fg focus:outline-none focus:border-accent"
         type={type}
         placeholder={placeHolder}
         value={val}
