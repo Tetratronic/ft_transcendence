@@ -1,19 +1,13 @@
 import { useState, useMemo } from "react";
 import { Search, ChevronDown, Check } from "lucide-react";
+import countries from "i18n-iso-countries";
+import en from "i18n-iso-countries/langs/en.json";
 
-// Minimal example list — replace with a full ISO 3166-1 list
-export const COUNTRIES = [
-  { code: "MA", name: "Morocco" },
-  { code: "FR", name: "France" },
-  { code: "US", name: "United States" },
-  { code: "GB", name: "United Kingdom" },
-  { code: "DE", name: "Germany" },
-  { code: "ES", name: "Spain" },
-  { code: "CA", name: "Canada" },
-  { code: "EG", name: "Egypt" },
-  { code: "TN", name: "Tunisia" },
-  { code: "DZ", name: "Algeria" },
-];
+countries.registerLocale(en);
+
+export const COUNTRIES = Object.entries(countries.getNames("en"))
+  .map(([code, name]) => ({ code, name }))
+  .sort((a, b) => a.name.localeCompare(b.name));
 
 function codeToEmoji(code: string) {
   return code
@@ -21,6 +15,7 @@ function codeToEmoji(code: string) {
     .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
 }
 type T = {
+
   func: (str: string, value: any)=>void
 }
 export default function CountrySelect(arg: T) {
@@ -44,9 +39,11 @@ export default function CountrySelect(arg: T) {
     setQuery("");
     arg.func("country", code);
   };
+  if (filtered.length === 0)
+      setQuery("")
 
   return (
-    <div className="relative w-99">
+    <div className="relative w-full max-w-99">
       <label className="mt-6 block font-body text-fg">Country</label>
 
       {/* Trigger */}
@@ -86,7 +83,9 @@ export default function CountrySelect(arg: T) {
           {/* List */}
           <div className="max-h-60 overflow-y-auto">
             {filtered.length === 0 && (
-              <div className="px-3 py-2 text-fg-muted text-sm">No results</div>
+              <div className="px-3 py-2 text-fg-muted text-sm">No results </div>
+             
+        
             )}
             {filtered.map((c) => (
               <div

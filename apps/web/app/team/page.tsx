@@ -71,7 +71,7 @@ return (
               onChange={SearchFetch}
             />
           </div>
-          <div className="flex justify-center sm:justify-end gap-2">
+          <div className="flex translate-y-5 justify-center sm:justify-end gap-2">
             <button className={style} onClick={() => onClickGetALL(setTeams, SetError, 1)} >all</button>
             <button className={style} onClick={() => onClickGetALL(setTeams, SetError, 2)}   >opened</button>
             <button className={style} onClick={() => onClickGetALL(setTeams, SetError, 3)}  >closed</button>
@@ -85,6 +85,7 @@ return (
               {Teams.map((Team) => (
                 <TeamCard
                   key={Team.id}
+                  teamId={Team.id}
                   name={Team.name}
                   imageUrl={Team.imageUrl}
                   category={Team.category}

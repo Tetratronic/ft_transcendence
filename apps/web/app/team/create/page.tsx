@@ -1,4 +1,3 @@
-
 'use client'
 import InputForm from "@/components/InputForm";
 import BioCard from "@/components/bioCard";
@@ -8,21 +7,6 @@ import SubmitCard from "@/components/submitButtons"
 import CountrySelect from "../components/countrySelection"
 import SelectOption from "../components/selectOptions";
 import { useState } from "react";
-import { AwardIcon } from "lucide-react";
-import { Esteban } from "next/font/google";
-import { json } from "stream/consumers";
-import { validateHeaderName } from "http";
-import { fromEvent } from "rxjs";
-
-// type input = { 
-//     id?: string;
-//     name?: string;
-//     value?: string;
-//     placeHolder: string;
-//     textContent?: string;
-//     type?:       string;
-//     forH?: string;
-// }
 
 export default function createTeaPage(){
 
@@ -36,37 +20,26 @@ export default function createTeaPage(){
         requirement: "",
         category: []  , 
     })
+
+    const [imageUploaded, setImageUploaded] = useState(false); // 👈 new
+    const [imageError, setImageError] = useState<string | null>(null); // 👈 new
+
     function handleForm(field: string, value : any){
         SetFormInfo((prev)=>({...prev, [field]: value}));
     }
+
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>){
           e.preventDefault();
- 
-            
-        // const formData = new FormData();
-        // if (FormValue.image){
-        //     formData.append('image', JSON.stringify(FormValue.image));
-        // }
-        // formData.append('name', FormValue.name);
-        // console.log("value of handle submit\n", FormValue);
-        // formData.append('bio', FormValue.bio);
-        // formData.append('category', JSON.stringify(FormValue.category));
-        // formData.append('ranking', FormValue.ranking);
-        // formData.append('requirement', FormValue.requirement);
-        // // console.log("form data", formData);
-        // // console.log("imageUrl", JSON.stringify(formData));
-        // if  (FormValue.image) {
-        //     formData.append('image', FormValue.image);
-        // }
+
             const payload = {
             name: FormValue.name,
             bio: FormValue.bio,
-            category: FormValue.category,       // plain array — no need to stringify inside JSON
+            category: FormValue.category,
             ranking: FormValue.ranking,
             requirement: FormValue.requirement,
             image: FormValue.image,  
             country: FormValue.country,
-            status: FormValue.status       // the uploaded image's URL/filename string
+            status: FormValue.status
         };
         console.log(JSON.stringify(payload) )
           
@@ -81,93 +54,86 @@ export default function createTeaPage(){
               )
               const json = await response.json()
               alert(json.message);
-             
               console.log(json);
               if (response.ok){
                 alert("team create suc" )
-               
               }
         }
         catch(error){
             console.log("error in create team ", error);
         }
-    
-
     }
+
     async function submitTheImage(file: File) {
 
         const form  = new FormData()
-        
-     
         form.append("image", file);
+        setImageUploaded(false); // 👈 reset before a new attempt
+        setImageError(null);      // 👈 clear any previous error
 
         try{
-
             const response = await fetch("http://localhost:3001/avatar", {
                 method: "POST",
                 body: form
             })
             if (response.ok){
-
                 const json = await response.json();
-              
                 handleForm("image", json.url );
+                setImageUploaded(true); // 👈 flip flag on success
             }
             else{
                 console.log("error in request ");
+                setImageError("Upload failed, please try again"); // 👈 show a message on failure too
                 throw new Error("Error in submit image")
             }
-
         }
         catch(error){
             console.log("log error", error);
+            setImageError("Upload failed, please try again"); // 👈 covers network errors
         }
-        
     }
 
     return (
         <div className="   flex justify-center  top-1.5 p-20 "  >
-            <form onSubmit={handleSubmit} className="w-[60vh]      p-3 bg-surface-elevated border border-border " > 
+            <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " > 
                 <InputForm 
-                
+                check={true}
                 onChange={(value:string)=>( handleForm("name", value) )}
                 name="name"
                 placeHolder="TeamName"
                 value={FormValue.name}
                 type="text"
                 textContent="Team Name"
-                
                 />
                 <BioCard
-
+                check={false}
                 onChAnge={(value:string)=>( handleForm("requirement", value) )}                
                 name="requirement"
                 placeHolder="requirements for people to join team "
                 value={FormValue.requirement}
                 type="text"
                 textContent="requirements"
-                
                 />
                 <BioCard placeHolder="Team bio" 
-                
+                check={true}
                 textContent="Team Bio"
                 onChAnge={(str:string)=> handleForm("bio", str)}
                 value={FormValue.bio} />
-                
-          
+
                 <SpecializationMultiSelect
                 setArray={handleForm}
                 />
                 <InputForm
+                check={false}
                 textContent="invite friends "
                 value="text"
                 name="friends"
-              
                 type="text"
                 id="friends"
                 placeHolder="search by username"
                 />
                 <InputForm
+                check={true}
                 textContent="ranking "
                 value={FormValue.ranking}
                 name="ranking"
@@ -176,13 +142,22 @@ export default function createTeaPage(){
                 id="ranking"
                 placeHolder="put ctf time ranking"
                 />
+
                 <InputImage placeHolder="put image"
                 textContent="upload image"
-
                 id="image"  
                 onFileSelect={submitTheImage}
                 forH=""
                 />
+
+                {/* 👇 the actual pop-up/message */}
+                {imageUploaded && (
+                    <p className="mt-2 text-sm text-success">✓ Photo uploaded successfully</p>
+                )}
+                {imageError && (
+                    <p className="mt-2 text-sm text-danger">{imageError}</p>
+                )}
+
                 <CountrySelect func={handleForm}/>
                 <SelectOption func={handleForm} />
                 <SubmitCard  button1="Create Team" button2="Cancel"  />
@@ -190,5 +165,4 @@ export default function createTeaPage(){
 
         </div>
     )
-
 }
