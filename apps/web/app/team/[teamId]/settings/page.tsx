@@ -8,8 +8,16 @@ import CountrySelect from "../../components/countrySelection"
 import SelectOption from "../../components/selectOptions";
 import { useState } from "react";
 
-export default function createTeaPage(){
-
+export default  function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
+    
+    async function name() {
+        const { teamId } = await params;
+        const res = await fetch(`http://localhost:3001/team/${teamId}`, { cache: "no-store" });
+        const teamObj = await res.json();   
+        SetFormInfo(teamObj);    
+        console.log("response ", teamObj)
+    }
+    
    const [FormValue, SetFormInfo] =  useState({
         name: "",
         bio: "",
@@ -100,7 +108,7 @@ export default function createTeaPage(){
                 check={true}
                 onChange={(value:string)=>( handleForm("name", value) )}
                 name="name"
-                placeHolder="TeamName"
+                placeHolder={FormValue.name}
                 value={FormValue.name}
                 type="text"
                 textContent="Team Name"
