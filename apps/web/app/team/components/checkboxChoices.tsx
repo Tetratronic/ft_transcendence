@@ -83,7 +83,7 @@ export default function SpecializationMultiSelect(arg: TYPE) {
     setSelected((prev) =>
       prev.includes(value) ? prev.filter((item) => item !== value) : [value, ...prev]
     );
-    alert(selected);
+    
     arg.setArray("category", selected);
   };
 

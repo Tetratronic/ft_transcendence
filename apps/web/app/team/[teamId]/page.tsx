@@ -120,6 +120,10 @@ export default async function ProfileCardTeam({
                 </div>
                 <div className="h-full flex-1 border">hi</div>
             </div>
+            <div>
+                {/* {team.id &&  console.log(team.id)} */}
+                <Link href={`${team.id}/settings`} >settings</Link>
+            </div>
         </div>
     );
 }
