@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
+import { NotFoundError } from 'rxjs';
 
 @Injectable()
 export class TeamService {
@@ -45,7 +46,13 @@ export class TeamService {
   }
 
  async  findOne(id: string) {
-    return await this.prisma.teams.findMany({where: {id: id}})
+    const team = await this.prisma.teams.findMany({where: {id: id}});
+    if (!team){
+      console.log("team not found")
+      return new NotFoundError("team not found")
+
+    }
+    return team; 
   }
 
  async update(id: string, updateTeamDto: UpdateTeamDto, user_id : string) {
