@@ -45,7 +45,6 @@ model OAuthAccount {
   @@unique([provider, providerAccountId])
   @@index([userId])
 }
-
 model RefreshToken {
   id        String    @id @default(cuid())
   userId    String
@@ -59,7 +58,6 @@ model RefreshToken {
   @@index([expiresAt])
 
 }
-
 model userProfile{
   id        String @id @default(cuid())
   skills    String?
@@ -118,17 +116,17 @@ enum FriendshipStatus {
 }
 
 model Friendship {
-  id          String           @id @default(cuid())
+  id          String           @id @default(cuid()) // Unique identifier like: 'tz4a98xyp4uzu46vxtula045'
   requesterId String
   addresseeId String
   status      FriendshipStatus  @default(PENDING)
   createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  updatedAt   DateTime          @updatedAt // any change in status will update date-time
 
   requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
   addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
 
-  @@unique([requesterId, addresseeId])
+  @@unique([requesterId, addresseeId]) // Sending request in same direction repeatedly is forbidden.
   @@index([requesterId])
   @@index([addresseeId])
   @@index([status])
