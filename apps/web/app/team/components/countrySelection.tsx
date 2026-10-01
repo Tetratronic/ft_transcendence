@@ -16,6 +16,8 @@ function codeToEmoji(code: string) {
 }
 type T = {
 
+  country?: stirng;
+  
   func: (str: string, value: any)=>void
 }
 export default function CountrySelect(arg: T) {
@@ -32,9 +34,11 @@ export default function CountrySelect(arg: T) {
   );
 
   const selectedCountry = COUNTRIES.find((c) => c.code === selected);
-
+  if (arg.country)
+      setSelected(arg.country)
   const handleSelect = (code: string) => {
     setSelected(code);
+    
     setOpen(false);
     setQuery("");
     arg.func("country", code);

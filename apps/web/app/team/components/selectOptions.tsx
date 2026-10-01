@@ -6,7 +6,7 @@ export default function SelectOption({func} : {func: (str:string, value: any)=>v
     const [value, setValue] = useState(false);
 
     return (
-        <div className="mt-5">
+        <div className="mt-5 max-w-99">
             <label className="block mb-1.5 text-sm text-fg-secondary">Status</label>
             <select
                 value={value ? "opened" : "closed"}

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
@@ -131,8 +131,11 @@ async joinTeam(user_id: string, id: string){
     })
   }
   async search(str: string){
-
-    return await this.prisma.teams.findMany({where:{name: str}})
+    const teams = await this.prisma.teams.findMany({where:{name: str}})
+    if (!teams){
+      throw new NotFoundException("i can find teams ");
+    }
+    return teams; 
   }
 
 
