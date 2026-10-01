@@ -7,6 +7,7 @@ import SubmitCard from "@/components/submitButtons"
 import CountrySelect from "../components/countrySelection"
 import SelectOption from "../components/selectOptions";
 import { useState } from "react";
+import { redirect } from "next/navigation";
 
 export default function createTeaPage(){
 
@@ -23,7 +24,7 @@ export default function createTeaPage(){
 
     const [imageUploaded, setImageUploaded] = useState(false); // 👈 new
     const [imageError, setImageError] = useState<string | null>(null); // 👈 new
-
+    // const [redire, setRedire] = userState(false);
     function handleForm(field: string, value : any){
         SetFormInfo((prev)=>({...prev, [field]: value}));
     }
@@ -53,10 +54,12 @@ export default function createTeaPage(){
                 }
               )
               const json = await response.json()
-              alert(json.message);
+            //   alert(json.message);
               console.log(json);
               if (response.ok){
-                alert("team create suc" )
+                // alert("team create secussfully ")
+                redirect("/team")
+               
               }
         }
         catch(error){
@@ -68,8 +71,8 @@ export default function createTeaPage(){
 
         const form  = new FormData()
         form.append("image", file);
-        setImageUploaded(false); // 👈 reset before a new attempt
-        setImageError(null);      // 👈 clear any previous error
+        setImageUploaded(false); 
+        setImageError(null);      
 
         try{
             const response = await fetch("http://localhost:3001/avatar", {
@@ -94,8 +97,8 @@ export default function createTeaPage(){
     }
 
     return (
-        <div className="   flex justify-center  top-1.5 p-20 "  >
-            <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " > 
+        <div className="   flex justify-center  top-1.5 w-full  p-8  "  >
+            <form onSubmit={handleSubmit} className="w-1/2   max-w-[1000]  max-[600px]:w-screen   p-3 bg-surface-raised border border-border " > 
                 <InputForm 
                 check={true}
                 onChange={(value:string)=>( handleForm("name", value) )}
@@ -158,7 +161,7 @@ export default function createTeaPage(){
                     <p className="mt-2 text-sm text-danger">{imageError}</p>
                 )}
 
-                <CountrySelect func={handleForm}/>
+                <CountrySelect func={handleForm} country={FormValue.country} />
                 <SelectOption func={handleForm} />
                 <SubmitCard  button1="Create Team" button2="Cancel"  />
             </form>

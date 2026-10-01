@@ -22,7 +22,7 @@ export default function InputImage(arg: input) {
     };
 
     return (
-        <div className="mt-8 rounded-md bg-bg px-4 py-2 text-sm font-mono border border-dashed border-border">
+        <div className="mt-8 rounded-md bg-bg px-4 py-2 max-w-88 text-sm font-mono border border-dashed border-border">
             <div className="flex gap-5">
                 {arg.previewUrl ? (
                     

@@ -1,17 +1,18 @@
 
-import { Search, X } from "lucide-react";
-import { useState } from "react";
+import { Search, X } from "lucide-react"
+import { useState } from "react"
+
 type InputProps = {
-  id?: string;
-  name?: string;
-  value?: string;
-  placeHolder: string;
-  textContent?: string;
-  type?: string;
-  forH?: string;
-  onChange?: (value: string) => void;
-  check: boolean;
-};
+  id?: string
+  name?: string
+  value?: string
+  placeHolder: string
+  textContent?: string
+  type?: string
+  forH?: string
+  onChange?: (value: string) => void
+  check: boolean
+}
 
 export default function InputFrom({
   id,
@@ -24,40 +25,92 @@ export default function InputFrom({
   check,
   onChange,
 }: InputProps) {
+  const [val, setValue] = useState(value)
 
-    const [val, setValue] = useState("");
-    function handleEvent(str:string){
-        setValue(str)
-        onChange?.(str);
-    }
+  function handleEvent(str: string) {
+    setValue(str)
+    onChange?.(str)
+  }
+
   return (
-    <div className="relative flex items-center mt-9  text-[11px] w-full  flex-1 gap-1.5 pt-2 text-primary">
+    <div className="relative max-w-110 pt-2">
       {textContent && (
-        <label className=" absolute top-[-15] text-fg-secondary text-[11px] pb-2 font-mono" htmlFor={forH}>{textContent}</label>
-      )}
-
-      <Search className="absolute left-3 top-1/2 -translate-y-1/5 w-3.5 h-3.5 text-fg-secondary pointer-events-none" />
-
-      <input  
-        required={check}
-        className="h-8 w-99 pl-9 pr-9 py-2 rounded border border-border-strong bg-surface text-fg focus:outline-none focus:border-accent"
-        type={type}
-        placeholder={placeHolder}
-        value={val}
-        id={id}
-        name={name}
-        onChange={(e)=>handleEvent(e.target.value)}
-      />
-
-      {val && (
-        <button
-          type="button"
-            onClick={() => handleEvent("")}
-          className="absolute right-3 top-1/2 -translate-y-1/4 text-fg-secondary hover:text-fg"
+        <label
+          className="mb-2 block text-xs font-mono text-fg-secondary"
+          htmlFor={forH || id}
         >
-          <X className="w-3.5 h-3.5" />
-        </button>
+          {textContent}
+        </label>
       )}
+
+      <div className="relative w-full">
+        {/* Search icon */}
+        <Search
+          className="
+            pointer-events-none
+            absolute
+            left-3
+            top-1/2
+            h-4
+            w-4
+            -translate-y-1/2
+            text-fg-secondary
+          "
+        />
+
+        <input
+          required={check}
+          type={type}
+          placeholder={placeHolder}
+          value={val}
+          id={id}
+          name={name}
+          onChange={(e) => handleEvent(e.target.value)}
+          className="
+            h-10
+            w-full
+            rounded-lg
+            border
+            border-border-strong
+            bg-surface
+            pl-10
+            pr-10
+            text-sm
+            text-fg
+            placeholder:text-fg-muted
+            transition-colors
+
+            focus:border-accent
+            focus:outline-none
+            focus:ring-1
+            focus:ring-accent/30
+          "
+        />
+
+
+        {val && (
+          <button
+            type="button"
+            onClick={() => handleEvent("")}
+            aria-label="Clear search"
+            className="
+              absolute
+              right-3
+              top-1/2
+              -translate-y-1/2
+              rounded-md
+              p-1
+              text-fg-secondary
+              transition-colors
+              hover:bg-surface-hover
+              hover:text-fg
+            "
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
     </div>
-  );
+  )
 }
+
