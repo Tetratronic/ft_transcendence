@@ -6,159 +6,173 @@ import SpecializationMultiSelect from "../../components/checkboxChoices";
 import SubmitCard from "@/components/submitButtons"
 import CountrySelect from "../../components/countrySelection"
 import SelectOption from "../../components/selectOptions";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-export default  function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
-    
-    async function name() {
-        const { teamId } = await params;
-        const res = await fetch(`http://localhost:3001/team/${teamId}`, { cache: "no-store" });
-        const teamObj = await res.json();   
-        SetFormInfo(teamObj);    
-        console.log("response ", teamObj)
-    }
-    
-   const [FormValue, SetFormInfo] =  useState({
+export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
+
+    const [FormValue, SetFormInfo] = useState({
         name: "",
         bio: "",
-        image: "", 
+        image: "",
         status: false,
         ranking: "",
         country: "",
         requirement: "",
-        category: []  , 
+        category: [] as string[],
     })
 
-    const [imageUploaded, setImageUploaded] = useState(false); // 👈 new
-    const [imageError, setImageError] = useState<string | null>(null); // 👈 new
+    const [imageUploaded, setImageUploaded] = useState(false);
+    const [imageError, setImageError] = useState<string | null>(null);
 
-    function handleForm(field: string, value : any){
-        SetFormInfo((prev)=>({...prev, [field]: value}));
+    useEffect(() => {
+        async function loadTeam() {
+            const { teamId } = await params;
+            const res = await fetch(`http://localhost:3001/team/${teamId}`, { cache: "no-store" });
+            const teamObj = await res.json();
+            console.log(teamObj)
+            console.log("team name", teamObj.name)
+            SetFormInfo({
+                name: teamObj[0].name ,
+                bio: teamObj[0].bio ,
+                image: teamObj[0].imageUrl ?? "",
+                status: teamObj[0].status ?? false,
+                ranking: teamObj[0].ranking ?? "",
+                country: teamObj[0].country ?? "",
+                requirement: teamObj[0].requirement ?? "",
+                category: teamObj[0].category ?? [],
+            });
+            // alert(FormValue);
+            console.log("form", FormValue);
+        }
+        loadTeam();
+    }, []);
+    // useEffect(()=>{
+    //     console.log(FormValue)
+    // }, [FormValue])
+    function handleForm(field: string, value: any) {
+        SetFormInfo((prev) => ({ ...prev, [field]: value }));
     }
 
-    async function handleSubmit(e: React.FormEvent<HTMLFormElement>){
-          e.preventDefault();
+    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
 
-            const payload = {
+        const payload = {
             name: FormValue.name,
             bio: FormValue.bio,
             category: FormValue.category,
             ranking: FormValue.ranking,
             requirement: FormValue.requirement,
-            image: FormValue.image,  
+            image: FormValue.image,
             country: FormValue.country,
             status: FormValue.status
         };
-        console.log(JSON.stringify(payload) )
-          
-          try {
-              const response  = await fetch("http://localhost:3001/team/create",
-                {
-                    method: "POST",
-                    credentials: "include",
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload) 
-                }
-              )
-              const json = await response.json()
-              alert(json.message);
-              console.log(json);
-              if (response.ok){
-                alert("team create suc" )
-              }
+        console.log(JSON.stringify(payload))
+
+        try {
+            const response = await fetch("http://localhost:3001/team/create", {
+                method: "POST",
+                credentials: "include",
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            const json = await response.json()
+            alert(json.message);
+            console.log(json);
+            if (response.ok) {
+                alert("team create suc")
+            }
         }
-        catch(error){
+        catch (error) {
             console.log("error in create team ", error);
         }
     }
 
     async function submitTheImage(file: File) {
-
-        const form  = new FormData()
+        const form = new FormData()
         form.append("image", file);
-        setImageUploaded(false); // 👈 reset before a new attempt
-        setImageError(null);      // 👈 clear any previous error
+        setImageUploaded(false);
+        setImageError(null);
 
-        try{
+        try {
             const response = await fetch("http://localhost:3001/avatar", {
                 method: "POST",
                 body: form
             })
-            if (response.ok){
+            if (response.ok) {
                 const json = await response.json();
-                handleForm("image", json.url );
-                setImageUploaded(true); // 👈 flip flag on success
+                handleForm("image", json.url);
+                setImageUploaded(true);
             }
-            else{
+            else {
                 console.log("error in request ");
-                setImageError("Upload failed, please try again"); // 👈 show a message on failure too
+                setImageError("Upload failed, please try again");
                 throw new Error("Error in submit image")
             }
         }
-        catch(error){
+        catch (error) {
             console.log("log error", error);
-            setImageError("Upload failed, please try again"); // 👈 covers network errors
+            setImageError("Upload failed, please try again");
         }
     }
 
     return (
-        <div className="   flex justify-center  top-1.5 p-20 "  >
-            <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " > 
-                <InputForm 
-                check={true}
-                onChange={(value:string)=>( handleForm("name", value) )}
-                name="name"
-                placeHolder={FormValue.name}
-                value={FormValue.name}
-                type="text"
-                textContent="Team Name"
+        <div className="   flex justify-center  top-1.5 p-8 "  >
+            <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " >
+                <InputForm
+                    check={true}
+                    onChange={(value: string) => (handleForm("name", value))}
+                    name="name"
+                    placeHolder={FormValue.name}
+                    value={FormValue.name}
+                    type="text"
+                    textContent="Team Name"
                 />
                 <BioCard
-                check={false}
-                onChAnge={(value:string)=>( handleForm("requirement", value) )}                
-                name="requirement"
-                placeHolder="requirements for people to join team "
-                value={FormValue.requirement}
-                type="text"
-                textContent="requirements"
+                    check={false}
+                    onChAnge={(value: string) => (handleForm("requirement", value))}
+                    name="requirement"
+                    placeHolder={FormValue.requirement}
+                    value={FormValue.requirement}
+                    type="text"
+                    textContent="requirements"
                 />
-                <BioCard placeHolder="Team bio" 
-                check={true}
-                textContent="Team Bio"
-                onChAnge={(str:string)=> handleForm("bio", str)}
-                value={FormValue.bio} />
+                <BioCard placeHolder={FormValue.bio}
+                    check={true}
+                    textContent="Team Bio"
+                    onChAnge={(str: string) => handleForm("bio", str)}
+                    value={FormValue.bio} />
 
                 <SpecializationMultiSelect
-                setArray={handleForm}
+                    setArray={handleForm}
                 />
                 <InputForm
-                check={false}
-                textContent="invite friends "
-                value="text"
-                name="friends"
-                type="text"
-                id="friends"
-                placeHolder="search by username"
+                    check={false}
+                    textContent="invite friends "
+                    value="text"
+                    name="friends"
+                    type="text"
+                    id="friends"
+                    placeHolder="search by username"
                 />
                 <InputForm
-                check={true}
-                textContent="ranking "
-                value={FormValue.ranking}
-                name="ranking"
-                onChange={(str: string)=> handleForm("ranking", str)}
-                type="text"
-                id="ranking"
-                placeHolder="put ctf time ranking"
+                    check={true}
+                    textContent="ranking "
+                    value={FormValue.ranking && "ranking"}
+                    name="ranking"
+                    onChange={(str: string) => handleForm("ranking", str)}
+                    type="text"
+                    id="ranking"
+                    placeHolder={FormValue.ranking}
                 />
 
                 <InputImage placeHolder="put image"
-                textContent="upload image"
-                id="image"  
-                onFileSelect={submitTheImage}
-                forH=""
+                     previewUrl={`http://localhost:3001/avatar/${FormValue.image}`}
+                    textContent="upload image"
+                    id="image"
+                    onFileSelect={submitTheImage}
+                    forH=""
                 />
 
-                {/* 👇 the actual pop-up/message */}
                 {imageUploaded && (
                     <p className="mt-2 text-sm text-success">✓ Photo uploaded successfully</p>
                 )}
@@ -166,9 +180,9 @@ export default  function TeamSettingsPage({ params }: { params: Promise<{ teamId
                     <p className="mt-2 text-sm text-danger">{imageError}</p>
                 )}
 
-                <CountrySelect func={handleForm}/>
+                <CountrySelect func={handleForm} />
                 <SelectOption func={handleForm} />
-                <SubmitCard  button1="Create Team" button2="Cancel"  />
+                <SubmitCard button1="Create Team" button2="Cancel" />
             </form>
 
         </div>

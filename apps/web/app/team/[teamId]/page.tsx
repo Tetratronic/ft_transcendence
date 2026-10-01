@@ -4,7 +4,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronLeft, Image as ImageIcon, Globe } from "lucide-react"
-
+import fetchData from "./fetching"
 
 type Team = {
     id: string;
@@ -29,17 +29,8 @@ export default async function ProfileCardTeam({
 }) {
     
     const { teamId } = await params;
-    const id = decodeURIComponent(teamId);
-    
-    const res = await fetch(`http://localhost:3001/team/${id}`);
-    console.log("team fetch status:", res.status);
-
-    if (!res.ok) notFound();
-
-    const data = await res.json();
-   
+    const data = fetchData(teamId);
     const team: Team | undefined = Array.isArray(data) ? data[0] : data;
-
     if (!team) notFound();
 
     return (
