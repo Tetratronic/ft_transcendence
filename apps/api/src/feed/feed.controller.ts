@@ -11,10 +11,9 @@ export class FeedController {
         @Query('limit') limit = '10',
         @Query('category') category?: string,
     ) {
-        return this.feedService.getFeed({
-            page: Number(page),
-            limit: Number(limit),
-            category,
-        });
+        const pageNum  = Math.max(1, Math.floor(Number(page))  || 1)
+        const limitNum = Math.min(50, Math.max(1, Math.floor(Number(limit)) || 10))
+
+        return this.feedService.getFeed({page: pageNum, limit: limitNum, category})
     }
 }

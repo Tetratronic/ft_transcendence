@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {attachCounts} from './post.counts'
 
 @Injectable()
 export class FeedService {
@@ -35,11 +36,12 @@ export class FeedService {
         ]);
 
         return {
-            data: posts,
+            data: await attachCounts(posts),
             page,
             limit: take,
             total,
-            totalpages: Math.ceil(total / take),
+            totalPages: Math.ceil(total / take),
+            hasMore: page * take < total,
         };
     }
 }
