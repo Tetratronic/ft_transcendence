@@ -1,16 +1,18 @@
 import { Injectable, NotFoundException, ForbiddenException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { CreatePostDto } from "./dto/create-post.dto";
+import { UPLOAD_URL_PREFIX } from "./posts.constants"
 
 @Injectable()
 export class PostsService{
     constructor(private readonly prisma: PrismaService) {}
 
-    async create(userId: string, dto: any) {
+    async create(userId: string, dto: CreatePostDto) {
         const category = await this.prisma.category.findUnique({
             where: { id: dto.categoryId },
         });
         if (!category){
-            throw new NotFoundException('Category not fond');
+            throw new NotFoundException('Category not found');
         }
         return this.prisma.post.create({
             data: {
@@ -80,5 +82,9 @@ export class PostsService{
         return this.prisma.post.delete({
             where: { id: postId },
         });
+    }
+
+    saveImageUrl(file: Express.Multer.File) {
+        return { imageUrl: `${UPLOAD_URL_PREFIX}${file.filename}`, size: file.size }
     }
 }
