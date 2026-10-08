@@ -14,7 +14,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 interface AuthenticatedRequest extends ExpressRequest {
     user: {
-        id: string;
+        sub: string;
     };
 }
 
@@ -28,7 +28,7 @@ export class FriendsController {
         @Request() req: AuthenticatedRequest, 
         @Param('addresseeId') addresseeId: string
     ) {
-        return this.friendsService.sendFriendRequest(req.user.id, addresseeId);
+        return this.friendsService.sendFriendRequest(req.user.sub, addresseeId);
     }
 
     @Patch('accept/:requestId')
@@ -36,7 +36,7 @@ export class FriendsController {
         @Request() req: AuthenticatedRequest, 
         @Param('requestId') requestId: string
     ) {
-        return this.friendsService.acceptFriendRequest(req.user.id, requestId);
+        return this.friendsService.acceptFriendRequest(req.user.sub, requestId);
     }
 
     @Delete('request/:requestId')
@@ -44,17 +44,17 @@ export class FriendsController {
         @Request() req: AuthenticatedRequest, 
         @Param('requestId') requestId: string
     ) {
-        return this.friendsService.rejectOrCancelRequest(req.user.id, requestId);
+        return this.friendsService.rejectOrCancelRequest(req.user.sub, requestId);
     }
 
     @Get()
     async getFriends(@Request() req: AuthenticatedRequest) {
-        return this.friendsService.getFriendsList(req.user.id);
+        return this.friendsService.getFriendsList(req.user.sub);
     }
 
     @Get('requests/pending')
     async getPendingRequests(@Request() req: AuthenticatedRequest) {
-        return this.friendsService.getPendingRequests(req.user.id);
+        return this.friendsService.getPendingRequests(req.user.sub);
     }
 
     @Post('block/:targetUserId')
@@ -62,6 +62,6 @@ export class FriendsController {
         @Request() req: AuthenticatedRequest, 
         @Param('targetUserId') targetUserId: string
     ) {
-        return this.friendsService.blockUser(req.user.id, targetUserId);
+        return this.friendsService.blockUser(req.user.sub, targetUserId);
     }
 }
