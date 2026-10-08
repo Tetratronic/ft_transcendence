@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength, Matches} from "class-validator";
 
 export class CreatePostDto {
 
@@ -9,6 +9,9 @@ export class CreatePostDto {
     content!: string;
 
     @IsOptional() @IsString()
+    @Matches(/^\/uploads\/[\w.-]+$/, {
+        message: 'imageUrl must be an /uploads/<filename> path returned by POST /posts/image',
+    })
     imageUrl?: string;
 
     @IsString()
