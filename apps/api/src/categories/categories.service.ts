@@ -16,7 +16,7 @@ export class CategoriesService {
             where : { slug },
         });
         if (!category){
-            throw new NotFoundException('category not fond');
+            throw new NotFoundException('category not found');
         }
         return category;
     }
