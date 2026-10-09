@@ -5,7 +5,7 @@ import multer from 'multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
-import { UPLOAD_DIR, UPLOAD_URL_PREFIX, ALLOWED_IMAGE_TYPES } from './posts.constants';
+import { UPLOAD_DIR, ALLOWED_IMAGE_TYPES } from './posts.constants';
 
 @Controller('posts')
 export class PostsController {
@@ -52,7 +52,9 @@ export class PostsController {
             cb(null, true);
         },
     }))
-    uploadImage(@UploadedFile() file: Express.Multer.File) {
+    uploadImage(@UploadedFile() file?: Express.Multer.File) {
+        if (!file)
+            throw new BadRequestException('No file was uploaded (field name must be "file")');
         return this.postsService.saveImageUrl(file);
     }
 }

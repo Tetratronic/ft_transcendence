@@ -2,7 +2,7 @@ import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength, Matches} from "
 
 export class CreatePostDto {
 
-    @IsString() @MinLength(3) @MaxLength(200)
+    @IsString() @IsNotEmpty() @MinLength(3) @MaxLength(200)
     title!: string;
 
     @IsString() @IsNotEmpty() @MaxLength(50000)
@@ -14,6 +14,6 @@ export class CreatePostDto {
     })
     imageUrl?: string;
 
-    @IsString()
+    @IsString() @IsNotEmpty()
     categoryId!: string;
 }
