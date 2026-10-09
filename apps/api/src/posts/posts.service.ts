@@ -2,6 +2,8 @@ import { Injectable, NotFoundException, ForbiddenException } from "@nestjs/commo
 import { PrismaService } from "../prisma/prisma.service";
 import { CreatePostDto } from "./dto/create-post.dto";
 import { UPLOAD_URL_PREFIX } from "./posts.constants"
+import { deleteImageFile } from './image_files'
+import {attachCounts} from '../feed/post.counts'
 
 @Injectable()
 export class PostsService{
@@ -50,23 +52,16 @@ export class PostsService{
         if(!post) {
             throw new NotFoundException('Post not found');
         }
-        return post;
+        const [withCounts] = await attachCounts([post])
+        return withCounts;
     }
 
     async findByAuthor(authorId: string) {
-        return this.prisma.post.findMany( {
-            where: { authorId },
-            orderBy: { createdAt: 'desc' },
-            include: {
-                author: {
-                    select: {
-                        id: true,
-                        username: true,
-                    },
-                },
-                category: true,
-            },
+        const posts = await this.prisma.post.findMany({
+            where: { authorId }, orderBy: { createdAt: 'desc' },
+            include: { author: { select: { id: true, username: true } }, category: true },
         });
+        return attachCounts(posts)
     }
 
     async remove(userId: string, postId: string) {
@@ -79,9 +74,12 @@ export class PostsService{
         if (post.authorId !== userId) {
             throw new ForbiddenException('You cannot delete someone else post');
         }
-        return this.prisma.post.delete({
-            where: { id: postId },
-        });
+        
+        const imageUrl = post.imageUrl
+        const deleted = await this.prisma.post.delete( {where: { id: postId }})
+        await deleteImageFile(imageUrl)
+
+        return deleted
     }
 
     saveImageUrl(file: Express.Multer.File) {
