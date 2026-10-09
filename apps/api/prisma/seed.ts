@@ -19,8 +19,10 @@ async function main() {
             create: category,                   // missing create it
         });
     }
-    console.log(`Seedes ${CATEGORIES.length} categories`)
+    console.log(`Seeded ${CATEGORIES.length} categories`)
 }
 
 main()
+    .then(() => console.log('Seed Complete'))
+    .catch((e) => {console.error(e); process.exit(1); })
     .finally(() => prisma.$disconnect());
