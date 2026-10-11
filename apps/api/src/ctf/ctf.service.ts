@@ -111,7 +111,7 @@ export function safeHttpUrl(value: string | null | undefined): string | null {
   try {
     const url = new URL(value.trim());
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    url.pathname = url.pathname.replace(/\/{2,}/g, '/');
+    url.pathname = url.pathname.replace(/\/{2,}/g, '/'); // CTFtime logos look like https://ctftime.org//media/...
     return url.toString();
   } catch {
     return null;
