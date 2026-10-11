@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
+import { API_URL } from "@/lib/api";
 
 type User = { username: string; email: string | null; twoFactorEnabled: boolean };
 type IconName = "comment" | "spark" | "bookmark" | "plus" | "arrow" | "shield" | "signal";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 const posts = [
   {
@@ -151,7 +151,7 @@ export default function DashboardPage() {
               </section>
 
               <section id="ctfs" className="surface overflow-hidden">
-                <div className="flex items-center justify-between border-b border-border px-4 py-3.5"><div><p className="mono-label">Event watchlist</p><h2 className="mt-1 text-sm font-semibold">Upcoming CTFs</h2></div><a href="#" aria-label="View all CTFs" className="p-1.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"><Icon name="arrow" /></a></div>
+                <div className="flex items-center justify-between border-b border-border px-4 py-3.5"><div><p className="mono-label">Event watchlist</p><h2 className="mt-1 text-sm font-semibold">Upcoming CTFs</h2></div><Link href="/ctfs" aria-label="View all CTFs" className="p-1.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"><Icon name="arrow" /></Link></div>
                 <div className="p-1.5">{events.map((ctf) => <a key={ctf.name} href="#" className="group flex items-center gap-3 p-2.5 transition-colors hover:bg-surface-hover"><div className="grid size-10 shrink-0 place-items-center border border-border bg-[#080b09] text-center"><span className="block font-display text-lg font-semibold leading-none">{ctf.date}</span><span className="block font-mono text-[7px] leading-none text-accent">{ctf.month}</span></div><div className="min-w-0"><p className="truncate text-xs font-medium text-fg">{ctf.name}</p><p className="mt-0.5 truncate text-[10px] text-fg-muted">{ctf.meta}</p></div></a>)}</div>
               </section>
 
