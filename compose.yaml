@@ -1,3 +1,13 @@
+# Whole stack in one command:  docker compose up --build
+# Then open https://localhost:8443 (self-signed certificate, accept it once).
+#
+#   browser ──HTTPS──> proxy (nginx) ──> web (Next.js :3000)
+#                                   └──> /api/* -> api (NestJS :3001) ──> postgres
+#
+# Only the proxy is published; the other services stay on the internal network.
+
+name: ft_transcendence
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -7,8 +17,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-transcendence}
       POSTGRES_USER: ${POSTGRES_USER:-transcendence}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    # Published on loopback only, for local tools (pnpm dev, prisma studio)
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,5 +29,77 @@ services:
       retries: 10
       start_period: 5s
 
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: ft_transcendence_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-transcendence}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transcendence}?schema=public
+      WEB_ORIGIN: ${PUBLIC_URL:-https://localhost:8443}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Set GITHUB_CLIENT_ID in .env}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET in .env}
+      GITHUB_CALLBACK_URL: ${PUBLIC_URL:-https://localhost:8443}/api/auth/github/callback
+      CTFTIME_CACHE_TTL_SECONDS: ${CTFTIME_CACHE_TTL_SECONDS:-600}
+    volumes:
+      - uploads:/app/apps/api/upload
+    healthcheck:
+      # Any HTTP response means Nest is listening (GET / is a 404 by design)
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(() => process.exit(0), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_URL:-https://localhost:8443}/api
+    container_name: ft_transcendence_web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # Server components talk to the API directly on the internal network
+      API_INTERNAL_URL: http://api:3001
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  proxy:
+    build:
+      context: infra/nginx
+    container_name: ft_transcendence_proxy
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+    ports:
+      - "${HTTPS_PORT:-8443}:443"
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - certs:/etc/nginx/certs
+
 volumes:
   postgres_data:
+  uploads:
+  certs:
