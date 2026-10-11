@@ -1,6 +1,7 @@
 
 
 
+import { API_URL } from "@/lib/api";
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronLeft, Image as ImageIcon, Globe } from "lucide-react"
@@ -20,7 +21,7 @@ type Team = {
 }
 
 // change this to the path where your NestJS serves uploaded images
-const IMAGE_BASE = "http://localhost:3001/avatar/"
+const IMAGE_BASE = `${API_URL}/avatar/`
 
 export default async function ProfileCardTeam({
     params,

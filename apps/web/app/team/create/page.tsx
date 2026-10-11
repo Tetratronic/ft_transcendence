@@ -1,4 +1,5 @@
 'use client'
+import { API_URL } from "@/lib/api";
 import InputForm from "@/components/InputForm";
 import BioCard from "@/components/bioCard";
 import InputImage from "@/components/inputImage";
@@ -45,7 +46,7 @@ export default function createTeaPage(){
         console.log(JSON.stringify(payload) )
           
           try {
-              const response  = await fetch("http://localhost:3001/team/create",
+              const response  = await fetch(`${API_URL}/team/create`,
                 {
                     method: "POST",
                     credentials: "include",
@@ -75,7 +76,7 @@ export default function createTeaPage(){
         setImageError(null);      
 
         try{
-            const response = await fetch("http://localhost:3001/avatar", {
+            const response = await fetch(`${API_URL}/avatar`, {
                 method: "POST",
                 body: form
             })

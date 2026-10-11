@@ -16,8 +16,8 @@ function codeToEmoji(code: string) {
 }
 type T = {
 
-  country?: stirng;
-  
+  country?: string;
+
   func: (str: string, value: any)=>void
 }
 export default function CountrySelect(arg: T) {
@@ -38,7 +38,7 @@ export default function CountrySelect(arg: T) {
       setSelected(arg.country)
   const handleSelect = (code: string) => {
     setSelected(code);
-    
+
     setOpen(false);
     setQuery("");
     arg.func("country", code);
@@ -88,8 +88,8 @@ export default function CountrySelect(arg: T) {
           <div className="max-h-60 overflow-y-auto">
             {filtered.length === 0 && (
               <div className="px-3 py-2 text-fg-muted text-sm">No results </div>
-             
-        
+
+
             )}
             {filtered.map((c) => (
               <div
