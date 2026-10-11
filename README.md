@@ -1,5 +1,9 @@
 # ft_transcendence
 
+## CTFs page
+
+`/ctfs` lists live and upcoming events from the [CTFtime API](https://ctftime.org/api/). The browser never calls CTFtime directly (no CORS): the API exposes an authenticated `GET /ctfs?status=all|live|upcoming&days=1-120&limit=1-200`, caches CTFtime responses in memory (`CTFTIME_CACHE_TTL_SECONDS`, default 600) and serves the last cached list if CTFtime is down.
+
 ## Local PostgreSQL
 
 1. Copy the database environment template and choose a local password:
