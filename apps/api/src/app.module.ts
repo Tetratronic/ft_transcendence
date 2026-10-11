@@ -8,9 +8,10 @@ import { ConfigModule } from '@nestjs/config';
 import { ProfileModule } from './profile/profile.module';
 import { TeamModule } from './team/team.module';
 import { AvatarModule } from './avatar/avatar.module';
+import { CtfModule } from './ctf/ctf.module';
 
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, ProfileModule, TeamModule, AvatarModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, ProfileModule, TeamModule, AvatarModule, CtfModule],
 })
 export class AppModule {}

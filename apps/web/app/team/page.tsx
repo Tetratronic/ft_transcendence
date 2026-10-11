@@ -1,5 +1,6 @@
 
 "use client"
+import { API_URL } from "@/lib/api";
 
 import TeamCard from "./components/TeamCard"
 import InputFrom from "@/components/InputForm"
@@ -14,11 +15,11 @@ const onClickGetALL = async (
     let response: Response
 
     if (num === 1) {
-      response = await fetch("http://localhost:3001/team/all")
+      response = await fetch(`${API_URL}/team/all`)
     } else if (num === 2) {
-      response = await fetch("http://localhost:3001/team/status?status=true")
+      response = await fetch(`${API_URL}/team/status?status=true`)
     } else {
-      response = await fetch("http://localhost:3001/team/status?status=false")
+      response = await fetch(`${API_URL}/team/status?status=false`)
     }
 
     if (!response.ok) {
@@ -50,7 +51,7 @@ export default function TeamProfile() {
       }
 
       const response = await fetch(
-        `http://localhost:3001/team/search?search=${encodeURIComponent(str)}`
+        `${API_URL}/team/search?search=${encodeURIComponent(str)}`
       )
 
       if (!response.ok) {
