@@ -8,9 +8,14 @@ import CountrySelect from "../components/countrySelection"
 import SelectOption from "../components/selectOptions";
 import { useState } from "react";
 import { redirect } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
+import { useRouter } from "next/navigation";
+import { Julius_Sans_One } from "next/font/google";
 
 export default function createTeaPage(){
 
+    const [error, SetError] =  useState(false)
+    const router = useRouter();
    const [FormValue, SetFormInfo] =  useState({
         name: "",
         bio: "",
@@ -24,14 +29,14 @@ export default function createTeaPage(){
 
     const [imageUploaded, setImageUploaded] = useState(false); // 👈 new
     const [imageError, setImageError] = useState<string | null>(null); // 👈 new
-    // const [redire, setRedire] = userState(false);
+    
     function handleForm(field: string, value : any){
         SetFormInfo((prev)=>({...prev, [field]: value}));
     }
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>){
           e.preventDefault();
-
+            SetError(false);
             const payload = {
             name: FormValue.name,
             bio: FormValue.bio,
@@ -56,13 +61,16 @@ export default function createTeaPage(){
               const json = await response.json()
             //   alert(json.message);
               console.log(json);
+              if (json.statusCode > 299)
+                    SetError(true)
               if (response.ok){
-                // alert("team create secussfully ")
-                redirect("/team")
+                if (!error)
+                    router.push("/team");
                
               }
         }
         catch(error){
+            SetError(true);
             console.log("error in create team ", error);
         }
     }
@@ -97,6 +105,7 @@ export default function createTeaPage(){
     }
 
     return (
+        <AppShell>
         <div className="   flex justify-center  top-1.5 w-full  p-8  "  >
             <form onSubmit={handleSubmit} className="w-1/2   max-w-[1000]  max-[600px]:w-screen   p-3 bg-surface-raised border border-border " > 
                 <InputForm 
@@ -164,8 +173,9 @@ export default function createTeaPage(){
                 <CountrySelect func={handleForm} country={FormValue.country} />
                 <SelectOption func={handleForm} />
                 <SubmitCard  button1="Create Team" button2="Cancel"  />
+                {error && (<span className="font-mono text-sx text-danger"> * Error in team creating </span>)}
             </form>
-
         </div>
+        </AppShell>
     )
 }

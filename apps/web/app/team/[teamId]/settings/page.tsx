@@ -7,6 +7,8 @@ import SubmitCard from "@/components/submitButtons"
 import CountrySelect from "../../components/countrySelection"
 import SelectOption from "../../components/selectOptions";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/router";
+import { AppShell } from "@/components/app-shell";
 
 export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
 
@@ -23,7 +25,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
 
     const [imageUploaded, setImageUploaded] = useState(false);
     const [imageError, setImageError] = useState<string | null>(null);
-
+    const  [error, setError] = useState(false);
     useEffect(() => {
         async function loadTeam() {
             const { teamId } = await params;
@@ -55,7 +57,8 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-
+        setError(false);
+        const router = useRouter();
         const payload = {
             name: FormValue.name,
             bio: FormValue.bio,
@@ -79,10 +82,12 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             alert(json.message);
             console.log(json);
             if (response.ok) {
-                alert("team create suc")
+                console.log("create team")
+               router.push("/team")
             }
         }
         catch (error) {
+            setError(true);
             console.log("error in create team ", error);
         }
     }
@@ -116,6 +121,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
     }
 
     return (
+        <AppShell>
         <div className="   flex justify-center  top-1.5 p-8 "  >
             <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " >
                 <InputForm
@@ -183,8 +189,10 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
                 <CountrySelect func={handleForm} />
                 <SelectOption func={handleForm} />
                 <SubmitCard button1="Create Team" button2="Cancel" />
+                
             </form>
-
+                {error && ( <span>Error in create user because </span>)}
         </div>
+        </AppShell>
     )
 }

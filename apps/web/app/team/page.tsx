@@ -1,6 +1,7 @@
 
 "use client"
 
+import { AppShell } from "@/components/app-shell"
 import TeamCard from "./components/TeamCard"
 import InputFrom from "@/components/InputForm"
 import { useState, useEffect } from "react"
@@ -71,6 +72,9 @@ export default function TeamProfile() {
     "rounded-lg border border-border bg-surface-raised px-4 py-2 text-sm font-medium text-fg-secondary transition-all hover:border-accent hover:bg-accent hover:text-fg active:scale-95"
 
   return (
+    <AppShell>
+
+    
     <main className="min-h-screen bg-surface px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-6xl">
 
@@ -221,6 +225,7 @@ export default function TeamProfile() {
 
       </div>
     </main>
+    </AppShell>
   )
 }
 
