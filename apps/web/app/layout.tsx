@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
+import NavBar from "@/components/navBar";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -13,8 +13,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ft_transcendence",
-  description: "A secure multiplayer platform", 
+  title: {
+    default: "Transcendence | Security community",
+    template: "%s | Transcendence",
+  },
+  description: "An open cybersecurity community for practitioners, teams, and CTF competitors.",
 };
 
 export default function RootLayout({
@@ -28,7 +31,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
     
-      <body className="min-h-full flex flex-col   ">{children}</body>
+      <body>{children}</body>
       
     </html>
   );
