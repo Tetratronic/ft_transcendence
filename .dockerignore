@@ -1,0 +1,14 @@
+# Keep build contexts small and secrets out of images
+.git
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/.turbo
+**/upload
+**/package-lock.json
+.env
+**/.env
+**/.env.*
+!**/.env.example
+*.log
