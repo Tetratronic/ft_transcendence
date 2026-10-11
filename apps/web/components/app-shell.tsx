@@ -18,7 +18,7 @@ export function AppShell({ children, action }: { children: ReactNode; action?: R
           <BrandMark />
           <nav className="app-nav" aria-label="Primary navigation">
             <Link href="/dashboard">Feed</Link>
-            <Link href="/dashboard#ctfs" className="desktop-nav-item">CTFs</Link>
+            <Link href="/ctfs" className="desktop-nav-item">CTFs</Link>
             <Link href="/team" className="desktop-nav-item">Teams</Link>
             <Link href="/profile/settings">Settings</Link>
           </nav>
