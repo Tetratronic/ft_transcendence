@@ -5,6 +5,9 @@ allowBuilds:
   '@prisma/engines': true
   '@scarf/scarf': false
   bcrypt: true
+  esbuild: false
+  msgpackr-extract: false
   prisma: true
   sharp: true
   unrs-resolver: false
+  workerd: false
