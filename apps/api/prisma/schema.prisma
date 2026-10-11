@@ -89,9 +89,13 @@ model TeamMember{
 }
 model Teams{
   id          String @id @default(cuid())
-  bio         String?
-  category    String?
-  name        String?
+  bio         String
+  category    String[]
+  name        String
+  requirement String?
+  ranking     String?
+  country     String?
+  status      Boolean @default(false)
   imageUrl    String?
   created     DateTime @default(now())
   updated     DateTime @updatedAt
@@ -100,6 +104,7 @@ model Teams{
   member      TeamMember[]
   @@index([Owner_id])
   @@index([id])
+  @@index([status])
   @@index([name])
   @@unique([category, name])
   // users       User[]

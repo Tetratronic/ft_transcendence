@@ -10,9 +10,24 @@ import { TeamModule } from './team/team.module';
 import { CategoriesModule } from './categories/categories.module';
 import { PostsModule } from './posts/posts.module';
 import { FeedModule } from './feed/feed.module';
-
+import { AvatarModule } from './avatar/avatar.module';
+import { CtfModule } from './ctf/ctf.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, ProfileModule, CategoriesModule, PostsModule, FeedModule ],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    ProfileModule,
+    TeamModule,
+    CategoriesModule,
+    PostsModule,
+    FeedModule,
+    AvatarModule,
+    CtfModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}

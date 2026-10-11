@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
+import { NotFoundError } from 'rxjs';
 
 @Injectable()
 export class TeamService {
@@ -10,10 +11,15 @@ export class TeamService {
  try{
   return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
-             bio: createTeamDto.bio,
-             imageUrl: createTeamDto.imageUrl,
-             category: createTeamDto.category,
+            bio: createTeamDto.bio,
+            imageUrl: createTeamDto.image,
+            category: createTeamDto.category,
+            country: createTeamDto.country,
+            status: createTeamDto.status,
+            ranking: createTeamDto.ranking,
+            requirement : createTeamDto.requirement,
              Owner_id: user_id,
+            
              member: {create:{
                role:   "OWNER",
                auth:{
@@ -40,7 +46,13 @@ export class TeamService {
   }
 
  async  findOne(id: string) {
-    return await this.prisma.teams.findMany({where: {id: id}})
+    const team = await this.prisma.teams.findMany({where: {id: id}});
+    if (!team){
+      console.log("team not found")
+      return new NotFoundError("team not found")
+
+    }
+    return team; 
   }
 
  async update(id: string, updateTeamDto: UpdateTeamDto, user_id : string) {
@@ -57,8 +69,12 @@ export class TeamService {
       data:{
         name: updateTeamDto.name,
         bio: updateTeamDto.bio,
-        imageUrl: updateTeamDto.imageUrl,
+        imageUrl: updateTeamDto.image,
         category: updateTeamDto.category,
+        country: updateTeamDto.country,
+        status: updateTeamDto.status,
+        requirement: updateTeamDto.requirement,
+        ranking: updateTeamDto.ranking,
       }
     });
   }
@@ -107,6 +123,19 @@ async joinTeam(user_id: string, id: string){
       }      
     }
   })
+  }
+  async findTeams( status: boolean){
+
+    return await this.prisma.teams.findMany({
+      where:{status : status}
+    })
+  }
+  async search(str: string){
+    const teams = await this.prisma.teams.findMany({where:{name: str}})
+    if (!teams){
+      throw new NotFoundException("i can find teams ");
+    }
+    return teams; 
   }
 
 
