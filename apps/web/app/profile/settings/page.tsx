@@ -1,6 +1,10 @@
+'use client'
 import Image from "next/image";
-import { AppShell } from "@/components/app-shell";
 
+import { AppShell } from "@/components/app-shell";
+import { useState } from "react";
+import submitTheImage from "../components/imageInput" 
+import { Span } from "next/dist/trace";
 function ToggleRow({ id, title, description, checked = false }: { id: string; title: string; description: string; checked?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-5 py-3.5">
@@ -27,6 +31,14 @@ const profileSections = [
 ];
 
 export default function SettingsPage() {
+  const [image, setImage] = useState(false);
+  const [error, setError] = useState(null );
+  const [upload, setUpload] = useState(false);
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]; 
+        submitTheImage({file, setError, setUpload});
+    };
+
   return (
     <AppShell action={<a href="/dashboard" className="button-quiet">Return to feed</a>}>
       <main className="site-grid min-h-[calc(100dvh-64px)]">
@@ -40,7 +52,9 @@ export default function SettingsPage() {
             <aside className="surface overflow-hidden md:sticky md:top-[84px]" aria-label="Profile settings navigation">
               <div className="border-b border-border p-5">
                 <div className="flex items-center gap-3">
-                  <div className="relative"><Image src="/zoro.webp" alt="Current profile avatar for zel-yama" width={52} height={52} className="size-[52px] border border-border-strong object-cover grayscale" /><span className="absolute -bottom-1 -right-1 size-3 border-2 border-surface bg-signal" aria-label="Online" /></div>
+
+                  <div className="relative"><Image src="/zoro.webp"  alt="Current profile avatar for zel-yama" width={52} height={52} className="size-[52px] border border-border-strong object-cover grayscale" /><span className="absolute -bottom-1 -right-1 size-3 border-2 border-surface bg-signal" aria-label="Online" /></div>
+                
                   <div className="min-w-0"><p className="truncate font-display text-xl font-semibold uppercase">zel-yama</p><p className="truncate font-mono text-[8px] text-fg-muted">NODE / 7A-291F</p></div>
                 </div>
               </div>
@@ -55,7 +69,11 @@ export default function SettingsPage() {
                 <SectionHeading id="account-heading" index="01" eyebrow="Credentials / Primary" title="Account" description="Sign-in details and profile image" />
                 <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
                   <div className="flex items-center gap-4"><Image src="/zoro.webp" alt="Current profile avatar for zel-yama" width={68} height={68} className="size-[68px] border border-border-strong object-cover grayscale" /><div><h3 className="text-sm font-medium">Profile image</h3><p className="mt-1 max-w-xs text-xs leading-5 text-fg-muted">JPG, PNG, or WebP · 2 MB maximum.</p></div></div>
-                  <button type="button" className="button-secondary">Replace image</button>
+                 <div className="flex items-center gap-4 w-full  sm:grid-cols-[1fr_auto] sm:items-center ">
+                  <input type="file" className="absolute  w-29 opacity-0 "  onClick={handleChange}  /> <span  className="button-secondary" >Replace image</span>
+                  { !error && ( <span>error</span>)}
+                  { upload && (<span>✓ Photo uploaded successfully</span>) }
+                 </div>
                 </div>
                 <div className="mt-6 grid gap-4 sm:grid-cols-2"><div className="field"><label htmlFor="Email">Email address</label><input type="email" name="Email" id="Email" autoComplete="email" placeholder="you@example.com" /></div><div className="field"><label htmlFor="username">Operator handle</label><input type="text" name="username" id="username" autoComplete="username" placeholder="zel-yama" /></div></div>
                 <details className="group mt-4 border border-border bg-[#080b09]">

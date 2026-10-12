@@ -63,6 +63,59 @@ function FeedAction({ icon, children, label }: { icon: IconName; children?: Reac
   return <button type="button" aria-label={label} className="inline-flex items-center gap-1.5 px-2 py-1.5 font-mono text-[9px] uppercase tracking-[.06em] text-fg-muted transition-[color,background,transform] duration-150 active:scale-[.97] hover:bg-surface-hover hover:text-fg"><Icon name={icon} />{children}</button>;
 }
 
+const posts = [
+  {
+    id: "INT-2841",
+    author: "Mina Rahal",
+    handle: "heapweather",
+    initials: "MR",
+    time: "24m",
+    topic: "Web exploitation",
+    body: "The parser differential in last night’s challenge came from URL normalization before the signature check. I wrote up the failing assumptions and two reliable test cases.",
+    code: "decode(path) != verify(path)",
+    replies: 7,
+    reactions: 19,
+    confidence: "Reproduced",
+  },
+  {
+    id: "TEAM-091",
+    author: "Leon Matsuda",
+    handle: "nullroute",
+    initials: "LM",
+    time: "1h",
+    topic: "Team finder",
+    body: "Looking for one reverse engineer and one cryptography player for Hack The Boo. We’re UTC+1, practice Tuesday and Thursday evenings, and care more about clean notes than leaderboard position.",
+    code: null,
+    replies: 11,
+    reactions: 26,
+    confidence: "2 roles open",
+  },
+];
+
+const events = [
+  { date: "18", month: "OCT", name: "Hack The Boo", meta: "Jeopardy · 14 following" },
+  { date: "02", month: "NOV", name: "BlueHens CTF", meta: "Hybrid · 8 following" },
+  { date: "16", month: "NOV", name: "CyberSpace CTF", meta: "Jeopardy · 11 following" },
+];
+
+function Icon({ name }: { name: IconName }) {
+  const paths: Record<IconName, ReactNode> = {
+    comment: <path d="M20 15a4 4 0 0 1-4 4H8l-4 3v-7a4 4 0 0 1-1-2.65V8a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4Z" />,
+    spark: <><path d="m12 3-1.5 5.5L5 10l5.5 1.5L12 17l1.5-5.5L19 10l-5.5-1.5Z" /><path d="m5 3-.5 2L2.5 5.5l2 .5L5 8l.5-2 2-.5-2-.5Z" /></>,
+    bookmark: <path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.5L6 21Z" />,
+    plus: <path d="M12 5v14M5 12h14" />,
+    arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
+    shield: <path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Zm-3-10 2 2 4-4" />,
+    signal: <><path d="M4 16.5a11 11 0 0 1 16 0" /><path d="M7.5 13a6 6 0 0 1 9 0" /><path d="M11 9.5a2 2 0 0 1 2 0" /><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none" /></>,
+  };
+
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+}
+
+function FeedAction({ icon, children, label }: { icon: IconName; children?: ReactNode; label: string }) {
+  return <button type="button" aria-label={label} className="inline-flex items-center gap-1.5 px-2 py-1.5 font-mono text-[9px] uppercase tracking-[.06em] text-fg-muted transition-[color,background,transform] duration-150 active:scale-[.97] hover:bg-surface-hover hover:text-fg"><Icon name={icon} />{children}</button>;
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -151,7 +204,7 @@ export default function DashboardPage() {
               </section>
 
               <section id="ctfs" className="surface overflow-hidden">
-                <div className="flex items-center justify-between border-b border-border px-4 py-3.5"><div><p className="mono-label">Event watchlist</p><h2 className="mt-1 text-sm font-semibold">Upcoming CTFs</h2></div><Link href="/ctfs" aria-label="View all CTFs" className="p-1.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"><Icon name="arrow" /></Link></div>
+                <div className="flex items-center justify-between border-b border-border px-4 py-3.5"><div><p className="mono-label">Event watchlist</p><h2 className="mt-1 text-sm font-semibold">Upcoming CTFs</h2></div><a href="#" aria-label="View all CTFs" className="p-1.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"><Icon name="arrow" /></a></div>
                 <div className="p-1.5">{events.map((ctf) => <a key={ctf.name} href="#" className="group flex items-center gap-3 p-2.5 transition-colors hover:bg-surface-hover"><div className="grid size-10 shrink-0 place-items-center border border-border bg-[#080b09] text-center"><span className="block font-display text-lg font-semibold leading-none">{ctf.date}</span><span className="block font-mono text-[7px] leading-none text-accent">{ctf.month}</span></div><div className="min-w-0"><p className="truncate text-xs font-medium text-fg">{ctf.name}</p><p className="mt-0.5 truncate text-[10px] text-fg-muted">{ctf.meta}</p></div></a>)}</div>
               </section>
 

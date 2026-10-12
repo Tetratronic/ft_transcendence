@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
@@ -36,7 +36,7 @@ export class TeamService {
  }
   catch(error){
 
-    return {message: "creation of team failed ", error};
+      throw new BadRequestException(error)
   }
   
   }
@@ -49,7 +49,7 @@ export class TeamService {
     const team = await this.prisma.teams.findMany({where: {id: id}});
     if (!team){
       console.log("team not found")
-      return new NotFoundError("team not found")
+      return new NotFoundException("team not found")
 
     }
     return team; 
@@ -84,17 +84,7 @@ export class TeamService {
   }
 
   async findTeamMembers(id: string){
-    const member  = await this.prisma.teams.findFirst({where:{id: id}, 
-      include: {member: {include: {
-        auth:{
-            include:{
-              profile: true
-            },
-        },
-      },
-    },
-  }
-})
+    const member  = await this.prisma.teams.findFirst({where:{id: id}})
     return member;
   }
 

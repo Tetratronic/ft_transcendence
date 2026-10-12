@@ -18,7 +18,13 @@ import { UseInterceptors } from '@nestjs/common';
 	@UseGuards(JwtAuthGuard)
 	@Post('create')
 	create(@Body() createTeamDto: CreateTeamDto, @Req() request: Request &{user: AccessTokenPayload}) {
-		return this.teamService.create(createTeamDto, request.user?.sub);
+		try{
+			return this.teamService.create(createTeamDto, request.user?.sub);
+
+		}
+		catch(Error){
+			return (Error);
+		}
 	}
 
 	@UseGuards(JwtAuthGuard)
