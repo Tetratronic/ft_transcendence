@@ -28,6 +28,11 @@ model User {
   Team             Teams[] @relation("Owner")
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
+
+  // Friendships
+  sentFriendRequests     Friendship[] @relation("FriendshipRequester")
+  receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
+  posts            Post[]
 }
 
 model OAuthAccount {
@@ -41,7 +46,6 @@ model OAuthAccount {
   @@unique([provider, providerAccountId])
   @@index([userId])
 }
-
 model RefreshToken {
   id        String    @id @default(cuid())
   userId    String
@@ -55,7 +59,6 @@ model RefreshToken {
   @@index([expiresAt])
 
 }
-
 model userProfile{
   id        String @id @default(cuid())
   skills    String?
@@ -110,3 +113,57 @@ model Teams{
 // category visibily
 }
 
+// Friendship model to represent friend relationships between users
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  BLOCKED
+}
+
+model Friendship {
+  id          String           @id @default(cuid()) // Unique identifier like: 'tz4a98xyp4uzu46vxtula045'
+  requesterId String
+  addresseeId String
+  status      FriendshipStatus  @default(PENDING)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt // any change in status will update date-time
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId]) // Sending request in same direction repeatedly is forbidden.
+  @@index([requesterId])
+  @@index([addresseeId])
+  @@index([status])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts       Post[]
+}
+
+
+model Post {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([authorId, createdAt])
+  @@index([categoryId, createdAt])
+}
