@@ -4,7 +4,7 @@ type input = {
     name?: string;
     value?: string;
     placeHolder: string;
-    textContent?: string;
+    textContent: string;
     type?:       string;
     forH?: string;
     check: boolean;

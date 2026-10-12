@@ -1,4 +1,3 @@
-import { API_URL } from "@/lib/api";
 import Img from "next/image"
 import Link from "next/link"
 import {Image, Globe} from "lucide-react"
@@ -25,7 +24,7 @@ export default function TeamCard(Team: team){
 
             <div className="flex items-center gap-3" >
             {
-                Team.imageUrl ? <img alt={Team.name} src={`${API_URL}/avatar/${Team.imageUrl}`} width={52} height={52} className="border-2 border-border rounded-full object-cover shrink-0" /> :
+                Team.imageUrl ? <img alt={Team.name} src={`http://localhost:3001/avatar/${Team.imageUrl}`} width={52} height={52} className="border-2 border-border rounded-full object-cover shrink-0" /> :
                 <Image  width={52} height={52} className="border-2 border-border rounded-full p-2 shrink-0" />
             }
 

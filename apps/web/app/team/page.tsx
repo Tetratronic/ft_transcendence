@@ -1,7 +1,7 @@
 
 "use client"
-import { API_URL } from "@/lib/api";
 
+import { AppShell } from "@/components/app-shell"
 import TeamCard from "./components/TeamCard"
 import InputFrom from "@/components/InputForm"
 import { useState, useEffect } from "react"
@@ -15,11 +15,11 @@ const onClickGetALL = async (
     let response: Response
 
     if (num === 1) {
-      response = await fetch(`${API_URL}/team/all`)
+      response = await fetch("http://localhost:3001/team/all")
     } else if (num === 2) {
-      response = await fetch(`${API_URL}/team/status?status=true`)
+      response = await fetch("http://localhost:3001/team/status?status=true")
     } else {
-      response = await fetch(`${API_URL}/team/status?status=false`)
+      response = await fetch("http://localhost:3001/team/status?status=false")
     }
 
     if (!response.ok) {
@@ -51,7 +51,7 @@ export default function TeamProfile() {
       }
 
       const response = await fetch(
-        `${API_URL}/team/search?search=${encodeURIComponent(str)}`
+        `http://localhost:3001/team/search?search=${encodeURIComponent(str)}`
       )
 
       if (!response.ok) {
@@ -72,6 +72,9 @@ export default function TeamProfile() {
     "rounded-lg border border-border bg-surface-raised px-4 py-2 text-sm font-medium text-fg-secondary transition-all hover:border-accent hover:bg-accent hover:text-fg active:scale-95"
 
   return (
+    <AppShell>
+
+    
     <main className="min-h-screen bg-surface px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-6xl">
 
@@ -222,6 +225,7 @@ export default function TeamProfile() {
 
       </div>
     </main>
+    </AppShell>
   )
 }
 
