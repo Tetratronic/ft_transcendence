@@ -8,7 +8,8 @@
     "fclean": "pnpm run clean && rm -rf node_modules apps/api/node_modules apps/web/node_modules",
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "prepare": "husky"
   },
   "keywords": [],
   "author": "",
@@ -29,7 +30,14 @@
     "@types/cookie-parser": "^1.4.10",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
+    "install": "^0.13.0",
+    "lucide-react": "^1.47.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.3",
+    "@commitlint/config-conventional": "^21.2.3",
+    "husky": "^9.1.7"
   }
 }
