@@ -32,6 +32,7 @@ model User {
   // Friendships
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
+  posts            Post[]
 }
 
 model OAuthAccount {
@@ -90,9 +91,13 @@ model TeamMember{
 }
 model Teams{
   id          String @id @default(cuid())
-  bio         String?
-  category    String?
-  name        String?
+  bio         String
+  category    String[]
+  name        String
+  requirement String?
+  ranking     String?
+  country     String?
+  status      Boolean @default(false)
   imageUrl    String?
   created     DateTime @default(now())
   updated     DateTime @updatedAt
@@ -101,6 +106,7 @@ model Teams{
   member      TeamMember[]
   @@index([Owner_id])
   @@index([id])
+  @@index([status])
   @@index([name])
   @@unique([category, name])
   // users       User[]
@@ -130,4 +136,33 @@ model Friendship {
   @@index([requesterId])
   @@index([addresseeId])
   @@index([status])
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts       Post[]
+}
+
+
+model Post {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([authorId, createdAt])
+  @@index([categoryId, createdAt])
 }
