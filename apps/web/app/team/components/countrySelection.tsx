@@ -16,7 +16,7 @@ function codeToEmoji(code: string) {
 }
 type T = {
 
- country: string;
+ country?: string;
   
   func: (str: string, value: any)=>void
 }
