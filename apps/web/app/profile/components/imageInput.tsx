@@ -7,7 +7,7 @@ type Type = {
 
 export default async function submitTheImage(arg: Type) {
         const form = new FormData()
-        form.append("image", arg.file);
+        // form.append("image", arg.file);
         arg.setImageUploaded(false);
         arg.setImageError(null);
 

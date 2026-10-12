@@ -9,60 +9,6 @@ import { API_URL } from "@/lib/api";
 type User = { username: string; email: string | null; twoFactorEnabled: boolean };
 type IconName = "comment" | "spark" | "bookmark" | "plus" | "arrow" | "shield" | "signal";
 
-
-const posts = [
-  {
-    id: "INT-2841",
-    author: "Mina Rahal",
-    handle: "heapweather",
-    initials: "MR",
-    time: "24m",
-    topic: "Web exploitation",
-    body: "The parser differential in last night’s challenge came from URL normalization before the signature check. I wrote up the failing assumptions and two reliable test cases.",
-    code: "decode(path) != verify(path)",
-    replies: 7,
-    reactions: 19,
-    confidence: "Reproduced",
-  },
-  {
-    id: "TEAM-091",
-    author: "Leon Matsuda",
-    handle: "nullroute",
-    initials: "LM",
-    time: "1h",
-    topic: "Team finder",
-    body: "Looking for one reverse engineer and one cryptography player for Hack The Boo. We’re UTC+1, practice Tuesday and Thursday evenings, and care more about clean notes than leaderboard position.",
-    code: null,
-    replies: 11,
-    reactions: 26,
-    confidence: "2 roles open",
-  },
-];
-
-const events = [
-  { date: "18", month: "OCT", name: "Hack The Boo", meta: "Jeopardy · 14 following" },
-  { date: "02", month: "NOV", name: "BlueHens CTF", meta: "Hybrid · 8 following" },
-  { date: "16", month: "NOV", name: "CyberSpace CTF", meta: "Jeopardy · 11 following" },
-];
-
-function Icon({ name }: { name: IconName }) {
-  const paths: Record<IconName, ReactNode> = {
-    comment: <path d="M20 15a4 4 0 0 1-4 4H8l-4 3v-7a4 4 0 0 1-1-2.65V8a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4Z" />,
-    spark: <><path d="m12 3-1.5 5.5L5 10l5.5 1.5L12 17l1.5-5.5L19 10l-5.5-1.5Z" /><path d="m5 3-.5 2L2.5 5.5l2 .5L5 8l.5-2 2-.5-2-.5Z" /></>,
-    bookmark: <path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.5L6 21Z" />,
-    plus: <path d="M12 5v14M5 12h14" />,
-    arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
-    shield: <path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Zm-3-10 2 2 4-4" />,
-    signal: <><path d="M4 16.5a11 11 0 0 1 16 0" /><path d="M7.5 13a6 6 0 0 1 9 0" /><path d="M11 9.5a2 2 0 0 1 2 0" /><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none" /></>,
-  };
-
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
-}
-
-function FeedAction({ icon, children, label }: { icon: IconName; children?: ReactNode; label: string }) {
-  return <button type="button" aria-label={label} className="inline-flex items-center gap-1.5 px-2 py-1.5 font-mono text-[9px] uppercase tracking-[.06em] text-fg-muted transition-[color,background,transform] duration-150 active:scale-[.97] hover:bg-surface-hover hover:text-fg"><Icon name={icon} />{children}</button>;
-}
-
 const posts = [
   {
     id: "INT-2841",

@@ -36,7 +36,7 @@ export default function SettingsPage() {
   const [upload, setUpload] = useState(false);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]; 
-        submitTheImage({file, setError, setUpload});
+        // submitTheImage({file, setError, setUpload});
     };
 
   return (
@@ -70,7 +70,7 @@ export default function SettingsPage() {
                 <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
                   <div className="flex items-center gap-4"><Image src="/zoro.webp" alt="Current profile avatar for zel-yama" width={68} height={68} className="size-[68px] border border-border-strong object-cover grayscale" /><div><h3 className="text-sm font-medium">Profile image</h3><p className="mt-1 max-w-xs text-xs leading-5 text-fg-muted">JPG, PNG, or WebP · 2 MB maximum.</p></div></div>
                  <div className="flex items-center gap-4 w-full  sm:grid-cols-[1fr_auto] sm:items-center ">
-                  <input type="file" className="absolute  w-29 opacity-0 "  onClick={handleChange}  /> <span  className="button-secondary" >Replace image</span>
+                  <input type="file" className="absolute  w-29 opacity-0 "   /> <span  className="button-secondary" >Replace image</span>
                   { !error && ( <span>error</span>)}
                   { upload && (<span>✓ Photo uploaded successfully</span>) }
                  </div>
