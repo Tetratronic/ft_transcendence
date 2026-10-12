@@ -7,11 +7,13 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ConfigModule } from '@nestjs/config';
 import { ProfileModule } from './profile/profile.module';
 import { TeamModule } from './team/team.module';
+import { FriendsModule } from './friends/friends.module';
 import { CategoriesModule } from './categories/categories.module';
 import { PostsModule } from './posts/posts.module';
 import { FeedModule } from './feed/feed.module';
 import { AvatarModule } from './avatar/avatar.module';
 import { CtfModule } from './ctf/ctf.module';
+
 
 @Module({
   imports: [
@@ -20,6 +22,7 @@ import { CtfModule } from './ctf/ctf.module';
     AuthModule,
     UsersModule,
     ProfileModule,
+    FriendsModule,
     TeamModule,
     CategoriesModule,
     PostsModule,
