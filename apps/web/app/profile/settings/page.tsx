@@ -2,9 +2,11 @@
 import Image from "next/image";
 
 import { AppShell } from "@/components/app-shell";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import submitTheImage from "../components/imageInput" 
 import { Span } from "next/dist/trace";
+import { API_URL } from "@/lib/api";
+import router, { useRouter } from "next/navigation";
 function ToggleRow({ id, title, description, checked = false }: { id: string; title: string; description: string; checked?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-5 py-3.5">
@@ -22,7 +24,12 @@ function SectionHeading({ id, index, eyebrow, title, description }: { id: string
     </div>
   );
 }
+type User = { 
+  id:string;
+  userName: string;
+  email:string;
 
+}
 const profileSections = [
   ["account", "Account"],
   ["profile", "Public profile"],
@@ -34,11 +41,19 @@ export default function SettingsPage() {
   const [image, setImage] = useState(false);
   const [error, setError] = useState(null );
   const [upload, setUpload] = useState(false);
+  const [user, setUser] = useState<User | null>(null)
+  const router = useRouter()
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]; 
         // submitTheImage({file, setError, setUpload});
     };
-
+  useEffect(() => {
+    fetch(`${API_URL}/auth/me`, { credentials: "include" })
+      .then((response) => { if (!response.ok) throw new Error("Unauthenticated"); return response.json() as Promise<User>; })
+      .then(setUser)
+      .catch(() => router.replace("/login"));
+  }, [router]);
+  console.log(user);
   return (
     <AppShell action={<a href="/dashboard" className="button-quiet">Return to feed</a>}>
       <main className="site-grid min-h-[calc(100dvh-64px)]">

@@ -7,9 +7,15 @@ import SubmitCard from "@/components/submitButtons"
 import CountrySelect from "../../components/countrySelection"
 import SelectOption from "../../components/selectOptions";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/router";
+import router, { useRouter } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { API_URL } from "@/lib/api";
 
+type User = {
+    userName: string;
+    id: string,
+    email:string,
+}
 export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
 
     const [FormValue, SetFormInfo] = useState({
@@ -26,6 +32,8 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
     const [imageUploaded, setImageUploaded] = useState(false);
     const [imageError, setImageError] = useState<string | null>(null);
     const  [error, setError] = useState(false);
+    const [user, setUser]  = useState<User | null>();
+    const router  = useRouter();
     useEffect(() => {
         async function loadTeam() {
             const { teamId } = await params;
@@ -48,9 +56,16 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         }
         loadTeam();
     }, []);
-    // useEffect(()=>{
-    //     console.log(FormValue)
-    // }, [FormValue])
+   
+    useEffect(() => {
+     fetch(`${API_URL}/auth/me`, { credentials: "include" })
+       .then((response) => { if (!response.ok) throw new Error("Unauthenticated"); return response.json() as Promise<User>; })
+       .then(setUser)
+       .catch(() => router.replace("/login"));
+   }, [router]); 
+
+   console.log("user",user)
+
     function handleForm(field: string, value: any) {
         SetFormInfo((prev) => ({ ...prev, [field]: value }));
     }
@@ -195,4 +210,8 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         </div>
         </AppShell>
     )
+}
+
+function setUser(value: any) {
+    throw new Error("Function not implemented.");
 }

@@ -1,6 +1,6 @@
 'use client'
 // import Select from 'react-dropdown-select'
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import InputFrom from "@/components/InputForm";
 import { it } from "node:test";
 
@@ -83,9 +83,12 @@ export default function SpecializationMultiSelect(arg: TYPE) {
     setSelected((prev) =>
       prev.includes(value) ? prev.filter((item) => item !== value) : [value, ...prev]
     );
-    
-    arg.setArray("category", selected);
+   
+   
   };
+  useEffect(()=>{
+    arg.setArray("category", selected)
+  }, [selected])
 
   return (
     <div className="w-full flex  text-[15px] items-start">
@@ -126,11 +129,12 @@ export default function SpecializationMultiSelect(arg: TYPE) {
                 {group.items.map((item) => (
                   <label
                     key={item}
-                    className="flex items-center gap-2 w-full px-3 py-1 hover:bg-surface cursor-pointer"
+                   
+                    className="flex items-center  gap-2 w-full px-3 py-1 hover:bg-surface cursor-pointer"
                   >
                     <input
                       type="checkbox"
-                      checked={selected.includes(item)}
+                      checked={selected.includes(item) }
                       onChange={() => toggleOption(item)}
                       className="m-1"
                     />
