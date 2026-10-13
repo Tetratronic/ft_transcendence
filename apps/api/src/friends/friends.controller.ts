@@ -6,7 +6,8 @@ import {
     Delete, 
     Param, 
     UseGuards, 
-    Request 
+    Request, 
+    Body
 } from '@nestjs/common';
 import { FriendsService } from './friends.service';
 import { Request as ExpressRequest } from 'express';
@@ -23,15 +24,15 @@ interface AuthenticatedRequest extends ExpressRequest {
 export class FriendsController {
     constructor(private readonly friendsService: FriendsService) {}
 
-    @Post('request/:addresseeId')
+    @Post('request')
     async sendRequest(
         @Request() req: AuthenticatedRequest, 
-        @Param('addresseeId') addresseeId: string
+        @Body('addresseeId') addresseeId: string
     ) {
         return this.friendsService.sendFriendRequest(req.user.sub, addresseeId);
     }
 
-    @Patch('accept/:requestId')
+    @Patch(':requestId/accept')
     async acceptRequest(
         @Request() req: AuthenticatedRequest, 
         @Param('requestId') requestId: string
@@ -39,7 +40,7 @@ export class FriendsController {
         return this.friendsService.acceptFriendRequest(req.user.sub, requestId);
     }
 
-    @Delete('request/:requestId')
+    @Delete('requestId')
     async rejectRequest(
         @Request() req: AuthenticatedRequest, 
         @Param('requestId') requestId: string
