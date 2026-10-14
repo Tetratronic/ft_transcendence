@@ -13,11 +13,14 @@ import { PostsModule } from './posts/posts.module';
 import { FeedModule } from './feed/feed.module';
 import { AvatarModule } from './avatar/avatar.module';
 import { CtfModule } from './ctf/ctf.module';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
 
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     PrismaModule,
     AuthModule,
     UsersModule,
@@ -31,6 +34,9 @@ import { CtfModule } from './ctf/ctf.module';
     CtfModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}
