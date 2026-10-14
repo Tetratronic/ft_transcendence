@@ -33,6 +33,9 @@ model User {
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
   posts            Post[]
+  // block
+  sentBlocks     Block[]  @relation("UserBlocks")
+  receivedBlocks Block[]  @relation("BlockedUsers")
 }
 
 model OAuthAccount {
@@ -135,6 +138,18 @@ model Friendship {
   @@index([requesterId])
   @@index([addresseeId])
   @@index([status])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker   User     @relation("UserBlocks", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("BlockedUsers", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
 }
 
 model Category {
