@@ -111,12 +111,21 @@ export class FriendsService {
                 requester: {
                     select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
                 },
-            addressee: {
-                select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
-            },
+                addressee: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
             },
         });
-        return friendships.map((f) => (f.requesterId === userId ? f.addressee : f.requester));
+
+        return friendships.map((f) => {
+            const friend = f.requesterId === userId ? f.addressee : f.requester;
+            return {
+                friendshipId: f.id,
+                status: f.status,
+                createdAt: f.createdAt,
+                friend: friend,
+            };
+        });
     }
 
     async getPendingRequests(userId: string) {
