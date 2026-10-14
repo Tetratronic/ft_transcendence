@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
+import { SessionPending, useRequireAuth } from "@/components/auth-guard";
 import { API_URL } from "@/lib/api";
 
-type User = { username: string; email: string | null; twoFactorEnabled: boolean };
 type IconName = "comment" | "spark" | "bookmark" | "plus" | "arrow" | "shield" | "signal";
 
 const posts = [
@@ -64,20 +64,16 @@ function FeedAction({ icon, children, label }: { icon: IconName; children?: Reac
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-
-  useEffect(() => {
-    fetch(`${API_URL}/auth/me`, { credentials: "include" })
-      .then((response) => { if (!response.ok) throw new Error("Unauthenticated"); return response.json() as Promise<User>; })
-      .then(setUser)
-      .catch(() => router.replace("/login"));
-  }, [router]);
+  const { status, user } = useRequireAuth();
 
   async function logout() {
     await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" });
     router.replace("/login");
     router.refresh();
   }
+
+  // Never render protected markup until the session is confirmed.
+  if (status !== "authenticated") return <SessionPending />;
 
   return (
     <AppShell action={<button type="button" onClick={logout} className="button-quiet">Disconnect</button>}>

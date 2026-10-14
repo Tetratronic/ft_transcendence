@@ -1,14 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BrandMark } from "@/components/brand-mark";
 
-export function BrandMark({ compact = false }: { compact?: boolean }) {
-  return (
-    <Link href="/" className="brand" aria-label="Transcendence home">
-      <span className="brand-mark" aria-hidden="true"><span /></span>
-      {!compact && <span>transcendence</span>}
-    </Link>
-  );
-}
+export { BrandMark };
 
 export function AppShell({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
