@@ -1,0 +1,20 @@
+/* Shared typography for compact event metadata and labels. */
+.meta,
+.microLabel {
+  font-family: var(--font-geist-mono), monospace;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.meta {
+  font-size: .5625rem;
+}
+
+.microLabel {
+  font-size: .5rem;
+  letter-spacing: .1em;
+}
+
+.logoFallback {
+  background: linear-gradient(145deg, var(--surface-raised), var(--accent-soft));
+}
