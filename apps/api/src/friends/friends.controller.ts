@@ -7,7 +7,8 @@ import {
     Param, 
     UseGuards, 
     Request, 
-    Body
+    Body,
+    Query
 } from '@nestjs/common';
 import { FriendsService } from './friends.service';
 import { Request as ExpressRequest } from 'express';
