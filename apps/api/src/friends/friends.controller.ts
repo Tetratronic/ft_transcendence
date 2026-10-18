@@ -83,4 +83,12 @@ export class FriendsController {
     async getBlockedUsers(@Request() req: AuthenticatedRequest) {
         return this.friendsService.getBlockedUsers(req.user.sub);
     }
+
+    @Get('search')
+    async searchUsers(
+        @Request() req: AuthenticatedRequest,
+        @Query('q') query: string
+    ) {
+        return this.friendsService.searchUsers(req.user.sub, query);
+    }
 }
