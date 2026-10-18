@@ -78,4 +78,9 @@ export class FriendsController {
     async getOutgoingPendingRequests(@Request() req: AuthenticatedRequest) {
         return this.friendsService.getOutgoingPendingRequests(req.user.sub);
     }
+
+    @Get('blocked')
+    async getBlockedUsers(@Request() req: AuthenticatedRequest) {
+        return this.friendsService.getBlockedUsers(req.user.sub);
+    }
 }

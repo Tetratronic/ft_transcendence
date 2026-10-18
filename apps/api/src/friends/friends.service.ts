@@ -208,4 +208,23 @@ export class FriendsService {
             },
         });
     }
+
+    async getBlockedUsers(userId: string) {
+        const blocks = await this.prisma.block.findMany({
+            where: {
+                blockerId: userId,
+            },
+            include: {
+                blocked: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
+            },
+        });
+
+        return blocks.map((b) => ({
+            blockId: b.id,
+            createdAt: b.createdAt,
+            user: b.blocked,
+        }));
+    }
 }
