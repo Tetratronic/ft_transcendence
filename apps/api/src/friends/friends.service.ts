@@ -194,4 +194,18 @@ export class FriendsService {
             where: { id: block.id },
         });
     }
+
+    async getOutgoingPendingRequests(userId: string) {
+        return this.prisma.friendship.findMany({
+            where: {
+                requesterId: userId,
+                status: FriendshipStatus.PENDING,
+            },
+            include: {
+                addressee: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
+            },
+        });
+    }
 }
