@@ -227,4 +227,32 @@ export class FriendsService {
             user: b.blocked,
         }));
     }
+
+    async searchUsers(userId: string, query: string) {
+        if (!query || query.trim() === '') {
+            return [];
+        }
+
+        return this.prisma.user.findMany({
+            where: {
+                NOT: { id: userId },
+                username: {
+                    contains: query,
+                    mode: 'insensitive',
+                },
+            },
+            select: {
+                id: true,
+                username: true,
+                profile: {
+                    select: {
+                        name: true,
+                        lastName: true,
+                        imageUrl: true,
+                    },
+                },
+            },
+            take: 10,
+        });
+    }
 }
