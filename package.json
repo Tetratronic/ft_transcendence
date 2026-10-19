@@ -27,6 +27,7 @@
     "@nestjs/common": "^11.1.28",
     "@nestjs/core": "^11.1.28",
     "@nestjs/platform-express": "^11.1.28",
+    "@prometheus-io/client": "^0.16.1",
     "@types/cookie-parser": "^1.4.10",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
