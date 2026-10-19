@@ -12,8 +12,7 @@ COPY apps/web/package.json apps/web/
 
 # TODO: switch to --frozen-lockfile once pnpm-lock.yaml is regenerated and committed
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --no-frozen-lockfile \
-      --fetch-timeout=600000 --fetch-retries=10 --fetch-retry-mintimeout=5000 --network-concurrency=4
+    pnpm install --no-frozen-lockfile
 
 COPY apps/web apps/web
 
