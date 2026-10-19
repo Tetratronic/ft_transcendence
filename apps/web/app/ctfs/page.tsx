@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
-import { API_URL } from "@/lib/api";
+import { apiFetch, logoutSession } from "@/lib/api-client";
 
 /* Mirrors CtfListResponse in apps/api/src/ctf/ctf.types.ts */
 type CtfStatus = "live" | "upcoming";
@@ -188,7 +188,7 @@ export default function CtfsPage() {
     const controller = new AbortController();
     setState("loading");
     setError(null);
-    fetch(`${API_URL}/ctfs?status=all&days=${days}&limit=200`, { credentials: "include", signal: controller.signal })
+    apiFetch(`/ctfs?status=all&days=${days}&limit=200`, { signal: controller.signal })
       .then(async (response) => {
         if (response.status === 401) {
           router.replace("/login");
@@ -211,9 +211,14 @@ export default function CtfsPage() {
   }, [days, reloadKey, router]);
 
   async function logout() {
-    await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" });
-    router.replace("/login");
-    router.refresh();
+    try {
+      await logoutSession();
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setError("Unable to sign out. Please try again.");
+      setState("error");
+    }
   }
 
   const events = useMemo(() => data?.events ?? [], [data]);

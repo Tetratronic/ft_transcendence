@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { BrandMark } from "@/components/app-shell";
+import { API_URL } from "@/lib/api";
 
 type AuthMode = "login" | "register";
 type AuthFormProps = { mode: AuthMode };
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
