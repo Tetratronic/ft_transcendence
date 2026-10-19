@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
-import { API_URL } from "@/lib/api";
+import { apiFetch, logoutSession } from "@/lib/api-client";
 
 type User = { username: string; email: string | null; twoFactorEnabled: boolean };
 type IconName = "comment" | "spark" | "bookmark" | "plus" | "arrow" | "shield" | "signal";
@@ -65,23 +65,54 @@ function FeedAction({ icon, children, label }: { icon: IconName; children?: Reac
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_URL}/auth/me`, { credentials: "include" })
-      .then((response) => { if (!response.ok) throw new Error("Unauthenticated"); return response.json() as Promise<User>; })
-      .then(setUser)
-      .catch(() => router.replace("/login"));
+    const controller = new AbortController();
+    apiFetch("/auth/me", { signal: controller.signal })
+      .then((response) => {
+        if (response.status === 401) {
+          router.replace("/login");
+          return null;
+        }
+        if (!response.ok) throw new Error("Unable to load your session. Please try again.");
+        return response.json() as Promise<User>;
+      })
+      .then((session) => {
+        if (!controller.signal.aborted) setUser(session);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAuthError("Unable to load your session. Please reload to try again.");
+      });
+    return () => controller.abort();
   }, [router]);
 
   async function logout() {
-    await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" });
-    router.replace("/login");
-    router.refresh();
+    try {
+      await logoutSession();
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setAuthError("Unable to sign out. Please try again.");
+    }
+  }
+
+  if (!user) {
+    return (
+      <main className="grid min-h-[100dvh] place-items-center">
+        {authError ? (
+          <p role="alert" className="px-5 py-3 text-danger">{authError}</p>
+        ) : (
+          <p role="status" className="text-fg-secondary">Checking your session…</p>
+        )}
+      </main>
+    );
   }
 
   return (
     <AppShell action={<button type="button" onClick={logout} className="button-quiet">Disconnect</button>}>
       <main className="site-grid min-h-[calc(100dvh-64px)]">
+        {authError && <p role="alert" className="px-5 py-3 text-danger">{authError}</p>}
         <div className="page-enter mx-auto w-[min(100%-2rem,1240px)] py-7 sm:py-10">
           <header className="grid gap-7 border-b border-border pb-7 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>

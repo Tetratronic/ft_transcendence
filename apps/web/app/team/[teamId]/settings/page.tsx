@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from "@/lib/api-client";
 import InputForm from "@/components/InputForm";
 import BioCard from "@/components/bioCard";
 import InputImage from "@/components/inputImage";
@@ -29,7 +30,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
     useEffect(() => {
         async function loadTeam() {
             const { teamId } = await params;
-            const res = await fetch(`http://localhost:3001/team/${teamId}`, { cache: "no-store" });
+            const res = await apiFetch(`/team/${teamId}`);
             const teamObj = await res.json();
             console.log(teamObj)
             console.log("team name", teamObj.name)
@@ -72,9 +73,8 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         console.log(JSON.stringify(payload))
 
         try {
-            const response = await fetch("http://localhost:3001/team/create", {
+            const response = await apiFetch("/team/create", {
                 method: "POST",
-                credentials: "include",
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             })
@@ -99,7 +99,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         setImageError(null);
 
         try {
-            const response = await fetch("http://localhost:3001/avatar", {
+            const response = await apiFetch("/avatar", {
                 method: "POST",
                 body: form
             })

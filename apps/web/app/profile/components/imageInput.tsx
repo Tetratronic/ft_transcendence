@@ -1,4 +1,4 @@
-
+import { apiFetch } from "@/lib/api-client";
 type Type = {
     file: File | undefined,
     setImageError: (str: string | null)=>void,
@@ -12,7 +12,7 @@ export default async function submitTheImage(arg: Type) {
         arg.setImageError(null);
 
         try {
-            const response = await fetch("http://localhost:3001/avatar", {
+            const response = await apiFetch("/avatar", {
                 method: "POST",
                 body: form
             })

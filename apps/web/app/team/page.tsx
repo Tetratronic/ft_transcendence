@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell"
 import TeamCard from "./components/TeamCard"
 import InputFrom from "@/components/InputForm"
 import { useState, useEffect } from "react"
+import { apiFetch } from "@/lib/api-client"
 
 const onClickGetALL = async (
   setTeams: (data: any[]) => void,
@@ -15,11 +16,11 @@ const onClickGetALL = async (
     let response: Response
 
     if (num === 1) {
-      response = await fetch("http://localhost:3001/team/all")
+      response = await apiFetch("/team/all")
     } else if (num === 2) {
-      response = await fetch("http://localhost:3001/team/status?status=true")
+      response = await apiFetch("/team/status?status=true")
     } else {
-      response = await fetch("http://localhost:3001/team/status?status=false")
+      response = await apiFetch("/team/status?status=false")
     }
 
     if (!response.ok) {
@@ -50,8 +51,8 @@ export default function TeamProfile() {
         return
       }
 
-      const response = await fetch(
-        `http://localhost:3001/team/search?search=${encodeURIComponent(str)}`
+      const response = await apiFetch(
+        `/team/search?search=${encodeURIComponent(str)}`
       )
 
       if (!response.ok) {
