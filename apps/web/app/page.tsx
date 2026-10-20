@@ -114,7 +114,7 @@ export default function LandingPage() {
           sizes="100vw"
           className="object-cover opacity-50"
         />
-        <div className="absolute inset-0 bg-linear-to-b from-background/30 via-background/60 to-background/95" />
+        <div className="absolute inset-0 bg-linear-to-b from-background/5 via-background/30 to-background/95" />
       </div>
       <SiteHeader />
       <main>
@@ -130,7 +130,7 @@ export default function LandingPage() {
 
 function SiteHeader() {
   return (
-    <header className="sticky top-0 z-50 border-b border-border/50 bg-background/60 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-border/50 bg-background/40 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link
           href="/"
@@ -364,7 +364,7 @@ function HowItWorks() {
 function FinalCta() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <Card className="border-primary/30 bg-card/70 backdrop-blur-md">
+      <Card className="border-primary/30 bg-card/10 backdrop-blur-3xl">
         <CardContent className="flex flex-col items-start gap-6 p-8 md:flex-row md:items-center md:justify-between md:p-12">
           <div className="space-y-2">
             <p className="font-mono text-sm text-muted-foreground">
@@ -388,7 +388,7 @@ function FinalCta() {
 
 function SiteFooter() {
   return (
-    <footer className="border-t border-border/50 bg-background/60 backdrop-blur-md">
+    <footer className="border-t border-border/10 bg-background/60 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:px-6">
         <p className="font-mono">
           © {new Date().getFullYear()} {BRAND}
