@@ -13,6 +13,8 @@ import { PostsModule } from './posts/posts.module';
 import { FeedModule } from './feed/feed.module';
 import { AvatarModule } from './avatar/avatar.module';
 import { CtfModule } from './ctf/ctf.module';
+import { TeamJoinModule } from './team-join/team-join.module';
+import { TeamInviteModule } from './team-invite/team-invite.module';
 
 
 @Module({
@@ -29,6 +31,8 @@ import { CtfModule } from './ctf/ctf.module';
     FeedModule,
     AvatarModule,
     CtfModule,
+    TeamJoinModule,
+    TeamInviteModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -22,14 +22,16 @@ model User {
   twoFactorSecret  String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
-  // profile_id        String  
+  invitations         TeamInvitation[] @relation("invited")
+  SendInvitation       TeamInvitation[] @relation("inviter")
+    
   profile          userProfile?
   membership       TeamMember[]
   Team             Teams[] @relation("Owner")
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
-
-  // Friendships
+  JoinReq          TeamJoin[] @relation("sender")
+  @@index([username])
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
   posts            Post[]
@@ -64,7 +66,7 @@ model userProfile{
   skills    String?
   bio       String?
   imageUrl  String?
-  name      String? 
+  name      String    @unique 
   lastName  String?
   email     String?
   created   DateTime    @default(now())
@@ -77,11 +79,12 @@ enum Role {
   USER
   OWNER
   ADMIN
+  
 }
 model TeamMember{
   id          String    @id @default(cuid())
   role        Role      @default(USER)
-    
+  
   User_id     String    
   team_id     String
   team        Teams   @relation(fields: [team_id], references: [id], onDelete: Cascade)
@@ -89,6 +92,7 @@ model TeamMember{
   @@unique([User_id, team_id])
 
 }
+
 model Teams{
   id          String @id @default(cuid())
   bio         String
@@ -102,8 +106,10 @@ model Teams{
   created     DateTime @default(now())
   updated     DateTime @updatedAt
   Owner_id    String 
+  TeamInvitation TeamInvitation[]
   Owner       User @relation("Owner", fields: [Owner_id], references: [id])
   member      TeamMember[]
+  joinRequests TeamJoin[]
   @@index([Owner_id])
   @@index([id])
   @@index([status])
@@ -112,7 +118,42 @@ model Teams{
   // users       User[]
 // category visibily
 }
+enum RequestType{
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELED
+}
 
+model TeamInvitation{
+  id String   @id @default(cuid())
+  status      RequestType? @default(PENDING)
+  createdAt   DateTime @default(now())
+  expireDate  DateTime 
+  teamId      String 
+  teamName    String
+  senderName  String
+  receiver    String
+  team        Teams @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  inviterId   String 
+  inviter     User @relation("inviter", fields: [inviterId], references: [id]) 
+  inviteeId   String
+  invitee     User @relation("invited", fields: [inviteeId], references: [id])
+  @@unique([teamId, inviteeId])
+}
+
+model TeamJoin{
+  id          String  @id @default(cuid())
+  status      RequestType @default(PENDING)
+  createdAt   DateTime @default(now())
+  expireDate  DateTime 
+  teamId      String 
+  team  Teams @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  senderId    String 
+  sender User @relation("sender", fields: [senderId], references: [id]) 
+  @@unique([teamId, senderId])
+
+}
 // Friendship model to represent friend relationships between users
 enum FriendshipStatus {
   PENDING

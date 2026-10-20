@@ -11,9 +11,10 @@ const CATEGORIES = [
 ];
 
 const USERS = [
-  { email: "ali@example.com", username: "ali", name: "Ali", lastName: "Hassan", password: "Ali12345" },
-  { email: "sara@example.com", username: "sara", name: "Sara", lastName: "Ahmed", password: "Sara12345" },
-  { email: "omar@example.com", username: "omar", name: "Omar", lastName: "Said", password: "Omar12345" },
+  { email: "ali@example.com", username: "ali", name: "Ali", lastName: "Hassan", password: "Ali12345", imageUrl: "51667c46-db8f-4b08-a149-5e2255e403ca.webp"},
+  { email: "sara@example.com", username: "sara", name: "Sara", lastName: "Ahmed", password: "Sara12345", imageUrl: "1972fc66-8021-4025-820e-f032d94fa637.webp"},
+  { email: "omar@example.com", username: "omar", name: "Omar", lastName: "Said", password: "Omar12345", imageUrl: "91aaeb8f-a3ef-42d6-8b40-907dcdb69f2e.webp" },
+    { email: "zakaria@example.com", username: "zakaria", name: "zakaria", lastName: "zakaria", password: "Omar12345", imageUrl: "0b87a9ca-b6c3-4470-bdb8-cdba8d610d68.webp" }
 ];
 
 async function seedCategories() {
@@ -37,6 +38,7 @@ async function seedUsers() {
       email: user.email,
       bio: `Hi, I'm ${user.name}`,
       skills: "JavaScript, TypeScript",
+       imageUrl: user.imageUrl
     };
 
     await prisma.user.upsert({
