@@ -1,113 +1,410 @@
 import Link from "next/link";
-import { BrandMark } from "@/components/app-shell";
+import {
+  ArrowRight,
+  FileCode2,
+  MessageSquare,
+  ShieldCheck,
+  Terminal,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
-const ctfs = [
-  { date: "18 OCT", title: "Hack The Boo", format: "Jeopardy", status: "Registration open" },
-  { date: "02 NOV", title: "BlueHens CTF", format: "Hybrid", status: "Team forming" },
-  { date: "16 NOV", title: "CyberSpace CTF", format: "Jeopardy", status: "Upcoming" },
+import Image from "next/image";
+
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+
+const BRAND = "ft_transcendence";
+
+const ROUTES = {
+  login: "/login",
+  register: "/register",
+  terms: "/terms",
+  privacy: "/privacy",
+};
+
+const CATEGORIES = ["web", "pwn", "crypto", "rev", "forensics", "osint"];
+
+const FEED_PREVIEW = [
+  {
+    handle: "null_byte",
+    tag: "pwn",
+    text: "Finally landed ret2libc on heap-house. Writeup drops tonight.",
+  },
+  {
+    handle: "r0gue",
+    tag: "team",
+    text: "Need a crypto player for this weekend's CTF. DMs open.",
+  },
+  {
+    handle: "ghost",
+    tag: "web",
+    text: "PSA: never trust the alg field in a JWT header.",
+  },
 ];
 
-export default function Home() {
+type Feature = {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  className?: string;
+};
+
+const FEATURES: Feature[] = [
+  {
+    icon: FileCode2,
+    title: "Writeups & posts",
+    description:
+      "Share solves, payloads and notes in posts built for code, not just captions.",
+    className: "md:col-span-2",
+  },
+  {
+    icon: Users,
+    title: "Teams",
+    description: "Build a squad, set roles and recruit for the next CTF.",
+  },
+  {
+    icon: MessageSquare,
+    title: "Real-time chat",
+    description: "DMs and team channels that update live.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Secure by default",
+    description:
+      "Two-factor auth, session control and privacy settings. Built by people who know what attackers try first.",
+    className: "md:col-span-2",
+  },
+];
+
+const STEPS = [
+  {
+    title: "Claim your handle",
+    description: "Sign up, lock your account with 2FA and set up your profile.",
+  },
+  {
+    title: "Find your people",
+    description: "Follow players, join a team or start your own.",
+  },
+  {
+    title: "Share the hunt",
+    description: "Post progress, publish writeups and learn from every solve.",
+  },
+];
+
+export default function LandingPage() {
   return (
-    <main className="site-grid min-h-[100dvh] overflow-hidden">
-      <header className="relative mx-auto flex h-[72px] w-[min(100%-2rem,1280px)] items-center justify-between border-b border-border/80">
-        <BrandMark />
-        <nav className="hidden items-center gap-7 text-sm text-fg-secondary md:flex" aria-label="Marketing navigation">
-          <a href="#community" className="transition hover:text-fg">Community</a>
-          <a href="#ctfs" className="transition hover:text-fg">CTFs</a>
-          <a href="#open-project" className="transition hover:text-fg">Open project</a>
+    <div className="dark relative isolate min-h-screen bg-background font-sans text-foreground">
+      {/* Keep the decoration behind the content and out of hit testing. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
+        <Image
+          src="/images/cyber-backdrop.webp"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover opacity-50"
+        />
+        <div className="absolute inset-0 bg-linear-to-b from-background/30 via-background/60 to-background/95" />
+      </div>
+      <SiteHeader />
+      <main>
+        <Hero />
+        <Features />
+        <HowItWorks />
+        <FinalCta />
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function SiteHeader() {
+  return (
+    <header className="sticky top-0 z-50 border-b border-border/50 bg-background/60 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-mono text-sm font-semibold"
+        >
+          <Terminal className="size-4 text-primary" />
+          {BRAND}
+        </Link>
+
+        <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+          <a href="#features" className="transition-colors hover:text-foreground">
+            Features
+          </a>
+          <a
+            href="#how-it-works"
+            className="transition-colors hover:text-foreground"
+          >
+            How it works
+          </a>
         </nav>
-        <Link href="/login" className="button-secondary">Sign in</Link>
-      </header>
 
-      <section className="relative mx-auto grid min-h-[calc(100dvh-72px)] w-[min(100%-2rem,1280px)] items-center gap-10 py-12 md:grid-cols-[1.05fr_.95fr] md:py-16">
-        <div className="page-enter max-w-2xl">
-          <p className="mono-label mb-5">Open cybersecurity network</p>
-          <h1 className="max-w-[21ch] text-5xl font-semibold leading-[1.02] tracking-[-.052em] sm:text-6xl">
-            Find your people. Break better systems.
+        <div className="flex items-center gap-2">
+          <Link
+            href={ROUTES.login}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            Log in
+          </Link>
+          <Link href={ROUTES.register} className={buttonVariants({ size: "sm" })}>
+            Sign up
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-2">
+      <div className="space-y-8">
+        <Badge
+          variant="outline"
+          className="gap-2 border-primary/40 bg-background/40 font-mono text-xs backdrop-blur"
+        >
+          <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+          the social layer for security people
+        </Badge>
+
+        <div className="space-y-4">
+          <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+            Where hackers <span className="text-primary">share the hunt</span>.
           </h1>
-          <p className="mt-6 max-w-[52ch] text-lg leading-8 text-fg-secondary">
-            Share research, build a team, and track the CTFs worth showing up for.
+          <p className="max-w-lg text-pretty text-lg text-muted-foreground">
+            Post writeups, form CTF teams and talk shop in real time. A social
+            platform built around the craft of security.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/register" className="button-primary">Join the network</Link>
-            <a href="#ctfs" className="button-secondary">Explore CTFs</a>
-          </div>
         </div>
 
-        <div className="tech-frame relative hidden h-[min(66dvh,650px)] overflow-hidden border border-border md:block">
-          <div
-            className="absolute inset-0 bg-cover bg-center saturate-[.7] contrast-[1.08]"
-            style={{ backgroundImage: "linear-gradient(180deg, rgba(214,91,96,.08), transparent 42%, rgba(9,9,11,.97) 100%), url('https://images.unsplash.com/photo-1760199789455-49098afd02f0?auto=format&fit=crop&w=1600&q=88')" }}
-            role="img"
-            aria-label="Security researcher working across multiple monitors in a dark workspace"
-          />
-          <a href="https://unsplash.com/photos/hLAmfdxGlls" target="_blank" rel="noreferrer" className="absolute right-4 top-4 z-10 font-mono text-[9px] uppercase tracking-wider text-white/45 transition-colors hover:text-white/80">Photo · Julio Lopez</a>
-          <div className="absolute inset-x-0 bottom-0 z-10 p-7">
-            <p className="font-mono text-xs uppercase tracking-[.08em] text-accent">Built in the open</p>
-            <p className="mt-2 max-w-sm text-xl font-medium leading-7">A home for write-ups, questions, tools, and the teams behind them.</p>
-          </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Link href={ROUTES.register} className={buttonVariants({ size: "lg" })}>
+            Create your account <ArrowRight className="size-4" />
+          </Link>
+          <Link
+            href={ROUTES.login}
+            className={cn(
+              buttonVariants({ size: "lg", variant: "outline" }),
+              "bg-background/40 backdrop-blur",
+            )}
+          >
+            Log in
+          </Link>
         </div>
-      </section>
 
-      <section id="community" className="relative border-y border-border bg-surface/60">
-        <div className="mx-auto grid w-[min(100%-2rem,1280px)] gap-12 py-20 md:grid-cols-[.75fr_1.25fr] md:py-28">
-          <div>
-            <h2 className="max-w-[10ch] text-4xl font-semibold tracking-[-.045em] sm:text-5xl">Security work is social.</h2>
-            <p className="mt-5 max-w-[42ch] text-fg-secondary">Publish what you learned. Ask precise questions. Find collaborators before the next event starts.</p>
-          </div>
-          <div className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2">
-            <article className="bg-surface p-6 sm:row-span-2 sm:p-8">
-              <span className="mono-label">Write-ups</span>
-              <h3 className="mt-16 text-2xl font-semibold tracking-tight sm:mt-28">Keep the useful details.</h3>
-              <p className="mt-3 text-sm text-fg-secondary">Post techniques, failed paths, and clean solutions where other practitioners can discuss them.</p>
-            </article>
-            <article className="signal-panel p-6 sm:p-8">
-              <span className="mono-label text-accent">Teams</span>
-              <h3 className="mt-10 text-xl font-semibold">Build around real skills.</h3>
-              <p className="mt-2 text-sm text-fg-secondary">Find teammates by discipline, availability, and event.</p>
-            </article>
-            <article className="bg-surface-raised p-6 sm:p-8">
-              <span className="mono-label">Discussion</span>
-              <h3 className="mt-10 text-xl font-semibold">Questions with context.</h3>
-              <p className="mt-2 text-sm text-fg-secondary">Follow threads from first clue to working exploit.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="ctfs" className="relative mx-auto w-[min(100%-2rem,1280px)] py-20 md:py-28">
-        <h2 className="text-4xl font-semibold tracking-[-.045em] sm:text-5xl">CTFs on the horizon</h2>
-        <p className="mt-4 max-w-[52ch] text-fg-secondary">A focused view of current and upcoming competitions. Follow an event, then find a team.</p>
-        <div className="mt-10 grid gap-4 md:grid-cols-[1.35fr_.65fr]">
-          <article className="surface p-6 md:row-span-2 md:p-8">
-            <div className="flex items-start justify-between gap-6">
-              <p className="font-mono text-sm text-accent">{ctfs[0].date}</p>
-              <span className="text-xs text-fg-muted">{ctfs[0].status}</span>
-            </div>
-            <h3 className="mt-20 text-3xl font-semibold tracking-tight md:mt-32">{ctfs[0].title}</h3>
-            <p className="mt-2 text-sm text-fg-secondary">{ctfs[0].format} format. Open to teams and solo players.</p>
-          </article>
-          {ctfs.slice(1).map((ctf) => (
-            <article key={ctf.title} className="surface flex min-h-40 flex-col justify-between p-6">
-              <div className="flex justify-between gap-4 font-mono text-xs"><span className="text-accent">{ctf.date}</span><span className="text-fg-muted">{ctf.status}</span></div>
-              <div><h3 className="text-xl font-semibold">{ctf.title}</h3><p className="mt-1 text-sm text-fg-secondary">{ctf.format}</p></div>
-            </article>
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((category) => (
+            <Badge
+              key={category}
+              variant="secondary"
+              className="font-mono font-normal"
+            >
+              #{category}
+            </Badge>
           ))}
         </div>
-      </section>
+      </div>
 
-      <section id="open-project" className="relative border-t border-border bg-surface">
-        <div className="mx-auto flex w-[min(100%-2rem,1280px)] flex-col items-start gap-8 py-20 md:flex-row md:items-end md:justify-between md:py-24">
-          <div><h2 className="max-w-[14ch] text-4xl font-semibold tracking-[-.045em] sm:text-5xl">The project belongs to its community.</h2><p className="mt-5 max-w-[54ch] text-fg-secondary">Transcendence is open. Help shape a useful, durable place for cybersecurity people to learn and collaborate.</p></div>
-          <Link href="/register" className="button-primary">Create an account</Link>
+      <TerminalFeed />
+    </section>
+  );
+}
+
+function TerminalFeed() {
+  return (
+    <div className="relative">
+      <div
+        aria-hidden
+        className="absolute -inset-4 rounded-2xl bg-primary/10 blur-2xl"
+      />
+      <Card className="relative gap-0 overflow-hidden border-border/60 bg-card/70 py-0 shadow-2xl backdrop-blur-md transition-transform duration-300 lg:rotate-1 lg:hover:rotate-0">
+        <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3">
+          <span className="size-2.5 rounded-full bg-red-500/80" />
+          <span className="size-2.5 rounded-full bg-yellow-500/80" />
+          <span className="size-2.5 rounded-full bg-green-500/80" />
+          <span className="ml-2 font-mono text-xs text-muted-foreground">
+            ~/feed — live
+          </span>
         </div>
-      </section>
 
-      <footer className="relative mx-auto flex w-[min(100%-2rem,1280px)] flex-col gap-5 py-8 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">
-        <BrandMark />
-        <p>Open source. Built for the security community.</p>
-      </footer>
-    </main>
+        <CardContent className="space-y-5 p-4 font-mono text-sm sm:p-6">
+          <p className="text-muted-foreground">
+            <span className="text-primary">$</span> feed --follow --live
+          </p>
+
+          {FEED_PREVIEW.map((post) => (
+            <div key={post.handle} className="flex gap-3">
+              <Avatar className="size-8">
+                <AvatarFallback className="text-xs">
+                  {post.handle.slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-semibold">@{post.handle}</span>
+                  <Badge
+                    variant="outline"
+                    className="px-1.5 py-0 text-[10px] font-normal"
+                  >
+                    {post.tag}
+                  </Badge>
+                </div>
+                <p className="font-sans text-muted-foreground">{post.text}</p>
+              </div>
+            </div>
+          ))}
+
+          <p className="text-muted-foreground">
+            <span className="text-primary">$</span>{" "}
+            <span className="inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-primary" />
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="max-w-2xl space-y-3">
+      <p className="font-mono text-sm text-primary">{eyebrow}</p>
+      <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
+      <p className="text-muted-foreground">{description}</p>
+    </div>
+  );
+}
+
+function Features() {
+  return (
+    <section
+      id="features"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6"
+    >
+      <SectionHeading
+        eyebrow="// features"
+        title="Everything a security crew needs"
+        description="Built around how security people actually work: solving, sharing and teaming up."
+      />
+
+      <div className="mt-10 grid gap-4 md:grid-cols-3">
+        {FEATURES.map(({ icon: Icon, title, description, className }) => (
+          <Card
+            key={title}
+            className={cn(
+              "group border-border/60 bg-card/60 backdrop-blur-md transition-colors hover:border-primary/50",
+              className,
+            )}
+          >
+            <CardHeader>
+              <div className="mb-2 flex size-10 items-center justify-center rounded-md border border-border/60 bg-background/60 text-primary transition-colors group-hover:border-primary/50">
+                <Icon className="size-5" />
+              </div>
+              <CardTitle>{title}</CardTitle>
+              <CardDescription>{description}</CardDescription>
+            </CardHeader>
+          </Card>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function HowItWorks() {
+  return (
+    <section
+      id="how-it-works"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6"
+    >
+      <SectionHeading
+        eyebrow="// how it works"
+        title="From signup to first solve"
+        description="Three steps, no gatekeeping."
+      />
+
+      <ol className="mt-10 grid gap-8 md:grid-cols-3">
+        {STEPS.map((step, index) => (
+          <li
+            key={step.title}
+            className="relative space-y-3 border-l border-border/60 pl-6 md:border-l-0 md:border-t md:pl-0 md:pt-6"
+          >
+            <span className="absolute -left-[5px] top-0 size-2.5 rounded-full bg-primary md:-top-[5px] md:left-0" />
+            <p className="font-mono text-sm text-primary">
+              {String(index + 1).padStart(2, "0")}
+            </p>
+            <h3 className="text-lg font-semibold">{step.title}</h3>
+            <p className="text-sm text-muted-foreground">{step.description}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function FinalCta() {
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+      <Card className="border-primary/30 bg-card/70 backdrop-blur-md">
+        <CardContent className="flex flex-col items-start gap-6 p-8 md:flex-row md:items-center md:justify-between md:p-12">
+          <div className="space-y-2">
+            <p className="font-mono text-sm text-muted-foreground">
+              <span className="text-primary">$</span> ./join --handle you
+            </p>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Ready to drop in?
+            </h2>
+            <p className="text-muted-foreground">
+              Your next teammate is probably already here.
+            </p>
+          </div>
+          <Link href={ROUTES.register} className={buttonVariants({ size: "lg" })}>
+            Get started <ArrowRight className="size-4" />
+          </Link>
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function SiteFooter() {
+  return (
+    <footer className="border-t border-border/50 bg-background/60 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:px-6">
+        <p className="font-mono">
+          © {new Date().getFullYear()} {BRAND}
+        </p>
+        <nav className="flex items-center gap-4">
+          <Link href={ROUTES.terms} className="transition-colors hover:text-foreground">
+            Terms
+          </Link>
+          <Link
+            href={ROUTES.privacy}
+            className="transition-colors hover:text-foreground"
+          >
+            Privacy
+          </Link>
+        </nav>
+      </div>
+    </footer>
   );
 }
