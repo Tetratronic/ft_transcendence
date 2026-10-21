@@ -107,7 +107,7 @@ export default function LandingPage() {
       {/* Keep the decoration behind the content and out of hit testing. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
         <Image
-          src="/images/cyber-backdrop.webp"
+          src="/images/m.jpg"
           alt=""
           fill
           priority
