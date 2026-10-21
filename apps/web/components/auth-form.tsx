@@ -90,10 +90,10 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         sizes="100vw"
         className="object-cover opacity-50"
         />
-      <Link href="/" className="font-mono text-sm">
+      <Link href="/" className="font-mono text-md">
         ft_transcendence
       </Link>
-      <Card className="w-full max-w-md border-primary/50 bg-card/53 backdrop-blur-xl">
+      <Card className="w-full max-w-md border-primary/10 bg-card/45  backdrop-blur-xl">
         <CardHeader>
           <CardTitle>
             <h1>{isRegister ? "Create your account" : "Welcome back"}</h1>
@@ -118,7 +118,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor={`${formId}-username`}>
+                      <FieldLabel htmlFor={`${formId}-username`} className="text-base">
                         Username
                       </FieldLabel>
                       <Input
@@ -148,7 +148,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={`${formId}-email`}>
+                    <FieldLabel htmlFor={`${formId}-email` } className="text-base">
                       Email address
                     </FieldLabel>
                     <Input
@@ -177,7 +177,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={`${formId}-password`}>
+                    <FieldLabel htmlFor={`${formId}-password`} className="text-base">
                       Password
                     </FieldLabel>
                     <div className="relative">
@@ -244,7 +244,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             </FieldGroup>
           </form>
         </CardContent>
-        <CardFooter className="flex-col gap-4">
+        <CardFooter className="flex-col gap-4 border-primary/50 bg-card/15">
           {/* The button is outside the form, so link it using the form attribute. */}
           <Button
             type="submit"
