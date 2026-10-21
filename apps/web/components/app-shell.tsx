@@ -21,6 +21,7 @@ export function AppShell({ children, action }: { children: ReactNode; action?: R
             <Link href="/dashboard#ctfs" className="desktop-nav-item">CTFs</Link>
             <Link href="/team" >Teams</Link>
             <Link href="/profile/settings">Settings</Link>
+            <Link href="/profile/search">Search</Link>
           </nav>
           <div className="app-header__action">{action}</div>
         </div>
