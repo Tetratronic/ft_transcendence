@@ -83,7 +83,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   return (
     <main className="dark flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
        <Image
-        src="/images/cyber-backdrop.webp"
+        src="/images/m.jpg"
         alt=""
         fill
         priority
