@@ -4,5 +4,5 @@ import { redirectIfAuthenticated } from "@/lib/auth";
 
 export default async function RegisterPage() {
   await redirectIfAuthenticated();
-  return <GuestOnly><AuthForm/></GuestOnly>;
+  return <GuestOnly><AuthForm mode="register"/></GuestOnly>;
 }
