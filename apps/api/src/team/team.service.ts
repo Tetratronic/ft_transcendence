@@ -3,6 +3,7 @@ import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { NotFoundError } from 'rxjs';
+import { User } from 'lucide-react';
 
 @Injectable()
 export class TeamService {
@@ -84,7 +85,23 @@ export class TeamService {
   }
 
   async findTeamMembers(id: string){
-    const member  = await this.prisma.teams.findMany({where:{id: id}})
+    const member  = await this.prisma.teamMember.findMany({
+    where: { team_id: id },
+    select: {
+      id: true,
+      role: true,
+      auth: {                                  // the User relation
+        select: {
+          id: true,
+          username: true,
+          profile: {                           // the userProfile relation
+            // select: { name: true, imageUrl: true },
+          },
+        },
+      },
+    },
+    orderBy: [{ role: 'asc' }, { id: 'asc' }], // stable order
+  });
     return member;
   }
 

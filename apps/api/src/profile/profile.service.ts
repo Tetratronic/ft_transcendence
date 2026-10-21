@@ -63,6 +63,17 @@ export class ProfileService {
       return profile;
     }
   }
+  async getUser(username: string){
+      
+    const user = await this.prisma.userProfile.findUnique({where:{
+      name:username
+    },
+
+  })
+ 
+    console.log(user);
+    return user;
+  }
   async findMyProfile(userId: string) {
  
    const user = await this.prisma.user.findUnique({

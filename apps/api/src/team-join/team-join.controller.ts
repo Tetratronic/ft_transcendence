@@ -1,7 +1,6 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
 import { TeamJoinService } from './team-join.service';
-import { CreateTeamJoinDto } from './dto/create-team-join.dto';
-import { UpdateTeamJoinDto } from './dto/update-team-join.dto';
+
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 import { UserRoundIcon } from 'lucide-react';
@@ -22,7 +21,7 @@ export class TeamJoinController {
     
     return this.teamJoinService.findAll(teamId, request.user.sub);
   }
-
+//every user should get his request show all rejected 
   @Patch('cancel')
   cancelRequest(@Param('teamId') teamId: string, @Req() request:Request & { user: AccessTokenPayload }){
     return this.teamJoinService.cancelRequest(teamId, request.user.sub);

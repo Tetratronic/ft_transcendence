@@ -53,6 +53,17 @@ export class ProfileController {
       return {message: "User not found"}
     }
   }
+  @Get('user')
+  async searchUser(@Query('user') user:string ){
+    try{
+      console.log("user getting ", user)
+      return await this.profileService.getUser(user);
+    }
+    catch(error){
+      console.log("error in get user");
+      return (error);
+    }
+  }
   @Get("search")
   async search(@Query('name') name: string) {
     try{

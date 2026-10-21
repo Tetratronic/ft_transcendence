@@ -125,35 +125,44 @@ enum RequestType{
   CANCELED
 }
 
-model TeamInvitation{
-  id String   @id @default(cuid())
-  status      RequestType? @default(PENDING)
-  createdAt   DateTime @default(now())
-  expireDate  DateTime 
-  teamId      String 
-  teamName    String
-  senderName  String
-  receiver    String
-  team        Teams @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  inviterId   String 
-  inviter     User @relation("inviter", fields: [inviterId], references: [id]) 
-  inviteeId   String
-  invitee     User @relation("invited", fields: [inviteeId], references: [id])
+
+model TeamInvitation {
+  id         String      @id @default(cuid())
+  status     RequestType @default(PENDING)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  expireDate DateTime    // always set by the server: now + 9 days
+
+  teamId     String
+  team       Teams       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  inviterId  String
+  inviter    User        @relation("inviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  inviteeId  String
+  invitee    User        @relation("invited", fields: [inviteeId], references: [id], onDelete: Cascade)
+
   @@unique([teamId, inviteeId])
+  @@index([inviteeId, status])
+  @@index([teamId, status])
+  @@index([id, inviteeId])
 }
 
-model TeamJoin{
-  id          String  @id @default(cuid())
-  status      RequestType @default(PENDING)
-  createdAt   DateTime @default(now())
-  expireDate  DateTime 
-  teamId      String 
-  team  Teams @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  senderId    String 
-  sender User @relation("sender", fields: [senderId], references: [id]) 
+
+model TeamJoin {
+  id        String      @id @default(cuid())
+  status    RequestType @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  expireDate DateTime
+  teamId    String
+  team      Teams       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User        @relation("sender", fields: [senderId], references: [id], onDelete: Cascade)
+
   @@unique([teamId, senderId])
-
+  @@index([teamId, status])
+  @@index([senderId])
 }
+
 // Friendship model to represent friend relationships between users
 enum FriendshipStatus {
   PENDING
