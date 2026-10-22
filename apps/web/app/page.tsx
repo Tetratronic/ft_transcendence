@@ -14,6 +14,7 @@ import Image from "next/image";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import {BorderBeam} from "@/components/ui/border-beam";
 import {
   Card,
   CardContent,
@@ -191,14 +192,27 @@ function Hero() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Link href={ROUTES.register} className={buttonVariants({ size: "lg" })}>
+
+          <Link
+            href={ROUTES.register}
+            className={cn(
+              buttonVariants({ size: "lg", variant: "secondary" }),
+              "relative bg-card/55 backdrop-blur-xl",
+            )}
+          >
             Create your account <ArrowRight className="size-4" />
+            <BorderBeam
+              duration={6}
+              size={50}
+              borderWidth={3}
+              className="from-transparent via-green-800 to-transparent"
+            />
           </Link>
           <Link
             href={ROUTES.login}
             className={cn(
               buttonVariants({ size: "lg", variant: "outline" }),
-              "bg-background/40 backdrop-blur",
+              "bg-background/5 backdrop-blur-xl relative",
             )}
           >
             Log in
