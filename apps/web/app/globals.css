@@ -116,3 +116,69 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.552 0.016 285.938);
 }
+
+/* Share the landing page palette across the shell and its portaled sheets. */
+@layer base {
+  .app-theme *, .app-theme ::before, .app-theme ::after {
+    border-color: var(--border);
+  }
+}
+
+.app-theme {
+  color-scheme: dark;
+  --sidebar: var(--background);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+}
+
+.app-shell-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1280px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  align-items: start;
+}
+
+.app-shell-grid > #app-content { min-height: 100dvh; }
+.app-shell-navigation, .app-shell-discovery { display: none; }
+
+.app-theme .app-nav-link {
+  height: 3.25rem;
+  gap: 1rem;
+  padding-inline: 1rem;
+  border-radius: 9999px;
+  font-size: 1.0625rem;
+}
+
+.app-theme .app-nav-link svg { width: 1.375rem; height: 1.375rem; }
+
+@media (min-width: 768px) {
+  .app-shell-grid { grid-template-columns: 80px minmax(0, 1fr); max-width: 800px; }
+  .app-shell-navigation {
+    --sidebar: transparent;
+    display: flex;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell-grid { grid-template-columns: 80px minmax(0, 1fr) 300px; max-width: 1280px; }
+  .app-shell-discovery {
+    display: block;
+    position: sticky;
+    top: 0;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 1.5rem 1.25rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-shell-grid { grid-template-columns: 240px minmax(0, 1fr) 320px; }
+}
