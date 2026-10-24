@@ -35,13 +35,15 @@ export class FeedService {
             this.prisma.post.count({ where }),
         ]);
 
+        const hasMore = page * total < total;
         return {
             data: await attachCounts(posts),
             page,
             limit: take,
             total,
             totalPages: Math.ceil(total / take),
-            hasMore: page * take < total,
+            hasMore,
+            nextPage: hasMore ? page + 1 : null,
         };
     }
 }
