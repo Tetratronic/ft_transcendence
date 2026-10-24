@@ -33,6 +33,8 @@ model User {
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
   posts            Post[]
+  likes            Like[]
+  comments         Comment[]
 }
 
 model OAuthAccount {
@@ -164,6 +166,37 @@ model Post {
   categoryId  String
   category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
+  likes       Like[]
+  comments    Comment[]
   @@index([authorId, createdAt])
   @@index([categoryId, createdAt])
+  @@index([createdAt])
+}
+
+model Like {
+  id          String  @id @default(cuid())
+  createdAt   DateTime @default(now())
+
+  userId      String
+  postId      String
+  user        User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post        Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model Comment {
+  id          String @id @default(cuid())
+  content     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  authorId    String
+  postId      String
+  author      User @relation(fields: [authorId],references: [id],onDelete: Cascade)
+  post        Post @relation(fields: [postId],references: [id],onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([authorId])
 }
