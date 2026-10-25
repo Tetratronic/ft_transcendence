@@ -65,8 +65,8 @@ function ShellContent({ children, action, title }: AppShellProps) {
 export function AppShell({ children, action, title }: AppShellProps) {
   return (
     <div className="dark app-theme relative isolate min-h-dvh bg-background font-sans text-foreground">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
-        <Image src="/images/m.jpg" alt="" fill sizes="100vw" className="object-cover opacity-40" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 blur-md">
+        <Image src="/images/haze.jpg" alt="" fill sizes="100vw" className="object-cover opacity-25" />
         <div className="absolute inset-0 bg-linear-to-b from-background/30 via-background/55 to-background/90" />
       </div>
       <a href="#app-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">Skip to content</a>
