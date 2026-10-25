@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Flag, House, PenLine, Settings, Terminal, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Flag, House, PenLine, Settings, Terminal, UserRound, Users, Search, MessagesCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 const navigation = [
   { label: "Home", href: "/dashboard", icon: House },
+  { label: "Search", href: "#", icon: Search }, // Placeholder for future search functionality
+  { label: "Chat", href: "#", icon: MessagesCircle }, // Placeholder for future explore functionality
   { label: "CTF events", href: "/ctfs", icon: Flag },
   { label: "Teams", href: "/team", icon: Users },
   { label: "Profile", href: "/profile", icon: UserRound },
