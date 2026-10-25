@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 const navigation = [
   { label: "Home", href: "/dashboard", icon: House },
-  { label: "Search", href: "#", icon: Search }, // Placeholder for future search functionality
-  { label: "Chat", href: "#", icon: MessagesCircle }, // Placeholder for future explore functionality
+  { label: "Search", href: "/search", icon: Search }, // Placeholder for future search functionality
+  { label: "Chat", href: "/chat", icon: MessagesCircle }, // Placeholder for future explore functionality
   { label: "CTF events", href: "/ctfs", icon: Flag },
   { label: "Teams", href: "/team", icon: Users },
   { label: "Profile", href: "/profile", icon: UserRound },
