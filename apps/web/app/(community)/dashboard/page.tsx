@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogOut } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShellAction } from "@/components/app-shell";
 import { CommunityFeed } from "@/components/community-feed";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <AppShell title="Home" action={user ? <Button variant="ghost" size="sm" disabled={signingOut} onClick={logout}><LogOut data-icon="inline-start" /><span className="hidden sm:inline">{signingOut ? "Signing out…" : "Sign out"}</span><span className="sr-only sm:hidden">Sign out</span></Button> : undefined}>
+    <>
+      <AppShellAction>{user ? <Button variant="ghost" size="sm" disabled={signingOut} onClick={logout}><LogOut data-icon="inline-start" /><span className="hidden sm:inline">{signingOut ? "Signing out…" : "Sign out"}</span><span className="sr-only sm:hidden">Sign out</span></Button> : undefined}</AppShellAction>
       <main className="min-w-0 flex-1">
         {authError && <div className="p-4"><Alert variant="destructive"><AlertDescription>{authError}</AlertDescription></Alert></div>}
         {user ? <CommunityFeed user={user} /> : !authError && (
@@ -58,6 +59,6 @@ export default function DashboardPage() {
           </div>
         )}
       </main>
-    </AppShell>
+    </>
   );
 }

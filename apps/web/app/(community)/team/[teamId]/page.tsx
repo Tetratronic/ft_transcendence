@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronLeft, Image as ImageIcon, Globe } from "lucide-react"
-import { AppShell } from "@/components/app-shell"
  
 type Team = {
     id: string;
@@ -56,7 +55,7 @@ export default async function ProfileCardTeam({
     const members: member[] = json.member;
  
     return (
-        <AppShell>
+
         <div className="mt-10 min-w-55 flex flex-col items-center flex-wrap">
             {/* back link */}
             <div className="w-[80%] flex text-fg-secondary">
@@ -235,6 +234,6 @@ export default async function ProfileCardTeam({
                 </button>
             </div>
         </div>
-        </AppShell>
+
     );
 }
