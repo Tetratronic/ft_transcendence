@@ -1,7 +1,7 @@
 'use client'
 import Image from "next/image";
 
-import { AppShell } from "@/components/app-shell";
+import { AppShellAction } from "@/components/app-shell";
 import { useState } from "react";
 import submitTheImage from "../components/imageInput" 
 import { Span } from "next/dist/trace";
@@ -40,7 +40,8 @@ export default function SettingsPage() {
     };
 
   return (
-    <AppShell action={<a href="/dashboard" className="button-quiet">Return to feed</a>}>
+    <>
+      <AppShellAction>{<a href="/dashboard" className="button-quiet">Return to feed</a>}</AppShellAction>
       <main className="site-grid min-h-[calc(100dvh-64px)]">
         <div className="page-enter mx-auto w-[min(100%-2rem,1160px)] py-7 sm:py-10">
           <header className="mb-8 grid gap-6 border-b border-border pb-7 md:grid-cols-[1fr_auto] md:items-end">
@@ -106,6 +107,6 @@ export default function SettingsPage() {
           </form>
         </div>
       </main>
-    </AppShell>
+    </>
   );
 }

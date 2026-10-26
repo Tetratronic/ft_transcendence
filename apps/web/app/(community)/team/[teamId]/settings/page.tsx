@@ -9,7 +9,6 @@ import CountrySelect from "../../components/countrySelection"
 import SelectOption from "../../components/selectOptions";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
-import { AppShell } from "@/components/app-shell";
 
 export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
 
@@ -121,7 +120,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
     }
 
     return (
-        <AppShell>
+
         <div className="   flex justify-center  top-1.5 p-8 "  >
             <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " >
                 <InputForm
@@ -193,6 +192,6 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             </form>
                 {error && ( <span>Error in create user because </span>)}
         </div>
-        </AppShell>
+
     )
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AppShell } from "@/components/app-shell";
+import { AppShellAction } from "@/components/app-shell";
 import { apiFetch, logoutSession } from "@/lib/api-client";
 
 /* Mirrors CtfListResponse in apps/api/src/ctf/ctf.types.ts */
@@ -244,7 +244,8 @@ export default function CtfsPage() {
   const refresh = useCallback(() => setReloadKey((k) => k + 1), []);
 
   return (
-    <AppShell action={<button type="button" onClick={logout} className="button-quiet">Disconnect</button>}>
+    <>
+      <AppShellAction>{<button type="button" onClick={logout} className="button-quiet">Disconnect</button>}</AppShellAction>
       <main className="site-grid min-h-[calc(100dvh-64px)]">
         <div className="page-enter mx-auto w-[min(100%-2rem,1100px)] py-7 sm:py-10">
           <header className="grid gap-7 border-b border-border pb-7 lg:grid-cols-[1fr_auto] lg:items-end">
@@ -340,6 +341,6 @@ export default function CtfsPage() {
           </p>
         </div>
       </main>
-    </AppShell>
+    </>
   );
 }

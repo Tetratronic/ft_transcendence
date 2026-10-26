@@ -9,7 +9,6 @@ import CountrySelect from "../components/countrySelection"
 import SelectOption from "../components/selectOptions";
 import { useState } from "react";
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/app-shell";
 import { useRouter } from "next/navigation";
 import { Julius_Sans_One } from "next/font/google";
 
@@ -105,7 +104,7 @@ export default function createTeaPage(){
     }
 
     return (
-        <AppShell>
+
         <div className="   flex justify-center  top-1.5 w-full  p-8  "  >
             <form onSubmit={handleSubmit} className="w-1/2   max-w-[1000]  max-[600px]:w-screen   p-3 bg-surface-raised border border-border " > 
                 <InputForm 
@@ -176,6 +175,6 @@ export default function createTeaPage(){
                 {error && (<span className="font-mono text-sx text-danger"> * Error in team creating </span>)}
             </form>
         </div>
-        </AppShell>
+
     )
 }
