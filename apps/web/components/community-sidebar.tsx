@@ -44,9 +44,8 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between px-1">
-        <p className="font-mono text-xs text-muted-foreground">~/explore</p>
-        <span className="text-xs text-muted-foreground">Find your next thing</span>
+      <div className="flex items-center justify-center px-1">
+        <p className="font-mono text-xs text-muted-foreground">~/Cyber News</p>
       </div>
 
       <Card>

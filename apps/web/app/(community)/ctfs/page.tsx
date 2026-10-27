@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AppShellAction } from "@/components/app-shell";
-import { apiFetch, logoutSession } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 
 /* Mirrors CtfListResponse in apps/api/src/ctf/ctf.types.ts */
 type CtfStatus = "live" | "upcoming";
@@ -210,17 +209,6 @@ export default function CtfsPage() {
     return () => controller.abort();
   }, [days, reloadKey, router]);
 
-  async function logout() {
-    try {
-      await logoutSession();
-      router.replace("/login");
-      router.refresh();
-    } catch {
-      setError("Unable to sign out. Please try again.");
-      setState("error");
-    }
-  }
-
   const events = useMemo(() => data?.events ?? [], [data]);
   const formats = useMemo(() => Array.from(new Set(events.map((e) => e.format))).sort(), [events]);
   const stats = useMemo(() => ({
@@ -245,7 +233,6 @@ export default function CtfsPage() {
 
   return (
     <>
-      <AppShellAction>{<button type="button" onClick={logout} className="button-quiet">Disconnect</button>}</AppShellAction>
       <main className="site-grid min-h-[calc(100dvh-64px)]">
         <div className="page-enter mx-auto w-[min(100%-2rem,1100px)] py-7 sm:py-10">
           <header className="grid gap-7 border-b border-border pb-7 lg:grid-cols-[1fr_auto] lg:items-end">
