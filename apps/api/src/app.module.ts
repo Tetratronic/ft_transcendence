@@ -16,12 +16,26 @@ import { CtfModule } from './ctf/ctf.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { MetricsModule } from './metrics/metrics.module';
+import { FileTemplateEngine, LogMailTransport, MailModule, SmtpTransport } from '@nestjs/mail';
+import { join } from 'node:path'
 
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+
+    MailModule.forRootAsync({
+      useFactory: () => ({
+        // Your provider in production. In development, each email (links
+        // included) is printed to the log.
+        transport: process.env.SMTP_URL ? new SmtpTransport({ url: process.env.SMTP_URL }) : new LogMailTransport(),
+        // The emails' HTML: the templates in mail/templates, next to this file
+        templates: new FileTemplateEngine({ dir: join(__dirname, 'mail/templates') }),
+        from: 'Accounts <accounts@example.com>',
+      }),
+    }),
+    
     PrismaModule,
     AuthModule,
     UsersModule,
