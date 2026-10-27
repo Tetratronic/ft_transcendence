@@ -6,7 +6,13 @@
 
 ## Run locally without Docker
 
-Needs Node, pnpm and a PostgreSQL server running on `localhost` (with the user/password/database from `.env`, defaulting to `transcendence`).
+Needs Node.js 22, pnpm 12.15.0 and a PostgreSQL server running on `localhost` (with the user/password/database from `.env`, defaulting to `transcendence`).
+
+Install the pinned pnpm version before starting:
+
+```sh
+npm install -g pnpm@12.15.0
+```
 
 ```sh
 make dev

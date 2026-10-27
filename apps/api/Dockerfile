@@ -8,7 +8,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Same pnpm version as package.json#devEngines
-RUN npm install -g pnpm@11.18.0
+RUN npm install -g pnpm@12.15.0
 
 WORKDIR /app
 

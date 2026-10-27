@@ -2,7 +2,7 @@
 # Next.js frontend — built from the repository root (see compose.yaml: context: .)
 FROM node:22-bookworm-slim
 
-RUN npm install -g pnpm@11.18.0
+RUN npm install -g pnpm@12.15.0
 
 WORKDIR /app
 
