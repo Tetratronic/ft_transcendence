@@ -15,6 +15,8 @@ import { AvatarModule } from './avatar/avatar.module';
 import { CtfModule } from './ctf/ctf.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
+import { LikeModule } from './likes/likes.module';
+import { CommentsModule } from './comments/comments.module';
 import { MetricsModule } from './metrics/metrics.module';
 
 
@@ -33,6 +35,8 @@ import { MetricsModule } from './metrics/metrics.module';
     FeedModule,
     AvatarModule,
     CtfModule,
+    LikeModule,
+    CommentsModule,
     MetricsModule,
   ],
   controllers: [AppController],
