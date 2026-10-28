@@ -36,7 +36,7 @@ export class PostsService{
         });
     }
 
-    async findById(id: string) {
+    async findById(id: string, userId?: string) {
         const post = await this.prisma.post.findUnique({
             where: {id},
             include: {
@@ -47,19 +47,38 @@ export class PostsService{
                     },
                 },
                 category: true,
+                _count: {
+                    select: {likes: true, comments: true},
+                },
+                likes: {
+                    where: {userId: {in: userId ? [userId] : []}},
+                    select: {id: true},
+                    take: 1,
+                },
             },
         });
         if(!post) {
             throw new NotFoundException('Post not found');
         }
-        const [withCounts] = await attachCounts([post])
-        return withCounts;
+        return attachCounts([post])[0];
     }
 
-    async findByAuthor(authorId: string) {
+    async findByAuthor(authorId: string, userId?: string) {
         const posts = await this.prisma.post.findMany({
-            where: { authorId }, orderBy: { createdAt: 'desc' },
-            include: { author: { select: { id: true, username: true } }, category: true },
+            where: {authorId},
+            orderBy: {createdAt: 'desc'},
+            include: {
+                author: {select: {id: true, username: true}},
+                category: true,
+                _count: {
+                    select: {likes: true, comments: true},
+                },
+                likes: {
+                    where: {userId: {in: userId ? [userId] : []}},
+                    select: {id: true},
+                    take: 1,
+                },
+            },
         });
         return attachCounts(posts)
     }
