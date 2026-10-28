@@ -17,6 +17,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { LikeModule } from './likes/likes.module';
 import { CommentsModule } from './comments/comments.module';
+import { MetricsModule } from './metrics/metrics.module';
 
 
 @Module({
@@ -36,6 +37,7 @@ import { CommentsModule } from './comments/comments.module';
     CtfModule,
     LikeModule,
     CommentsModule,
+    MetricsModule,
   ],
   controllers: [AppController],
   providers: [
