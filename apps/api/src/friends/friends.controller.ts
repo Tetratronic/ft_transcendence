@@ -1,12 +1,12 @@
-import { 
-    Controller, 
-    Get, 
-    Post, 
-    Patch, 
-    Delete, 
-    Param, 
-    UseGuards, 
-    Request, 
+import {
+    Controller,
+    Get,
+    Post,
+    Patch,
+    Delete,
+    Param,
+    UseGuards,
+    Request,
     Body,
     Query
 } from '@nestjs/common';
@@ -14,6 +14,7 @@ import { FriendsService } from './friends.service';
 import { Request as ExpressRequest } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
+/* we add a new node to interface ExpressRequest (struct), because Jwt set user id here (extend) */
 interface AuthenticatedRequest extends ExpressRequest {
     user: {
         sub: string;
@@ -21,8 +22,16 @@ interface AuthenticatedRequest extends ExpressRequest {
 }
 
 @Controller('friends')
+
+/* Jwt catch the http request before arrivals (Route Handel)
+and he search in Authorization or cookie
+and he check the correction of the token use private key, extraction the (sub)
+and set the info into (req.user) */
 @UseGuards(JwtAuthGuard)
+
 export class FriendsController {
+    /* Dependency Injection is (Receiver) not Creation
+    Why because Controller -> Service -> PrismaService, PrismaService he need a open connection and enviromment variables, that is so hard to do it every time */
     constructor(private readonly friendsService: FriendsService) {}
 
     @Post('request')
