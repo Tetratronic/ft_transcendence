@@ -1,9 +1,9 @@
 import {
     Controller,
-    Get,
-    Post,
-    Patch,
-    Delete,
+    Get, // get data from server
+    Post, // send data to server
+    Patch, // update data on server
+    Delete, // delete data from server
     Param,
     UseGuards,
     Request,
@@ -35,6 +35,7 @@ export class FriendsController {
     constructor(private readonly friendsService: FriendsService) {}
 
     @Post('request')
+    /* async, like a Promise the data well be recieve ASAP, if using (awit) */
     async sendRequest(
         @Request() req: AuthenticatedRequest, 
         @Body('addresseeId') addresseeId: string
@@ -97,7 +98,7 @@ export class FriendsController {
     @Get('search')
     async searchUsers(
         @Request() req: AuthenticatedRequest,
-        @Query('q') query: string
+        @Query('q') query: string // like args, url?query=searchTerm
     ) {
         return this.friendsService.searchUsers(req.user.sub, query);
     }
