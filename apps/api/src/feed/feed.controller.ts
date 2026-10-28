@@ -1,12 +1,15 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { FeedService } from './feed.service';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 
 @Controller('feed')
 export class FeedController {
     constructor(private readonly feedService: FeedService) {}
 
+    @UseGuards(OptionalJwtAuthGuard)
     @Get()
     getFeed(
+        @Req() req: any,
         @Query('page') page = '1',
         @Query('limit') limit = '10',
         @Query('category') category?: string,
@@ -18,6 +21,6 @@ export class FeedController {
         const limitNum = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, rawLimit)): 10;
 
 
-        return this.feedService.getFeed({page: pageNum, limit: limitNum, category})
+        return this.feedService.getFeed({page: pageNum, limit: limitNum, category, userId: req.user?.sub})
     }
 }
