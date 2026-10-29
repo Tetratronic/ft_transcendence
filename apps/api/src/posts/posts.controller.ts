@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UPLOAD_DIR, ALLOWED_IMAGE_TYPES } from './posts.constants';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 
 @Controller('posts')
 export class PostsController {
@@ -17,14 +18,16 @@ export class PostsController {
         return this.postsService.create(req.user.sub, dto);
     }
 
+    @UseGuards(OptionalJwtAuthGuard)
     @Get(':id')
-    findById(@Param('id') id: string) {
-        return this.postsService.findById(id);
+    findById(@Req() req: any, @Param('id') id: string) {
+        return this.postsService.findById(id, req.user?.sub);
     }
 
+    @UseGuards(OptionalJwtAuthGuard)
     @Get('author/:authorId')
-    findByAuthor(@Param('authorId') authorId: string) {
-        return this.postsService.findByAuthor(authorId);
+    findByAuthor(@Req() req: any, @Param('authorId') authorId: string) {
+        return this.postsService.findByAuthor(authorId, req.user?.sub);
     }
 
     @UseGuards(JwtAuthGuard)
