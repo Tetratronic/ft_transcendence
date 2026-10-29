@@ -32,6 +32,11 @@ model User {
   // Friendships
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
+  
+  // block
+  sentBlocks     Block[]  @relation("UserBlocks")
+  receivedBlocks Block[]  @relation("BlockedUsers")
+  
   posts            Post[]
   likes            Like[]
   comments         Comment[]
@@ -119,7 +124,6 @@ model Teams{
 enum FriendshipStatus {
   PENDING
   ACCEPTED
-  REJECTED
   BLOCKED
 }
 
@@ -138,6 +142,18 @@ model Friendship {
   @@index([requesterId])
   @@index([addresseeId])
   @@index([status])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker   User     @relation("UserBlocks", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("BlockedUsers", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
 }
 
 model Category {
