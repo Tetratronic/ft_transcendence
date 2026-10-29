@@ -18,12 +18,25 @@ export class FriendsService {
             throw new BadRequestException('You cannot send a friend request to yourself');
         }
 
+        const isBlocked = await this.prisma.block.findFirst({
+            where: {
+                OR: [
+                    { blockerId: requesterId, blockedId: addresseeId },
+                    { blockerId: addresseeId, blockedId: requesterId },
+                ],
+            },
+        });
+
+        if (isBlocked) {
+            throw new BadRequestException('Cannot send friend request due to blocking');
+        }
+
         const existing = await this.prisma.friendship.findFirst({
             where: {
-            OR: [
-                { requesterId, addresseeId },
-                { requesterId: addresseeId, addresseeId: requesterId },
-            ],
+                OR: [
+                    { requesterId, addresseeId },
+                    { requesterId: addresseeId, addresseeId: requesterId },
+                ],
             },
         });
         if (existing) {
@@ -35,14 +48,14 @@ export class FriendsService {
 
         return this.prisma.friendship.create({
             data: {
-            requesterId,
-            addresseeId,
-            status: FriendshipStatus.PENDING,
+                requesterId,
+                addresseeId,
+                status: FriendshipStatus.PENDING,
             },
             include: {
-            addressee: {
-                select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
-            },
+                addressee: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
             },
         });
     }
@@ -98,12 +111,21 @@ export class FriendsService {
                 requester: {
                     select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
                 },
-            addressee: {
-                select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
-            },
+                addressee: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
             },
         });
-        return friendships.map((f) => (f.requesterId === userId ? f.addressee : f.requester));
+
+        return friendships.map((f) => {
+            const friend = f.requesterId === userId ? f.addressee : f.requester; // select the friend based of the current user
+            return {
+                friendshipId: f.id,
+                status: f.status,
+                createdAt: f.createdAt,
+                friend: friend,
+            };
+        });
     }
 
     async getPendingRequests(userId: string) {
@@ -125,30 +147,112 @@ export class FriendsService {
             throw new BadRequestException('You cannot block yourself');
         }
 
-        const existing = await this.prisma.friendship.findFirst({
+        const existingBlock = await this.prisma.block.findUnique({
             where: {
-            OR: [
-                    { requesterId: userId, addresseeId: targetUserId },
-                    { requesterId: targetUserId, addresseeId: userId },
+                blockerId_blockedId: {
+                    blockerId: userId,
+                    blockedId: targetUserId,
+                },
+            },
+        });
+        if (existingBlock) {
+            throw new BadRequestException('User is already blocked');
+        }
+
+        await this.prisma.friendship.deleteMany({
+            where: {
+                OR: [
+                        { requesterId: userId, addresseeId: targetUserId },
+                        { requesterId: targetUserId, addresseeId: userId },
                 ],
             },
         });
-        if (existing) {
-            return this.prisma.friendship.update({
-                where: { id: existing.id },
-                data: {
-                    requesterId: userId,
-                    addresseeId: targetUserId,
-                    status: FriendshipStatus.BLOCKED,
-                },
-            });
-        }
-        return this.prisma.friendship.create({
+
+        return this.prisma.block.create({
             data: {
-                requesterId: userId,
-                addresseeId: targetUserId,
-                status: FriendshipStatus.BLOCKED,
+                blockerId: userId,
+                blockedId: targetUserId,
             },
+        });
+    }
+
+    async unblockUser(userId: string, targetUserId: string) {
+        const block = await this.prisma.block.findUnique({
+            where: {
+                blockerId_blockedId: {
+                    blockerId: userId,
+                    blockedId: targetUserId,
+                },
+            },
+        });
+
+        if (!block) {
+            throw new NotFoundException('Block record not found');
+        }
+
+        return this.prisma.block.delete({
+            where: { id: block.id },
+        });
+    }
+
+    async getOutgoingPendingRequests(userId: string) {
+        return this.prisma.friendship.findMany({
+            where: {
+                requesterId: userId,
+                status: FriendshipStatus.PENDING,
+            },
+            include: {
+                addressee: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
+            },
+        });
+    }
+
+    async getBlockedUsers(userId: string) {
+        const blocks = await this.prisma.block.findMany({
+            where: {
+                blockerId: userId,
+            },
+            include: {
+                blocked: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
+            },
+        });
+
+        return blocks.map((b) => ({
+            blockId: b.id,
+            createdAt: b.createdAt,
+            user: b.blocked,
+        }));
+    }
+
+    async searchUsers(userId: string, query: string) {
+        if (!query || query.trim() === '') {
+            return [];
+        }
+
+        return this.prisma.user.findMany({
+            where: {
+                NOT: { id: userId },
+                username: {
+                    contains: query,
+                    mode: 'insensitive',
+                },
+            },
+            select: {
+                id: true,
+                username: true,
+                profile: {
+                    select: {
+                        name: true,
+                        lastName: true,
+                        imageUrl: true,
+                    },
+                },
+            },
+            take: 10,
         });
     }
 }
