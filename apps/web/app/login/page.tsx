@@ -1,5 +1,8 @@
 import { AuthForm } from "@/components/auth-form";
+import { GuestOnly } from "@/components/guest-only";
+import { redirectIfAuthenticated } from "@/lib/auth";
 
-export default function LoginPage() {
-  return <AuthForm mode="login" />;
+export default async function LoginPage() {
+  await redirectIfAuthenticated();
+  return <GuestOnly><AuthForm mode="login" /></GuestOnly>;
 }
