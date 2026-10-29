@@ -33,10 +33,10 @@ export class FriendsService {
 
         const existing = await this.prisma.friendship.findFirst({
             where: {
-            OR: [
-                { requesterId, addresseeId },
-                { requesterId: addresseeId, addresseeId: requesterId },
-            ],
+                OR: [
+                    { requesterId, addresseeId },
+                    { requesterId: addresseeId, addresseeId: requesterId },
+                ],
             },
         });
         if (existing) {
@@ -48,14 +48,14 @@ export class FriendsService {
 
         return this.prisma.friendship.create({
             data: {
-            requesterId,
-            addresseeId,
-            status: FriendshipStatus.PENDING,
+                requesterId,
+                addresseeId,
+                status: FriendshipStatus.PENDING,
             },
             include: {
-            addressee: {
-                select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
-            },
+                addressee: {
+                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                },
             },
         });
     }
@@ -118,7 +118,7 @@ export class FriendsService {
         });
 
         return friendships.map((f) => {
-            const friend = f.requesterId === userId ? f.addressee : f.requester;
+            const friend = f.requesterId === userId ? f.addressee : f.requester; // select the friend based of the current user
             return {
                 friendshipId: f.id,
                 status: f.status,
@@ -162,8 +162,8 @@ export class FriendsService {
         await this.prisma.friendship.deleteMany({
             where: {
                 OR: [
-                    { requesterId: userId, addresseeId: targetUserId },
-                    { requesterId: targetUserId, addresseeId: userId },
+                        { requesterId: userId, addresseeId: targetUserId },
+                        { requesterId: targetUserId, addresseeId: userId },
                 ],
             },
         });
