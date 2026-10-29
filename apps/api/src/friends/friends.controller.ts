@@ -13,12 +13,11 @@ import {
 import { FriendsService } from './friends.service';
 import { Request as ExpressRequest } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AccessTokenPayload } from '../auth/jwt.strategy';
 
 /* we add a new node to interface ExpressRequest (struct), because Jwt set user id here (extend) */
 interface AuthenticatedRequest extends ExpressRequest {
-    user: {
-        sub: string;
-    };
+    user: AccessTokenPayload;
 }
 
 @Controller('friends')
