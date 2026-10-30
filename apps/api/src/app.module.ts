@@ -18,6 +18,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { LikeModule } from './likes/likes.module';
 import { CommentsModule } from './comments/comments.module';
 import { MetricsModule } from './metrics/metrics.module';
+import { TeamInviteModule } from './team-invite/team-invite.module';
 
 
 @Module({
@@ -38,6 +39,7 @@ import { MetricsModule } from './metrics/metrics.module';
     LikeModule,
     CommentsModule,
     MetricsModule,
+    TeamInviteModule,
   ],
   controllers: [AppController],
   providers: [

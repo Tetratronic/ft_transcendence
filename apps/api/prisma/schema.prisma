@@ -25,6 +25,8 @@ model User {
   // profile_id        String  
   profile          userProfile?
   membership       TeamMember[]
+  invitations         TeamInvitation[] @relation("invited")
+  SendInvitation       TeamInvitation[] @relation("inviter")
   Team             Teams[] @relation("Owner")
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
@@ -109,6 +111,7 @@ model Teams{
   created     DateTime @default(now())
   updated     DateTime @updatedAt
   Owner_id    String 
+  TeamInvitation TeamInvitation[]
   Owner       User @relation("Owner", fields: [Owner_id], references: [id])
   member      TeamMember[]
   @@index([Owner_id])
@@ -119,6 +122,33 @@ model Teams{
   // users       User[]
 // category visibily
 }
+enum RequestType{
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELED
+}
+
+model TeamInvitation {
+  id         String      @id @default(cuid())
+  status     RequestType @default(PENDING)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  expireDate DateTime    // always set by the server: now + 9 days
+
+  teamId     String
+  team       Teams       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  inviterId  String
+  inviter    User        @relation("inviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  inviteeId  String
+  invitee    User        @relation("invited", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, inviteeId])
+  @@index([inviteeId, status])
+  @@index([teamId, status])
+  @@index([id, inviteeId])
+}
+
 
 // Friendship model to represent friend relationships between users
 enum FriendshipStatus {
