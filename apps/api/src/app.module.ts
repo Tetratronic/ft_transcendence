@@ -19,6 +19,7 @@ import { LikeModule } from './likes/likes.module';
 import { CommentsModule } from './comments/comments.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { TeamInviteModule } from './team-invite/team-invite.module';
+import { TeamJoinModule } from './team-join/team-join.module';
 
 
 @Module({
@@ -40,6 +41,7 @@ import { TeamInviteModule } from './team-invite/team-invite.module';
     CommentsModule,
     MetricsModule,
     TeamInviteModule,
+    TeamJoinModule,
   ],
   controllers: [AppController],
   providers: [
