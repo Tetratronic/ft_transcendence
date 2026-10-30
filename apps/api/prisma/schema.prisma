@@ -23,6 +23,7 @@ model User {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
   // profile_id        String  
+  JoinReq          TeamJoin[] @relation("sender")
   profile          userProfile?
   membership       TeamMember[]
   Team             Teams[] @relation("Owner")
@@ -111,6 +112,7 @@ model Teams{
   Owner_id    String 
   Owner       User @relation("Owner", fields: [Owner_id], references: [id])
   member      TeamMember[]
+  joinRequests TeamJoin[]
   @@index([Owner_id])
   @@index([id])
   @@index([status])
@@ -118,6 +120,25 @@ model Teams{
   @@unique([category, name])
   // users       User[]
 // category visibily
+}
+enum RequestType{
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELED
+}
+
+model TeamJoin{
+  id          String  @id @default(cuid())
+  status      RequestType @default(PENDING)
+  createdAt   DateTime @default(now())
+  expireDate  DateTime 
+  teamId      String 
+  team  Teams @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  senderId    String 
+  sender User @relation("sender", fields: [senderId], references: [id]) 
+  @@unique([teamId, senderId])
+
 }
 
 // Friendship model to represent friend relationships between users
