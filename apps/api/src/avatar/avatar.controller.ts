@@ -39,14 +39,8 @@ export class AvatarController {
   }),
 )
 create(@UploadedFile() file: Express.Multer.File) {
-  try{
     return  this.avatarService.create(file);
-
-  }
-  catch(error){
-    return {error}
-  }
-  }
+}
 
   @Get()
   findAll() {
