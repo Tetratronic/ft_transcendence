@@ -103,7 +103,7 @@ model userProfile{
   tryhackme   String?
   ctftime     String?
 
-  level       HackerLevel @default(BEGINNER)
+  level     HackerLevel? @default(BEGINNER)
   created   DateTime    @default(now())
   updated   DateTime    @updatedAt
   id_user   String      @unique
