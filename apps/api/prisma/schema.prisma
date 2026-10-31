@@ -69,14 +69,41 @@ model RefreshToken {
   @@index([expiresAt])
 
 }
+
+enum HackerLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
 model userProfile{
   id        String @id @default(cuid())
-  skills    String?
+
   bio       String?
   imageUrl  String?
   name      String? 
   lastName  String?
   email     String?
+  headline    String?                   // "Web pentester | CTF player"
+  country     String?
+  timezone    String?
+  
+
+  skills      String[]                  // "web", "reverse engineering", "OSINT"
+  interests   String[]                  // "red team", "bug bounty", "hardware"
+  tools       String[]  
+
+  github      String?
+  twitter     String?
+  linkedin    String?
+  website     String?
+  blog        String?
+  discord     String?
+  hackthebox  String?
+  tryhackme   String?
+  ctftime     String?
+
+  level       HackerLevel @default(BEGINNER)
   created   DateTime    @default(now())
   updated   DateTime    @updatedAt
   id_user   String      @unique
