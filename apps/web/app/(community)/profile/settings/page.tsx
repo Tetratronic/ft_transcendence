@@ -1,110 +1,412 @@
 'use client'
-import Image from "next/image";
 
-import { useState } from "react";
-import submitTheImage from "../components/imageInput" 
-import { Span } from "next/dist/trace";
-function ToggleRow({ id, title, description, checked = false }: { id: string; title: string; description: string; checked?: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-5 py-3.5">
-      <div className="min-w-0"><label htmlFor={id} className="text-sm font-medium text-fg">{title}</label><p className="mt-1 text-xs leading-5 text-fg-muted">{description}</p></div>
-      <label className="toggle" aria-label={title}><input id={id} name={id} type="checkbox" defaultChecked={checked} /><span /></label>
-    </div>
-  );
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Loader2, Upload, X } from 'lucide-react'
+
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
+
+/* ------------------------------------------------------------------ */
+/* 1. FILL IN YOUR ENDPOINTS HERE                                      */
+/* ------------------------------------------------------------------ */
+const API = {
+  getProfile: '/api/FILL_ME',          // GET    -> userProfile object (fields below)
+  updateProfile: '/api/FILL_ME',       // PATCH  -> JSON body (see `save`), returns updated profile
+  uploadImage: '/api/FILL_ME/image',   // POST   -> FormData { file }, returns { imageUrl: string }
+}
+const UPDATE_METHOD = 'PATCH' // change to 'PUT' if your backend expects it
+
+/* ------------------------------------------------------------------ */
+/* 2. Types and static config (mirrors the Prisma model)               */
+/* ------------------------------------------------------------------ */
+type Level = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT'
+
+type LinkKey = 'github' | 'twitter' | 'linkedin' | 'website' | 'blog' | 'discord' | 'hackthebox' | 'tryhackme' | 'ctftime'
+
+type Form = {
+  imageUrl: string
+  name: string
+  lastName: string
+  email: string
+  headline: string
+  bio: string
+  country: string
+  timezone: string
+  skills: string[]
+  interests: string[]
+  tools: string[]
+  level: Level
+} & Record<LinkKey, string>
+
+const LEVELS: { value: Level; label: string }[] = [
+  { value: 'BEGINNER', label: 'Beginner' },
+  { value: 'INTERMEDIATE', label: 'Intermediate' },
+  { value: 'ADVANCED', label: 'Advanced' },
+  { value: 'EXPERT', label: 'Expert' },
+]
+
+const LINKS: { key: LinkKey; label: string; placeholder: string }[] = [
+  { key: 'github', label: 'GitHub', placeholder: 'https://github.com/username' },
+  { key: 'twitter', label: 'X / Twitter', placeholder: 'https://x.com/username' },
+  { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/in/username' },
+  { key: 'website', label: 'Website', placeholder: 'https://example.com' },
+  { key: 'blog', label: 'Blog', placeholder: 'https://blog.example.com' },
+  { key: 'discord', label: 'Discord', placeholder: 'username' },
+  { key: 'hackthebox', label: 'Hack The Box', placeholder: 'https://app.hackthebox.com/users/...' },
+  { key: 'tryhackme', label: 'TryHackMe', placeholder: 'https://tryhackme.com/p/username' },
+  { key: 'ctftime', label: 'CTFtime', placeholder: 'https://ctftime.org/user/...' },
+]
+
+const EMPTY: Form = {
+  imageUrl: '', name: '', lastName: '', email: '', headline: '', bio: '', country: '', timezone: '',
+  skills: [], interests: [], tools: [], level: 'BEGINNER',
+  github: '', twitter: '', linkedin: '', website: '', blog: '', discord: '', hackthebox: '', tryhackme: '', ctftime: '',
 }
 
-function SectionHeading({ id, index, eyebrow, title, description }: { id: string; index: string; eyebrow: string; title: string; description: string }) {
-  return (
-    <div className="mb-6 grid gap-4 border-b border-border pb-5 sm:grid-cols-[54px_1fr]">
-      <span className="font-display text-4xl font-semibold text-accent">{index}</span>
-      <div><p className="font-mono text-[8px] uppercase tracking-[.13em] text-fg-muted">{eyebrow}</p><div className="mt-1 flex flex-col justify-between gap-1 sm:flex-row sm:items-end sm:gap-5"><h2 id={id} className="font-display text-2xl font-semibold uppercase tracking-[-.015em]">{title}</h2><p className="text-xs text-fg-muted">{description}</p></div></div>
-    </div>
-  );
+const BIO_MAX = 500
+const IMAGE_MAX_BYTES = 2 * 1024 * 1024
+
+// null from the database -> '' in the form
+function fromApi(data: Record<string, unknown>): Form {
+  const next = { ...EMPTY }
+  for (const key of Object.keys(EMPTY) as (keyof Form)[]) {
+    const value = data[key]
+    if (Array.isArray(EMPTY[key])) (next as Record<string, unknown>)[key] = Array.isArray(value) ? value : []
+    else if (typeof value === 'string') (next as Record<string, unknown>)[key] = value
+  }
+  return next
 }
 
-const profileSections = [
-  ["account", "Account"],
-  ["profile", "Public profile"],
-  ["notifications", "Notifications"],
-  ["privacy", "Privacy & security"],
-];
+// '' in the form -> null for the database
+function toApi(form: Form) {
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(form) as (keyof Form)[]) {
+    const value = form[key]
+    out[key] = typeof value === 'string' && key !== 'level' ? value.trim() || null : value
+  }
+  delete out.imageUrl // changed through the upload endpoint only
+  return out
+}
 
+/* ------------------------------------------------------------------ */
+/* 3. Small reusable pieces                                            */
+/* ------------------------------------------------------------------ */
+function TagInput({ id, value, onChange, placeholder }: {
+  id: string
+  value: string[]
+  onChange: (next: string[]) => void
+  placeholder: string
+}) {
+  const [draft, setDraft] = useState('')
+
+  const add = () => {
+    const tag = draft.trim()
+    if (tag && !value.some((v) => v.toLowerCase() === tag.toLowerCase())) onChange([...value, tag])
+    setDraft('')
+  }
+
+  return (
+    <div className="space-y-2">
+      <Input
+        id={id}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={add}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ',') {
+            e.preventDefault()
+            add()
+          } else if (e.key === 'Backspace' && !draft && value.length) {
+            onChange(value.slice(0, -1))
+          }
+        }}
+      />
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {value.map((tag) => (
+            <Badge key={tag} variant="secondary" className="gap-1 pr-1">
+              {tag}
+              <button
+                type="button"
+                aria-label={`Remove ${tag}`}
+                className="rounded-sm p-0.5 hover:bg-foreground/10"
+                onClick={() => onChange(value.filter((t) => t !== tag))}
+              >
+                <X className="size-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Field({ id, label, hint, className, children }: {
+  id: string
+  label: string
+  hint?: React.ReactNode
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className={`space-y-2 ${className ?? ''}`}>
+      <div className="flex items-center justify-between">
+        <Label htmlFor={id}>{label}</Label>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Page                                                             */
+/* ------------------------------------------------------------------ */
 export default function SettingsPage() {
-  const [image, setImage] = useState(false);
-  const [error, setError] = useState(null );
-  const [upload, setUpload] = useState(false);
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]; 
-        // submitTheImage({file, setError, setUpload});
-    };
+  const [form, setForm] = useState<Form>(EMPTY)
+  const [initial, setInitial] = useState<Form>(EMPTY)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  const timezones: string[] =
+    (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
+
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }))
+
+  // Load profile
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(API.getProfile, { credentials: 'include' })
+        if (!res.ok) throw new Error()
+        const data = fromApi(await res.json())
+        if (!cancelled) {
+          setForm(data)
+          setInitial(data)
+        }
+      } catch {
+        if (!cancelled) toast.error('Could not load your profile. Refresh to try again.')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  // Save profile
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      const res = await fetch(API.updateProfile, {
+        method: UPDATE_METHOD,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toApi(form)),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message)
+      const saved = fromApi(await res.json().catch(() => ({ ...form })))
+      const next = { ...saved, imageUrl: form.imageUrl }
+      setForm(next)
+      setInitial(next)
+      toast.success('Profile saved')
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Could not save your profile.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Upload avatar
+  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error('Use a JPG, PNG, or WebP image.')
+    if (file.size > IMAGE_MAX_BYTES) return toast.error('The image must be 2 MB or smaller.')
+
+    setUploading(true)
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const res = await fetch(API.uploadImage, { method: 'POST', credentials: 'include', body })
+      if (!res.ok) throw new Error()
+      const { imageUrl } = await res.json()
+      set('imageUrl', imageUrl)
+      setInitial((i) => ({ ...i, imageUrl })) // already saved on the server
+      toast.success('Photo updated')
+    } catch {
+      toast.error('Could not upload the photo.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10">
+        <Skeleton className="h-10 w-56" />
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </main>
+    )
+  }
+
+  const initials = `${form.name[0] ?? ''}${form.lastName[0] ?? ''}`.toUpperCase() || '?'
 
   return (
-    <>
-      <main className="site-grid min-h-[calc(100dvh-64px)]">
-        <div className="page-enter mx-auto w-[min(100%-2rem,1160px)] py-7 sm:py-10">
-          <header className="mb-8 grid gap-6 border-b border-border pb-7 md:grid-cols-[1fr_auto] md:items-end">
-            <div><div className="flex items-center gap-3"><span className="status-dot" /><p className="mono-label text-signal">Identity node / Authenticated</p></div><h1 className="display-title mt-4 text-6xl sm:text-7xl">Identity control</h1><p className="mt-3 max-w-xl text-sm leading-6 text-fg-secondary">Manage your public signal, account preferences, and access posture from one control surface.</p></div>
-            <div className="hidden items-center gap-3 border border-border bg-surface px-4 py-3 sm:flex"><div className="text-right"><p className="font-mono text-[8px] uppercase tracking-[.1em] text-fg-muted">Security posture</p><p className="mt-1 text-xs text-signal">Standard / Review advised</p></div><div className="grid size-9 place-items-center border border-[#4d342f] bg-accent-soft font-mono text-xs text-accent">72</div></div>
-          </header>
+    <main className="mx-auto w-full max-w-3xl px-4 py-10">
+      <header className="mb-8">
+        <h1 className="text-3xl font-semibold tracking-tight">Profile settings</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This information appears on your public profile.
+        </p>
+      </header>
 
-          <form action="/profile" method="POST" className="grid items-start gap-5 md:grid-cols-[230px_minmax(0,1fr)]">
-            <aside className="surface overflow-hidden md:sticky md:top-[84px]" aria-label="Profile settings navigation">
-              <div className="border-b border-border p-5">
-                <div className="flex items-center gap-3">
-
-                  <div className="relative"><Image src="/zoro.webp"  alt="Current profile avatar for zel-yama" width={52} height={52} className="size-[52px] border border-border-strong object-cover grayscale" /><span className="absolute -bottom-1 -right-1 size-3 border-2 border-surface bg-signal" aria-label="Online" /></div>
-                
-                  <div className="min-w-0"><p className="truncate font-display text-xl font-semibold uppercase">zel-yama</p><p className="truncate font-mono text-[8px] text-fg-muted">NODE / 7A-291F</p></div>
-                </div>
-              </div>
-              <nav className="flex gap-1 overflow-x-auto p-2 md:block" aria-label="Settings sections">
-                {profileSections.map(([href, label], index) => <a key={href} href={`#${href}`} className="group flex shrink-0 items-center justify-between border-l border-transparent px-3 py-2.5 font-mono text-[9px] uppercase tracking-[.06em] text-fg-muted transition-colors hover:border-accent hover:bg-surface-hover hover:text-fg"><span><span className="mr-2 text-accent">0{index + 1}</span>{label}</span><span className="hidden opacity-0 transition-opacity group-hover:opacity-100 md:inline">→</span></a>)}
-              </nav>
-              <div className="hidden border-t border-border p-4 font-mono text-[8px] uppercase leading-4 tracking-[.06em] text-fg-muted md:block">Changes update your public Transcendence identity.</div>
-            </aside>
-
-            <div className="min-w-0 space-y-4">
-              <section id="account" className="surface scroll-mt-24 p-5 sm:p-6" aria-labelledby="account-heading">
-                <SectionHeading id="account-heading" index="01" eyebrow="Credentials / Primary" title="Account" description="Sign-in details and profile image" />
-                <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
-                  <div className="flex items-center gap-4"><Image src="/zoro.webp" alt="Current profile avatar for zel-yama" width={68} height={68} className="size-[68px] border border-border-strong object-cover grayscale" /><div><h3 className="text-sm font-medium">Profile image</h3><p className="mt-1 max-w-xs text-xs leading-5 text-fg-muted">JPG, PNG, or WebP · 2 MB maximum.</p></div></div>
-                 <div className="flex items-center gap-4 w-full  sm:grid-cols-[1fr_auto] sm:items-center ">
-                  <input type="file" className="absolute  w-29 opacity-0 "   /> <span  className="button-secondary" >Replace image</span>
-                  { !error && ( <span>error</span>)}
-                  { upload && (<span>✓ Photo uploaded successfully</span>) }
-                 </div>
-                </div>
-                <div className="mt-6 grid gap-4 sm:grid-cols-2"><div className="field"><label htmlFor="Email">Email address</label><input type="email" name="Email" id="Email" autoComplete="email" placeholder="you@example.com" /></div><div className="field"><label htmlFor="username">Operator handle</label><input type="text" name="username" id="username" autoComplete="username" placeholder="zel-yama" /></div></div>
-                <details className="group mt-4 border border-border bg-[#080b09]">
-                  <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 font-mono text-[9px] font-medium uppercase tracking-[.06em] text-fg-secondary transition-colors hover:text-fg">Rotate passphrase <span className="text-accent transition-transform group-open:rotate-45">＋</span></summary>
-                  <div className="grid gap-4 border-t border-border p-4 sm:grid-cols-3"><div className="field"><label htmlFor="Password">Current</label><input type="password" name="password" id="Password" autoComplete="current-password" placeholder="Current passphrase" /></div><div className="field"><label htmlFor="new-password">New</label><input type="password" name="new_password" id="new-password" autoComplete="new-password" placeholder="12+ characters" /></div><div className="field"><label htmlFor="confirm-password">Confirm</label><input type="password" name="confirm_password" id="confirm-password" autoComplete="new-password" placeholder="Repeat passphrase" /></div></div>
-                </details>
-              </section>
-
-              <section id="profile" className="surface scroll-mt-24 p-5 sm:p-6" aria-labelledby="profile-heading">
-                <SectionHeading id="profile-heading" index="02" eyebrow="Presence / Public" title="Public profile" description="Visible to community members" />
-                <div className="grid gap-4 sm:grid-cols-2"><div className="field"><label htmlFor="displayed">Display name</label><input type="text" name="displayed_name" id="displayed" placeholder="Your public name" /></div><div className="field"><label htmlFor="country">Operating region</label><select name="country" id="country" defaultValue="Morocco"><option>Morocco</option><option>France</option><option>United Kingdom</option><option>United States</option><option>Other</option></select></div><div className="field sm:col-span-2"><label htmlFor="team">Team assignment</label><input name="team" id="team" type="text" placeholder="Your team name" /></div><div className="field sm:col-span-2"><div className="flex items-center justify-between"><label htmlFor="bio">Operator brief</label><span className="font-mono text-[8px] text-fg-muted">0 / 280</span></div><textarea name="bio" id="bio" placeholder="What do you work on? What should people ask you about?" maxLength={280} /></div></div>
-              </section>
-
-              <section id="notifications" className="surface scroll-mt-24 p-5 sm:p-6" aria-labelledby="notifications-heading">
-                <SectionHeading id="notifications-heading" index="03" eyebrow="Signal / Routing" title="Notifications" description="Choose what deserves your attention" />
-                <div className="grid gap-x-7 divide-y divide-border sm:grid-cols-2 sm:[&>*:nth-child(2)]:border-t-0"><ToggleRow id="email-notifications" title="Intelligence digest" description="Important network activity in one concise email." checked /><ToggleRow id="push-notifications" title="Priority alerts" description="Time-sensitive replies and invitations." /><ToggleRow id="ctf-reminders" title="CTF countdowns" description="A reminder before followed events begin." checked /><ToggleRow id="team-alerts" title="Team assignments" description="Requests and membership updates." checked /></div>
-              </section>
-
-              <section id="privacy" className="surface scroll-mt-24 p-5 sm:p-6" aria-labelledby="privacy-heading">
-                <SectionHeading id="privacy-heading" index="04" eyebrow="Access / Defense" title="Privacy & security" description="Visibility and account protection" />
-                <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_1fr]"><div className="field"><label htmlFor="visibility">Profile visibility</label><select name="visibility" id="visibility"><option value="public">Public — anyone can view</option><option value="friends">Connections only</option></select></div><div className="signal-panel border p-4"><div className="flex items-center justify-between gap-4"><div><p className="font-mono text-[9px] uppercase tracking-[.05em] text-fg">Two-factor authentication</p><p className="mt-1 text-[10px] text-fg-muted">Add a second verification layer.</p></div><button type="button" className="button-secondary">Configure</button></div></div></div>
-                <div className="mt-4 divide-y divide-border"><ToggleRow id="show-email" title="Expose email address" description="Let community members see your email address." /><ToggleRow id="show-activity" title="Publish recent activity" description="Display your posts and event activity." checked /></div>
-              </section>
-
-              <div className="sticky bottom-3 z-10 flex flex-col-reverse items-stretch justify-between gap-3 border border-border bg-[rgb(13_17_15/.9)] p-3 shadow-[0_16px_50px_rgb(0_0_0/.46)] backdrop-blur-xl sm:flex-row sm:items-center">
-                <button type="button" className="button-quiet justify-start text-danger hover:bg-danger-soft">Delete identity</button>
-                <div className="flex gap-2"><a href="/dashboard" className="button-secondary flex-1 sm:flex-none">Discard</a><button type="submit" className="button-primary flex-1 sm:flex-none">Commit changes</button></div>
+      <form onSubmit={save} className="space-y-6">
+        {/* Identity */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Identity</CardTitle>
+            <CardDescription>Your photo, name, and a one-line summary.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center gap-4">
+              <Avatar className="size-20">
+                <AvatarImage src={form.imageUrl || undefined} alt="Your profile photo" />
+                <AvatarFallback>{initials}</AvatarFallback>
+              </Avatar>
+              <div className="space-y-2">
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={upload} />
+                <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                  {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                  {uploading ? 'Uploading…' : 'Replace photo'}
+                </Button>
+                <p className="text-xs text-muted-foreground">JPG, PNG, or WebP. 2 MB maximum.</p>
               </div>
             </div>
-          </form>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="name" label="First name">
+                <Input id="name" autoComplete="given-name" value={form.name} onChange={(e) => set('name', e.target.value)} />
+              </Field>
+              <Field id="lastName" label="Last name">
+                <Input id="lastName" autoComplete="family-name" value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />
+              </Field>
+              <Field id="email" label="Email" className="sm:col-span-2">
+                <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(e) => set('email', e.target.value)} />
+              </Field>
+              <Field id="headline" label="Headline" className="sm:col-span-2">
+                <Input id="headline" placeholder="Web pentester | CTF player" value={form.headline} onChange={(e) => set('headline', e.target.value)} />
+              </Field>
+              <Field id="bio" label="Bio" hint={`${form.bio.length} / ${BIO_MAX}`} className="sm:col-span-2">
+                <Textarea
+                  id="bio"
+                  rows={4}
+                  maxLength={BIO_MAX}
+                  placeholder="What do you work on? What should people ask you about?"
+                  value={form.bio}
+                  onChange={(e) => set('bio', e.target.value)}
+                />
+              </Field>
+              <Field id="country" label="Country">
+                <Input id="country" autoComplete="country-name" placeholder="Morocco" value={form.country} onChange={(e) => set('country', e.target.value)} />
+              </Field>
+              <Field id="timezone" label="Timezone">
+                <div className="flex gap-2">
+                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v)}>
+                    <SelectTrigger id="timezone" className="w-full">
+                      <SelectValue placeholder="Select a timezone" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {timezones.map((tz) => (
+                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" onClick={() => set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone)}>
+                    Detect
+                  </Button>
+                </div>
+              </Field>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Expertise */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Expertise</CardTitle>
+            <CardDescription>Press Enter or comma to add a tag.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-5">
+            <Field id="level" label="Level">
+              <Select value={form.level} onValueChange={(v) => set('level', v as Level)}>
+                <SelectTrigger id="level" className="w-full sm:w-64">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LEVELS.map((l) => (
+                    <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field id="skills" label="Skills">
+              <TagInput id="skills" value={form.skills} onChange={(v) => set('skills', v)} placeholder="web, reverse engineering, OSINT" />
+            </Field>
+            <Field id="interests" label="Interests">
+              <TagInput id="interests" value={form.interests} onChange={(v) => set('interests', v)} placeholder="red team, bug bounty, hardware" />
+            </Field>
+            <Field id="tools" label="Tools">
+              <TagInput id="tools" value={form.tools} onChange={(v) => set('tools', v)} placeholder="Burp Suite, Ghidra, Nmap" />
+            </Field>
+          </CardContent>
+        </Card>
+
+        {/* Links */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Links</CardTitle>
+            <CardDescription>Where people can find you and your work. Leave blank to hide.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            {LINKS.map(({ key, label, placeholder }) => (
+              <Field key={key} id={key} label={label}>
+                <Input id={key} value={form[key]} placeholder={placeholder} onChange={(e) => set(key, e.target.value)} />
+              </Field>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* Save bar */}
+        <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border bg-background/90 p-3 shadow-lg backdrop-blur">
+          <p className="text-sm text-muted-foreground">{dirty ? 'You have unsaved changes.' : 'All changes saved.'}</p>
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" disabled={!dirty || saving} onClick={() => setForm(initial)}>
+              Discard
+            </Button>
+            <Button type="submit" disabled={!dirty || saving}>
+              {saving && <Loader2 className="animate-spin" />}
+              Save changes
+            </Button>
+          </div>
         </div>
-      </main>
-    </>
-  );
+      </form>
+    </main>
+  )
 }
