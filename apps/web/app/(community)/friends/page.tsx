@@ -1,15 +1,24 @@
 "use client";
 
+import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FriendSearch } from "./components/FriendSearch";
+import { FriendRequests } from "./components/FriendRequests";
+import { FriendsList } from "./components/FriendsList";
+import { BlockedUsers } from "./components/BlockedUsers";
 
 const sections = [
-  { value: "friends", label: "Friends", description: "Your friends will appear here." },
-  { value: "requests", label: "Requests", description: "Incoming and outgoing friend requests will appear here." },
-  { value: "find-people", label: "Find people", description: "Search for people to connect with." },
-  { value: "blocked", label: "Blocked", description: "People you have blocked will appear here." },
+  { value: "friends", label: "Friends" },
+  { value: "requests", label: "Requests" },
+  { value: "find-people", label: "Find people" },
+  { value: "blocked", label: "Blocked" },
 ] as const;
 
 export default function FriendsPage() {
+  const [friendsRefreshKey, setFriendsRefreshKey] = useState(0);
+  const [requestsRefreshKey, setRequestsRefreshKey] = useState(0);
+  const [blockedRefreshKey, setBlockedRefreshKey] = useState(0);
+
   return (
     <main className="min-w-0 flex-1">
       <header className="flex flex-col gap-2 px-4 pt-7 pb-5 sm:px-6">
@@ -33,7 +42,26 @@ export default function FriendsPage() {
 
         {sections.map((section) => (
           <TabsContent key={section.value} value={section.value} className="px-4 py-8 sm:px-6">
-            <p className="text-sm text-muted-foreground">{section.description}</p>
+            {section.value === "friends" ? <FriendsList refreshKey={friendsRefreshKey} /> :
+              section.value === "requests" ? (
+                <FriendRequests
+                  refreshKey={requestsRefreshKey}
+                  onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
+                />
+              ) : section.value === "find-people" ? (
+                <FriendSearch
+                  onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
+                  onUserBlocked={() => {
+                    setFriendsRefreshKey((key) => key + 1);
+                    setRequestsRefreshKey((key) => key + 1);
+                    setBlockedRefreshKey((key) => key + 1);
+                  }}
+                />
+              ) : section.value === "blocked" ? (
+                <BlockedUsers refreshKey={blockedRefreshKey} />
+              ) : (
+                null
+            )}
           </TabsContent>
         ))}
       </Tabs>
