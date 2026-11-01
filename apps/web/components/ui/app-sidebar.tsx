@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Flag, House, PenLine, Settings, Terminal, UserRound, Users, Search, MessagesCircle, Bell } from "lucide-react";
+import { ArrowUpRight, Flag, House, PenLine, Settings, Terminal, UserRound, UserRoundPlus, Users, Search, MessagesCircle, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarAccountMenu } from "@/components/sidebar-account-menu";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 const navigation = [
   { label: "Home", href: "/dashboard", icon: House },
+  { label: "Friends", href: "/friends", icon: UserRoundPlus },
   { label: "Search", href: "/search", icon: Search }, // Placeholder for future search functionality
   { label: "Chat", href: "/chat", icon: MessagesCircle }, // Placeholder for future explore functionality
   { label: "Notifications", href: "/notifs", icon: Bell }, // Placeholder for future explore functionality
