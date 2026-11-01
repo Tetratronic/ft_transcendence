@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, Upload, X } from 'lucide-react'
 
@@ -13,14 +13,15 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { API_URL } from "@/lib/api";
+import { API_URL } from '@/lib/api'
+
 /* ------------------------------------------------------------------ */
-/* 1. FILL IN YOUR ENDPOINTS HERE                                      */
+/* 1. Endpoints                                                        */
 /* ------------------------------------------------------------------ */
 const API = {
-  getProfile: `${API_URL}/profile/me`,          // GET    -> userProfile object (fields below)
-  updateProfile: `${API_URL}/profile/me`,       // PATCH  -> JSON body (see `save`), returns updated profile
-  uploadImage: `${API_URL}/avatar`,   // POST   -> FormData { file }, returns { imageUrl: string }
+  getProfile: `${API_URL}/profile/me`, // GET   -> userProfile object
+  updateProfile: `${API_URL}/profile/me`, // PATCH -> JSON body (see `save`), returns updated profile
+  uploadImage: `${API_URL}/avatar`, // POST  -> FormData { image }, returns { imageUrl: string }
 }
 const UPDATE_METHOD = 'PATCH' // change to 'PUT' if your backend expects it
 
@@ -45,6 +46,8 @@ type Form = {
   tools: string[]
   level: Level
 } & Record<LinkKey, string>
+
+type Errors = Partial<Record<keyof Form, string>>
 
 const LEVELS: { value: Level; label: string }[] = [
   { value: 'BEGINNER', label: 'Beginner' },
@@ -74,6 +77,21 @@ const EMPTY: Form = {
 const BIO_MAX = 500
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024
 
+// Keep these limits in sync with UpdateProfileDto on the backend.
+const LIMITS = {
+  name: 50,
+  lastName: 50,
+  email: 254,
+  headline: 120,
+  bio: BIO_MAX,
+  country: 100,
+  timezone: 100,
+  link: 200,
+  handle: 100,
+  tags: 30,
+  tagLength: 40,
+}
+
 // null from the database -> '' in the form
 function fromApi(data: Record<string, unknown>): Form {
   const next = { ...EMPTY }
@@ -97,13 +115,68 @@ function toApi(form: Form) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 3. Small reusable pieces                                            */
+/* 3. Validation                                                       */
 /* ------------------------------------------------------------------ */
-function TagInput({ id, value, onChange, placeholder }: {
+// Same idea as class-validator's IsUrl: http(s) and a host with a dot ("https://d" fails).
+function isHttpUrl(value: string) {
+  try {
+    const u = new URL(value)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.')
+  } catch {
+    return false
+  }
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function validate(form: Form): Errors {
+  const e: Errors = {}
+  const len = (v: string) => v.trim().length
+  const tooLong = (key: keyof Form, max: number) => {
+    const v = form[key]
+    if (typeof v === 'string' && len(v) > max) e[key] = `Maximum ${max} characters.`
+  }
+
+  tooLong('name', LIMITS.name)
+  tooLong('lastName', LIMITS.lastName)
+  tooLong('headline', LIMITS.headline)
+  tooLong('bio', LIMITS.bio)
+  tooLong('country', LIMITS.country)
+  tooLong('timezone', LIMITS.timezone)
+  tooLong('discord', LIMITS.handle)
+
+  const email = form.email.trim()
+  if (email) {
+    if (email.length > LIMITS.email) e.email = `Maximum ${LIMITS.email} characters.`
+    else if (!EMAIL_RE.test(email)) e.email = 'Enter a valid email address, like you@example.com.'
+  }
+
+  for (const { key } of LINKS) {
+    if (key === 'discord') continue // a handle, not a URL
+    const v = form[key].trim()
+    if (!v) continue
+    if (v.length > LIMITS.link) e[key] = `Maximum ${LIMITS.link} characters.`
+    else if (!isHttpUrl(v)) e[key] = 'Enter a full URL, like https://example.com/you'
+  }
+
+  for (const key of ['skills', 'interests', 'tools'] as const) {
+    if (form[key].length > LIMITS.tags) e[key] = `Maximum ${LIMITS.tags} tags.`
+    else if (form[key].some((t) => t.length > LIMITS.tagLength))
+      e[key] = `Each tag can be at most ${LIMITS.tagLength} characters.`
+  }
+
+  return e
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Small reusable pieces                                            */
+/* ------------------------------------------------------------------ */
+function TagInput({ id, value, onChange, placeholder, invalid }: {
   id: string
   value: string[]
   onChange: (next: string[]) => void
   placeholder: string
+  invalid?: boolean
 }) {
   const [draft, setDraft] = useState('')
 
@@ -119,6 +192,7 @@ function TagInput({ id, value, onChange, placeholder }: {
         id={id}
         value={draft}
         placeholder={placeholder}
+        aria-invalid={invalid}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={add}
         onKeyDown={(e) => {
@@ -151,10 +225,11 @@ function TagInput({ id, value, onChange, placeholder }: {
   )
 }
 
-function Field({ id, label, hint, className, children }: {
+function Field({ id, label, hint, error, className, children }: {
   id: string
   label: string
   hint?: React.ReactNode
+  error?: string
   className?: string
   children: React.ReactNode
 }) {
@@ -165,12 +240,17 @@ function Field({ id, label, hint, className, children }: {
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       </div>
       {children}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
 
 /* ------------------------------------------------------------------ */
-/* 4. Page                                                             */
+/* 5. Page                                                             */
 /* ------------------------------------------------------------------ */
 export default function SettingsPage() {
   const [form, setForm] = useState<Form>(EMPTY)
@@ -181,6 +261,11 @@ export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  // Recomputed on every change, so errors appear while the user types.
+  const errors = useMemo(() => validate(form), [form])
+  const errorCount = Object.keys(errors).length
+  const hasErrors = errorCount > 0
+
   const timezones: string[] =
     (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
 
@@ -210,9 +295,12 @@ export default function SettingsPage() {
   // Save profile
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (hasErrors) {
+      toast.error('Fix the highlighted fields before saving.')
+      return
+    }
+
     setSaving(true)
-    console.log(JSON.stringify(toApi(form)));
-    console.log("send request ")
     try {
       const res = await fetch(API.updateProfile, {
         method: UPDATE_METHOD,
@@ -220,7 +308,12 @@ export default function SettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(toApi(form)),
       })
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message)
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        // Nest returns validation errors as an array of strings
+        const msg = Array.isArray(body?.message) ? body.message.join('\n') : body?.message
+        throw new Error(msg || 'Could not save your profile.')
+      }
       const saved = fromApi(await res.json().catch(() => ({ ...form })))
       const next = { ...saved, imageUrl: form.imageUrl }
       setForm(next)
@@ -248,7 +341,6 @@ export default function SettingsPage() {
       const res = await fetch(API.uploadImage, { method: 'POST', credentials: 'include', body })
       if (!res.ok) throw new Error()
       const { imageUrl } = await res.json()
-     console.log(imageUrl);
       set('imageUrl', imageUrl)
       setInitial((i) => ({ ...i, imageUrl })) // already saved on the server
       toast.success('Photo updated')
@@ -280,7 +372,7 @@ export default function SettingsPage() {
         </p>
       </header>
 
-      <form onSubmit={save} className="space-y-6">
+      <form onSubmit={save} noValidate className="space-y-6">
         {/* Identity */}
         <Card>
           <CardHeader>
@@ -290,7 +382,7 @@ export default function SettingsPage() {
           <CardContent className="space-y-6">
             <div className="flex items-center gap-4">
               <Avatar className="size-20">
-                <AvatarImage  src={form.imageUrl ? `${API_URL}/avatar/${form.imageUrl}` : undefined} alt="Your profile photo" />
+                <AvatarImage src={form.imageUrl ? `${API_URL}/avatar/${form.imageUrl}` : undefined} alt="Your profile photo" />
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
               <div className="space-y-2">
@@ -304,35 +396,36 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="name" label="First name">
-                <Input id="name" autoComplete="given-name" value={form.name} onChange={(e) => set('name', e.target.value)} />
+              <Field id="name" label="First name" error={errors.name}>
+                <Input id="name" autoComplete="given-name" aria-invalid={!!errors.name} value={form.name} onChange={(e) => set('name', e.target.value)} />
               </Field>
-              <Field id="lastName" label="Last name">
-                <Input id="lastName" autoComplete="family-name" value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />
+              <Field id="lastName" label="Last name" error={errors.lastName}>
+                <Input id="lastName" autoComplete="family-name" aria-invalid={!!errors.lastName} value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />
               </Field>
-              <Field id="email" label="Email" className="sm:col-span-2">
-                <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(e) => set('email', e.target.value)} />
+              <Field id="email" label="Email" error={errors.email} className="sm:col-span-2">
+                <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" aria-invalid={!!errors.email} value={form.email} onChange={(e) => set('email', e.target.value)} />
               </Field>
-              <Field id="headline" label="Headline" className="sm:col-span-2">
-                <Input id="headline" placeholder="Web pentester | CTF player" value={form.headline} onChange={(e) => set('headline', e.target.value)} />
+              <Field id="headline" label="Headline" error={errors.headline} className="sm:col-span-2">
+                <Input id="headline" placeholder="Web pentester | CTF player" aria-invalid={!!errors.headline} value={form.headline} onChange={(e) => set('headline', e.target.value)} />
               </Field>
-              <Field id="bio" label="Bio" hint={`${form.bio.length} / ${BIO_MAX}`} className="sm:col-span-2">
+              <Field id="bio" label="Bio" hint={`${form.bio.length} / ${BIO_MAX}`} error={errors.bio} className="sm:col-span-2">
                 <Textarea
                   id="bio"
                   rows={4}
                   maxLength={BIO_MAX}
                   placeholder="What do you work on? What should people ask you about?"
+                  aria-invalid={!!errors.bio}
                   value={form.bio}
                   onChange={(e) => set('bio', e.target.value)}
                 />
               </Field>
-              <Field id="country" label="Country">
-                <Input id="country" autoComplete="country-name" placeholder="Morocco" value={form.country} onChange={(e) => set('country', e.target.value)} />
+              <Field id="country" label="Country" error={errors.country}>
+                <Input id="country" autoComplete="country-name" placeholder="Morocco" aria-invalid={!!errors.country} value={form.country} onChange={(e) => set('country', e.target.value)} />
               </Field>
-              <Field id="timezone" label="Timezone">
+              <Field id="timezone" label="Timezone" error={errors.timezone}>
                 <div className="flex gap-2">
                   <Select value={form.timezone} onValueChange={(v) => set('timezone', v)}>
-                    <SelectTrigger id="timezone" className="w-full">
+                    <SelectTrigger id="timezone" className="w-full" aria-invalid={!!errors.timezone}>
                       <SelectValue placeholder="Select a timezone" />
                     </SelectTrigger>
                     <SelectContent className="max-h-72">
@@ -369,14 +462,14 @@ export default function SettingsPage() {
                 </SelectContent>
               </Select>
             </Field>
-            <Field id="skills" label="Skills">
-              <TagInput id="skills" value={form.skills} onChange={(v) => set('skills', v)} placeholder="web, reverse engineering, OSINT" />
+            <Field id="skills" label="Skills" error={errors.skills}>
+              <TagInput id="skills" value={form.skills} invalid={!!errors.skills} onChange={(v) => set('skills', v)} placeholder="web, reverse engineering, OSINT" />
             </Field>
-            <Field id="interests" label="Interests">
-              <TagInput id="interests" value={form.interests} onChange={(v) => set('interests', v)} placeholder="red team, bug bounty, hardware" />
+            <Field id="interests" label="Interests" error={errors.interests}>
+              <TagInput id="interests" value={form.interests} invalid={!!errors.interests} onChange={(v) => set('interests', v)} placeholder="red team, bug bounty, hardware" />
             </Field>
-            <Field id="tools" label="Tools">
-              <TagInput id="tools" value={form.tools} onChange={(v) => set('tools', v)} placeholder="Burp Suite, Ghidra, Nmap" />
+            <Field id="tools" label="Tools" error={errors.tools}>
+              <TagInput id="tools" value={form.tools} invalid={!!errors.tools} onChange={(v) => set('tools', v)} placeholder="Burp Suite, Ghidra, Nmap" />
             </Field>
           </CardContent>
         </Card>
@@ -389,8 +482,8 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             {LINKS.map(({ key, label, placeholder }) => (
-              <Field key={key} id={key} label={label}>
-                <Input id={key} value={form[key]} placeholder={placeholder} onChange={(e) => set(key, e.target.value)} />
+              <Field key={key} id={key} label={label} error={errors[key]}>
+                <Input id={key} value={form[key]} placeholder={placeholder} aria-invalid={!!errors[key]} onChange={(e) => set(key, e.target.value)} />
               </Field>
             ))}
           </CardContent>
@@ -398,12 +491,18 @@ export default function SettingsPage() {
 
         {/* Save bar */}
         <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border bg-background/90 p-3 shadow-lg backdrop-blur">
-          <p className="text-sm text-muted-foreground">{dirty ? 'You have unsaved changes.' : 'All changes saved.'}</p>
+          <p className={`text-sm ${hasErrors ? 'text-destructive' : 'text-muted-foreground'}`}>
+            {hasErrors
+              ? `Fix ${errorCount} ${errorCount === 1 ? 'error' : 'errors'} to save.`
+              : dirty
+                ? 'You have unsaved changes.'
+                : 'All changes saved.'}
+          </p>
           <div className="flex gap-2">
             <Button type="button" variant="ghost" disabled={!dirty || saving} onClick={() => setForm(initial)}>
               Discard
             </Button>
-            <Button type="submit" disabled={!dirty || saving}>
+            <Button type="submit" disabled={!dirty || saving || hasErrors}>
               {saving && <Loader2 className="animate-spin" />}
               Save changes
             </Button>
