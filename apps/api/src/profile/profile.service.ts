@@ -39,11 +39,31 @@ export class ProfileService {
 
 
   async search(name: string) {
-    return await this.prisma.userProfile.findMany({
-      where:{
-        name:name
-      }
-    })
+    console.log(name)
+  const term = name?.trim()
+    console.log("search users ", term);
+  return this.prisma.userProfile.findMany({
+    where: term
+      ? {
+          OR: [
+            { name: { startsWith: term, mode: 'insensitive' } },
+            { lastName: { startsWith: term, mode: 'insensitive' } },
+          ],
+        }
+      : undefined, // no search text -> return everyone
+    select: {
+      id: true,
+      name: true,
+      lastName: true,
+      imageUrl: true,
+      headline: true,
+      country: true,
+      level: true,
+      // do not select email here, this list is public
+    },
+    orderBy: { name: 'asc' },
+    take: 50,
+  })
   } 
   async updateUrl(Url: updateAvatar, userID: string) {
     const user = await this.prisma.user.findUnique({
