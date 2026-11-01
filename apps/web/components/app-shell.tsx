@@ -21,7 +21,7 @@ function ShellContent({ children }: AppShellProps) {
   const { openMobile, setOpenMobile } = useSidebar();
   const [exploreOpen, setExploreOpen] = useState(false);
   const community = useCommunityOverview();
-  const pageTitle = pathname.startsWith("/ctfs") ? "CTF events" : pathname.startsWith("/team") ? "Teams" : pathname.startsWith("/profile/settings") ? "Settings" : pathname.startsWith("/profile") ? "Profile" : "Home";
+  const pageTitle = pathname.startsWith("/friends") ? "Friends" : pathname.startsWith("/ctfs") ? "CTF events" : pathname.startsWith("/team") ? "Teams" : pathname.startsWith("/profile/settings") ? "Settings" : pathname.startsWith("/profile") ? "Profile" : "Home";
 
   return (
     <>
