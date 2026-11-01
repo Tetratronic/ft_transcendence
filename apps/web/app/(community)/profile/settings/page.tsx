@@ -13,14 +13,14 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-
+import { API_URL } from "@/lib/api";
 /* ------------------------------------------------------------------ */
 /* 1. FILL IN YOUR ENDPOINTS HERE                                      */
 /* ------------------------------------------------------------------ */
 const API = {
-  getProfile: '/api/FILL_ME',          // GET    -> userProfile object (fields below)
-  updateProfile: '/api/FILL_ME',       // PATCH  -> JSON body (see `save`), returns updated profile
-  uploadImage: '/api/FILL_ME/image',   // POST   -> FormData { file }, returns { imageUrl: string }
+  getProfile: `${API_URL}/profile/me`,          // GET    -> userProfile object (fields below)
+  updateProfile: `${API_URL}/profile/me`,       // PATCH  -> JSON body (see `save`), returns updated profile
+  uploadImage: `${API_URL}/avatar`,   // POST   -> FormData { file }, returns { imageUrl: string }
 }
 const UPDATE_METHOD = 'PATCH' // change to 'PUT' if your backend expects it
 
@@ -211,6 +211,8 @@ export default function SettingsPage() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
+    console.log(JSON.stringify(toApi(form)));
+    console.log("send request ")
     try {
       const res = await fetch(API.updateProfile, {
         method: UPDATE_METHOD,
@@ -242,10 +244,11 @@ export default function SettingsPage() {
     setUploading(true)
     try {
       const body = new FormData()
-      body.append('file', file)
+      body.append('image', file)
       const res = await fetch(API.uploadImage, { method: 'POST', credentials: 'include', body })
       if (!res.ok) throw new Error()
       const { imageUrl } = await res.json()
+     console.log(imageUrl);
       set('imageUrl', imageUrl)
       setInitial((i) => ({ ...i, imageUrl })) // already saved on the server
       toast.success('Photo updated')
@@ -287,7 +290,7 @@ export default function SettingsPage() {
           <CardContent className="space-y-6">
             <div className="flex items-center gap-4">
               <Avatar className="size-20">
-                <AvatarImage src={form.imageUrl || undefined} alt="Your profile photo" />
+                <AvatarImage  src={form.imageUrl ? `${API_URL}/avatar/${form.imageUrl}` : undefined} alt="Your profile photo" />
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
               <div className="space-y-2">
