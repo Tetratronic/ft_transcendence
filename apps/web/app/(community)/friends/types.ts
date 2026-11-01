@@ -47,3 +47,19 @@ export type BlockedUser = {
   createdAt: string;
   user: FriendUser;
 };
+
+export type DiscoveredUser = FriendUser & {
+  relationship:
+    | { status: "NONE" }
+    | { status: "FRIENDS" }
+    | { status: "INCOMING_REQUEST"; requestId: string }
+    | { status: "OUTGOING_REQUEST"; requestId: string };
+};
+
+export type DiscoverUsersResponse = {
+  data: DiscoveredUser[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
