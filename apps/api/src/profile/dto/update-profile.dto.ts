@@ -15,106 +15,53 @@ import { HackerLevel } from '@prisma/client'; // adjust to wherever your enum li
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
+const url = { require_protocol: true, protocols: ['http', 'https'] }
+
 export class UpdateProfileDto {
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(50)
-  @Transform(trim)
-  name?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(50) @Transform(trim)
+  name?: string
 
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(50)
-  @Transform(trim)
-  lastName?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(50) @Transform(trim)
+  lastName?: string
 
-  @IsOptional()
-  @IsEmail()
-  @MaxLength(254)
-  @Transform(trim)
-  email?: string;
+  @IsOptional() @IsEmail() @MaxLength(254) @Transform(trim)
+  email?: string
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  @Transform(trim)
-  bio?: string;
+  @IsOptional() @IsString() @MaxLength(120) @Transform(trim)
+  headline?: string
 
-  @IsOptional()
-  @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
-  @MaxLength(2048)
-  imageUrl?: string;
+  @IsOptional() @IsString() @MaxLength(500) @Transform(trim)
+  bio?: string
 
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(30)
-  @IsString({ each: true })
-  @MaxLength(40, { each: true })
-  skills?: string[];
+  @IsOptional() @IsString() @MaxLength(100) @Transform(trim)
+  country?: string
 
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(30)
-  @IsString({ each: true })
-  @MaxLength(40, { each: true })
-  tools?: string[];
+  @IsOptional() @IsString() @MaxLength(100) @Transform(trim)
+  timezone?: string
 
-  // Social links: full URLs
-  @IsOptional()
-  @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
-  @MaxLength(200)
-  linkedin?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @MaxLength(40, { each: true })
+  skills?: string[]
 
-  @IsOptional()
-  @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
-  @MaxLength(200)
-  website?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @MaxLength(40, { each: true })
+  interests?: string[]
 
-  @IsOptional()
-  @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
-  @MaxLength(200)
-  blog?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @MaxLength(40, { each: true })
+  tools?: string[]
 
-  // Usernames / handles
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  @Transform(trim)
-  github?: string;
+  @IsOptional() @IsEnum(HackerLevel)
+  level?: HackerLevel
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  @Transform(trim)
-  twitter?: string;
+  // Links (full URLs)
+  @IsOptional() @IsUrl(url) @MaxLength(200) github?: string
+  @IsOptional() @IsUrl(url) @MaxLength(200) twitter?: string
+  @IsOptional() @IsUrl(url) @MaxLength(200) linkedin?: string
+  @IsOptional() @IsUrl(url) @MaxLength(200) website?: string
+  @IsOptional() @IsUrl(url) @MaxLength(200) blog?: string
+  @IsOptional() @IsUrl(url) @MaxLength(200) hackthebox?: string
+  @IsOptional() @IsUrl(url) @MaxLength(200) tryhackme?: string
+  @IsOptional() @IsUrl(url) @MaxLength(200) ctftime?: string
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  @Transform(trim)
-  discord?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  @Transform(trim)
-  hackthebox?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  @Transform(trim)
-  tryhackme?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  @Transform(trim)
-  ctftime?: string;
-
-  @IsOptional()
-  @IsEnum(HackerLevel)
-  level?: HackerLevel;
+  // Handle, not a URL
+  @IsOptional() @IsString() @MaxLength(100) @Transform(trim)
+  discord?: string
 }
