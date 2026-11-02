@@ -1,10 +1,10 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { CtfService } from './ctf.service';
 import { ListCtfsQueryDto } from './dto/list-ctfs.query';
 import type { CtfListResponse } from './ctf.types';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionAuthGuard)
 @Controller('ctfs')
 export class CtfController {
   constructor(private readonly ctfService: CtfService) {}

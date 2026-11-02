@@ -12,7 +12,7 @@ import { MetricsService } from './metrics/metrics.module';
 
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false })
   app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cookieParser());
@@ -28,11 +28,7 @@ async function bootstrap() {
     .setTitle('ft_transcendence API')
     .setDescription('API documentation')
     .setVersion('1.0')
-    .addBearerAuth({
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
-    }, 'access-token') // name used to reference this auth scheme
+    .addCookieAuth('better-auth.session_token')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

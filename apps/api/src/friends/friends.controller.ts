@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { FriendsService } from './friends.service';
 import { Request as ExpressRequest } from 'express';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
 
 interface AuthenticatedRequest extends ExpressRequest {
     user: {
@@ -19,7 +19,7 @@ interface AuthenticatedRequest extends ExpressRequest {
 }
 
 @Controller('friends')
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionAuthGuard)
 export class FriendsController {
     constructor(private readonly friendsService: FriendsService) {}
 

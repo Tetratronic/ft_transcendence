@@ -2,8 +2,8 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Quer
 import { TeamService } from './team.service';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { AccessTokenPayload } from '../auth/jwt.strategy';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
+import { SessionUser } from '../auth/session-auth.guard';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import { UseInterceptors } from '@nestjs/common';
 
@@ -15,9 +15,9 @@ import { UseInterceptors } from '@nestjs/common';
 	export class TeamController {
 	constructor(private readonly teamService: TeamService) {}
 
-	@UseGuards(JwtAuthGuard)
+	@UseGuards(SessionAuthGuard)
 	@Post('create')
-	create(@Body() createTeamDto: CreateTeamDto, @Req() request: Request &{user: AccessTokenPayload}) {
+	create(@Body() createTeamDto: CreateTeamDto, @Req() request: Request &{user: SessionUser}) {
 		try{
 			return this.teamService.create(createTeamDto, request.user?.sub);
 
@@ -27,7 +27,7 @@ import { UseInterceptors } from '@nestjs/common';
 		}
 	}
 
-	@UseGuards(JwtAuthGuard)
+	@UseGuards(SessionAuthGuard)
 	@Get('status')
 	async findTeam(@Query('status') status: boolean){
 		try{
@@ -41,58 +41,58 @@ import { UseInterceptors } from '@nestjs/common';
 
 	@Get('all')
 	findAll() {
-		
+
 		return this.teamService.findAll();
 	}
 
 	@Get("search")
-  	async search(@Query('name') name: string) {
+    async search(@Query('name') name: string) {
     try{
       return await this.teamService.search(name)
-      
+
     }
     catch(error){
       return {message: "team  not found"}
     }
   }
-	
+
 	@Get(':id/members')
 	async findTeamMembers(@Param('id') id:string){
 		try {
 			// console.log("get members of team id ");
-			return await this.teamService.findTeamMembers(id);      
+			return await this.teamService.findTeamMembers(id);
 		} catch (error) {
 			return {message: "Team not found"}
 	}
 
 	}
-	
-  	@UseGuards(JwtAuthGuard)
+
+    @UseGuards(SessionAuthGuard)
 	@Post(':id/join')
-	async joinTeam(@Param(':id') id:string, @Req() request: Request &{user: AccessTokenPayload}){
+	async joinTeam(@Param(':id') id:string, @Req() request: Request &{user: SessionUser}){
     try{
 		// console.log(":id/join post  ")
-    	return await  this.teamService.joinTeam(request.user.sub, id);
+      return await  this.teamService.joinTeam(request.user.sub, id);
     }
     catch(error){
-    	return {message: "error in the join Team ", error
+      return {message: "error in the join Team ", error
 		}
     }
 
 	}
 
 
-  	@UseGuards(JwtAuthGuard)
+    @UseGuards(SessionAuthGuard)
 	@Post(':id/leave')
-  	async LeaveTeam(@Param(':id') id:string, @Req() request:Request &{user: AccessTokenPayload}){
+    async LeaveTeam(@Param(':id') id:string, @Req() request:Request &{user: SessionUser}){
 		try{
 			console.log("post : id/leave");
 			return await this.teamService.LeaveTeam(request.user.sub, id);
 		}
 		catch(error){
 			return {message: "Error in the leave Team ", error}
-		}	
-		
+		}
+
 	}
 	@Get(':id')
 	async findOne(@Param('id') id: string) {
@@ -106,9 +106,9 @@ import { UseInterceptors } from '@nestjs/common';
 	}
 	}
 
-	@UseGuards(JwtAuthGuard)
+	@UseGuards(SessionAuthGuard)
 	@Patch(':id')
-	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: AccessTokenPayload}) {
+	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: SessionUser}) {
 	try{
 		console.log("update team by id");
 		return await this.teamService.update(id, updateTeamDto, request.user.sub);
