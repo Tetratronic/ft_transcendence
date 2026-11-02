@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
+import { usePathname, useRouter } from "next/navigation";
 import { Compass } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CommunitySidebar, useCommunityOverview } from "@/components/community-sidebar";
 import { AppSidebar } from "@/components/ui/app-sidebar";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,22 @@ function ShellContent({ children }: AppShellProps) {
 }
 
 export function AppShell({ children }: AppShellProps) {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const authenticated = !!session?.user.emailVerified;
+
+  useEffect(() => {
+    if (!isPending && !authenticated) router.replace("/login");
+  }, [authenticated, isPending, router]);
+
+  if (isPending || !authenticated) {
+    return (
+      <main className="grid min-h-[100dvh] place-items-center">
+        <p role="status" className="text-fg-secondary">Checking your session…</p>
+      </main>
+    );
+  }
+
   return (
     <div className="dark app-theme relative isolate min-h-dvh bg-background font-sans text-foreground">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 blur-md">

@@ -12,7 +12,7 @@ export function GuestOnly({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     let active = true;
 
-    apiFetch("/auth/me", {
+    apiFetch("/users/me", {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
     })
       .then((response) => {

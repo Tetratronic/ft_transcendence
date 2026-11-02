@@ -8,13 +8,13 @@ import { Controller, useForm } from "react-hook-form";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import Image from "next/image";
 
-import { API_URL } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 import {
   createAuthSchema,
   type AuthMode,
   type AuthValues,
 } from "@/lib/auth-form-schema";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -35,6 +35,7 @@ import { Input } from "@/components/ui/input";
 export function AuthForm({ mode }: { mode: AuthMode }) {
   const router = useRouter();
   const isRegister = mode === "register";
+  const [notice, setNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const form = useForm<AuthValues>({
     resolver: zodResolver(createAuthSchema(mode)),
@@ -47,30 +48,20 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   // handleSubmit supplies validated values, not a browser submit event.
   async function onSubmit(data: AuthValues) {
     form.clearErrors("root");
-    const payload = {
-      email: data.email,
-      password: data.password,
-      ...(isRegister ? { username: data.username } : {}),
-    };
-
+    setNotice("");
     try {
-      const response = await fetch(`${API_URL}/auth/${mode}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include", // Preserve the API's session cookies.
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        const body: unknown = await response.json().catch(() => null);
-        const message =
-          typeof body === "object" && body !== null && "message" in body
-            ? Array.isArray(body.message)
-              ? String(body.message[0])
-              : String(body.message)
-            : "Authentication failed. Check your details and try again.";
-        form.setError("root.server", { message });
+      const result = isRegister
+        ? await authClient.signUp.email({ email: data.email, password: data.password, name: data.username, username: data.username, callbackURL: `${window.location.origin}/login` })
+        : await authClient.signIn.email({ email: data.email, password: data.password });
+      if (result.error) {
+        form.setError("root.server", { message: result.error.message ?? "Authentication failed." });
         return;
       }
+      if (isRegister) {
+        setNotice("Check your inbox to confirm your email, then sign in.");
+        return;
+      }
+      if (result.data && "twoFactorRedirect" in result.data && result.data.twoFactorRedirect) return;
       router.replace("/dashboard");
       router.refresh();
     } catch {
@@ -81,14 +72,14 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   return (
-    <main className="dark flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
+    <main className="dark relative isolate flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
        <Image
         src="/images/m.jpg"
         alt=""
         fill
         priority
         sizes="100vw"
-        className="object-cover opacity-50"
+        className="pointer-events-none -z-10 object-cover opacity-50"
         />
       <Link href="/" className="font-mono text-md">
         ft_transcendence
@@ -112,6 +103,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             aria-busy={isSubmitting}
           >
             <FieldGroup>
+              {notice && <p role="status" className="text-sm">{notice}</p>}
               {isRegister && (
                 <Controller
                   name="username"
@@ -177,9 +169,10 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={`${formId}-password`} className="text-base">
-                      Password
-                    </FieldLabel>
+                    <div className="flex items-center justify-between gap-4">
+                      <FieldLabel htmlFor={`${formId}-password`} className="text-base">Password</FieldLabel>
+                      {!isRegister && <Link href="/forgot-password" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Forgot password?</Link>}
+                    </div>
                     <div className="relative">
                       <Input
                         {...field}
@@ -258,15 +251,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 ? "Create account"
                 : "Sign in"}
           </Button>
-          <a
-            href={`${API_URL}/auth/github`}
-            className={buttonVariants({
-              variant: "outline",
-              className: "w-full",
-            })}
-          >
-            Continue with GitHub
-          </a>
+          <Button type="button" variant="outline" className="w-full" disabled={isSubmitting} onClick={async () => {
+            try {
+              const { error } = await authClient.signIn.social({ provider: "github", callbackURL: `${window.location.origin}/dashboard`, errorCallbackURL: `${window.location.origin}/login` });
+              if (error) form.setError("root.server", { message: error.message ?? "GitHub sign-in failed." });
+            } catch { form.setError("root.server", { message: "GitHub sign-in is unavailable." }); }
+          }}>Continue with GitHub</Button>
           <p className="text-center text-sm text-muted-foreground">
             {isRegister
               ? "Already have an account? "
