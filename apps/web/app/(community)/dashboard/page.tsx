@@ -16,7 +16,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch("/auth/me", { signal: controller.signal })
+    apiFetch("/users/me", { signal: controller.signal })
       .then((response) => {
         if (response.status === 401) {
           if (!controller.signal.aborted) router.replace("/login");
