@@ -7,58 +7,93 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum OAuthProvider {
-  GITHUB
-}
 //gender 
 // username sperate than full name 
 // 
 model User {
-  id               String         @id @default(cuid())
-  email            String?        @unique
-  username         String         @unique
-  passwordHash     String?
-  twoFactorEnabled Boolean        @default(false)
-  twoFactorSecret  String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  id               String       @id @default(cuid())
+  email            String      @unique
+  username         String?       @unique
+  displayUsername  String?
+  name             String
+  emailVerified    Boolean      @default(false)
+  image            String?
+  twoFactorEnabled Boolean      @default(false)
+  sessions         Session[]
+  accounts         Account[]
+  twoFactors       TwoFactor[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
   // profile_id        String  
   profile          userProfile?
   membership       TeamMember[]
-  Team             Teams[] @relation("Owner")
-  oauthAccounts    OAuthAccount[]
-  refreshTokens    RefreshToken[]
+  Team             Teams[]      @relation("Owner")
 
   // Friendships
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
-  posts            Post[]
+  posts                  Post[]
 }
 
-model OAuthAccount {
-  id                String        @id @default(cuid())
-  userId            String
-  provider          OAuthProvider
-  providerAccountId String
-  createdAt         DateTime      @default(now())
-  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-  @@index([userId])
-}
-model RefreshToken {
-  id        String    @id @default(cuid())
-  userId    String
-  tokenHash String    @unique
+model Session {
+  id        String   @id
   expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  @@index([userId])
-  @@index([expiresAt])
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
 }
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@index([secret])
+}
+
 model userProfile{
   id        String @id @default(cuid())
   skills    String?
@@ -162,7 +197,7 @@ model Post {
   author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   categoryId  String
-  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   @@index([authorId, createdAt])
   @@index([categoryId, createdAt])
