@@ -1,3 +1,6 @@
+/* the default of component in Next.js is server component
+but server components can't use client-side hooks like useState 
+that's why we need to use "use client" directive */
 "use client";
 
 import { useState } from "react";
@@ -14,13 +17,14 @@ const sections = [
   { value: "discover", label: "Discover" },
   { value: "find-people", label: "Find people" },
   { value: "blocked", label: "Blocked" },
-] as const;
+];
 
 export default function FriendsPage() {
   const [friendsRefreshKey, setFriendsRefreshKey] = useState(0);
   const [requestsRefreshKey, setRequestsRefreshKey] = useState(0);
   const [blockedRefreshKey, setBlockedRefreshKey] = useState(0);
 
+  // Function to refresh all sections after a user is blocked
   const refreshAfterBlock = () => {
     setFriendsRefreshKey((key) => key + 1);
     setRequestsRefreshKey((key) => key + 1);
@@ -28,7 +32,13 @@ export default function FriendsPage() {
   };
 
   return (
+    /* min-w-0: allows the main element to minify
+    flex-1: makes the main element fill the available space */
     <main className="min-w-0 flex-1">
+      {/* flex: make the parent container a flexbox
+      flex-col: stack children vertically
+      gap-2: add vertical spacing between children 8 pixels 
+      p*: padding */}
       <header className="flex flex-col gap-2 px-4 pt-7 pb-5 sm:px-6">
         <p className="font-mono text-xs text-muted-foreground">YOUR COMMUNITY</p>
         <h1 className="text-2xl font-semibold tracking-tight">Friends</h1>
@@ -41,6 +51,8 @@ export default function FriendsPage() {
         <div className="px-4 sm:px-6">
           <TabsList variant="line" className="h-10 min-w-full w-max">
             {sections.map((section) => (
+              /* key is used by React
+              value is used to identify the tab */
               <TabsTrigger key={section.value} value={section.value}>
                 {section.label}
               </TabsTrigger>
