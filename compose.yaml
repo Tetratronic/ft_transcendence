@@ -9,6 +9,11 @@
 name: ft_transcendence
 
 services:
+  mailpit:
+    extends:
+      file: compose.mail.yaml
+      service: mailpit
+
   postgres:
     image: postgres:17-alpine
     container_name: ft_transcendence_postgres
@@ -38,16 +43,20 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     environment:
       NODE_ENV: production
       PORT: 3001
       DATABASE_URL: postgresql://${POSTGRES_USER:-transcendence}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transcendence}?schema=public
       WEB_ORIGIN: ${PUBLIC_URL:-https://localhost:8443}
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${PUBLIC_URL:-https://localhost:8443}/api/auth
+      SMTP_URL: ${DOCKER_SMTP_URL:-smtp://mailpit:1025}
+      AUTH_TRUST_PROXY: "true"
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Set GITHUB_CLIENT_ID in .env}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET in .env}
-      GITHUB_CALLBACK_URL: ${PUBLIC_URL:-https://localhost:8443}/api/auth/github/callback
       CTFTIME_CACHE_TTL_SECONDS: ${CTFTIME_CACHE_TTL_SECONDS:-600}
     volumes:
       - uploads:/app/apps/api/upload
