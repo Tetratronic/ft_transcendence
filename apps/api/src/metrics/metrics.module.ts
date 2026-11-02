@@ -11,6 +11,7 @@ import {
   Registry,
 } from '@prometheus-io/client';
 import type { Response } from 'express';
+import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 
 @Injectable()
 export class MetricsService {
@@ -34,6 +35,7 @@ class MetricsController {
   constructor(private readonly metrics: MetricsService) {}
 
   @Get()
+  @AllowAnonymous()
   async getMetrics(@Res() response: Response) {
     response.setHeader(
       'Content-Type',

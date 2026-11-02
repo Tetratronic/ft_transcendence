@@ -1,6 +1,7 @@
 import { setAuthClientIp } from './client-ip';
 import type { IncomingMessage } from 'node:http';
 import { Global, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,11 +24,15 @@ import { SessionAuthGuard } from './session-auth.guard';
           next();
         },
       }),
+      // Use our session guard to enforce verified emails and set request.user.sub.
       disableGlobalAuthGuard: true,
     }),
   ],
   controllers: [AuthController],
-  providers: [SessionAuthGuard],
+  providers: [
+    SessionAuthGuard,
+    { provide: APP_GUARD, useExisting: SessionAuthGuard },
+  ],
   exports: [BetterAuthModule, SessionAuthGuard],
 })
 export class AuthModule {}

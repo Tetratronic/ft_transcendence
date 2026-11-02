@@ -22,7 +22,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "test:auth": "pnpm build && node --test test/better-auth.integration.mjs"
+    "test:auth": "pnpm build && node --test test/better-auth.integration.mjs",
+    "test:session-auth": "pnpm build && node --test test/session-auth.integration.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",

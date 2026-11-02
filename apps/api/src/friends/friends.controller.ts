@@ -5,12 +5,10 @@ import {
     Patch, 
     Delete, 
     Param, 
-    UseGuards, 
     Request 
 } from '@nestjs/common';
 import { FriendsService } from './friends.service';
 import { Request as ExpressRequest } from 'express';
-import { SessionAuthGuard } from '../auth/session-auth.guard';
 
 interface AuthenticatedRequest extends ExpressRequest {
     user: {
@@ -19,7 +17,6 @@ interface AuthenticatedRequest extends ExpressRequest {
 }
 
 @Controller('friends')
-@UseGuards(SessionAuthGuard)
 export class FriendsController {
     constructor(private readonly friendsService: FriendsService) {}
 

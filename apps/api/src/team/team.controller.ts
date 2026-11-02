@@ -1,8 +1,7 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Req, Query } from '@nestjs/common';
 import { TeamService } from './team.service';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
-import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { SessionUser } from '../auth/session-auth.guard';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import { UseInterceptors } from '@nestjs/common';
@@ -15,7 +14,6 @@ import { UseInterceptors } from '@nestjs/common';
 	export class TeamController {
 	constructor(private readonly teamService: TeamService) {}
 
-	@UseGuards(SessionAuthGuard)
 	@Post('create')
 	create(@Body() createTeamDto: CreateTeamDto, @Req() request: Request &{user: SessionUser}) {
 		try{
@@ -27,7 +25,6 @@ import { UseInterceptors } from '@nestjs/common';
 		}
 	}
 
-	@UseGuards(SessionAuthGuard)
 	@Get('status')
 	async findTeam(@Query('status') status: boolean){
 		try{
@@ -67,7 +64,6 @@ import { UseInterceptors } from '@nestjs/common';
 
 	}
 
-    @UseGuards(SessionAuthGuard)
 	@Post(':id/join')
 	async joinTeam(@Param(':id') id:string, @Req() request: Request &{user: SessionUser}){
     try{
@@ -82,7 +78,6 @@ import { UseInterceptors } from '@nestjs/common';
 	}
 
 
-    @UseGuards(SessionAuthGuard)
 	@Post(':id/leave')
     async LeaveTeam(@Param(':id') id:string, @Req() request:Request &{user: SessionUser}){
 		try{
@@ -106,7 +101,6 @@ import { UseInterceptors } from '@nestjs/common';
 	}
 	}
 
-	@UseGuards(SessionAuthGuard)
 	@Patch(':id')
 	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: SessionUser}) {
 	try{

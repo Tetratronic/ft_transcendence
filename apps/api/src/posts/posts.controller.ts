@@ -1,8 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, UploadedFile, UseGuards, UseInterceptors, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, UploadedFile, UseInterceptors, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { randomBytes } from 'crypto';
 import multer from 'multer';
-import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UPLOAD_DIR, ALLOWED_IMAGE_TYPES } from './posts.constants';
@@ -11,7 +10,6 @@ import { UPLOAD_DIR, ALLOWED_IMAGE_TYPES } from './posts.constants';
 export class PostsController {
     constructor(private readonly postsService: PostsService) {}
 
-    @UseGuards(SessionAuthGuard)
     @Post()
     create(@Req() req: any, @Body() dto: CreatePostDto) {
         return this.postsService.create(req.user.sub, dto);
@@ -27,13 +25,11 @@ export class PostsController {
         return this.postsService.findByAuthor(authorId);
     }
 
-    @UseGuards(SessionAuthGuard)
     @Delete(':id')
     remove(@Req() req: any, @Param('id') id: string) {
         return this.postsService.remove(req.user.sub, id);
     }
 
-    @UseGuards(SessionAuthGuard)
     @Post('image')
     @UseInterceptors(FileInterceptor('file', {
         storage: multer.diskStorage({

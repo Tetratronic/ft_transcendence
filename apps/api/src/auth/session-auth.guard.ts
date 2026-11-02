@@ -4,6 +4,7 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { AuthService } from '@thallesp/nestjs-better-auth';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { Request } from 'express';
@@ -15,8 +16,20 @@ export interface SessionUser {
 }
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
-  constructor(private readonly auth: AuthService<AppAuth>) {}
+  constructor(
+    private readonly auth: AuthService<AppAuth>,
+    private readonly reflector: Reflector,
+  ) {}
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    // Honor Better Auth's @AllowAnonymous() on handlers and controllers.
+    if (
+      this.reflector.getAllAndOverride<boolean>('PUBLIC', [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    )
+      return true;
+
     const request = context
       .switchToHttp()
       .getRequest<Request & { user: SessionUser }>();

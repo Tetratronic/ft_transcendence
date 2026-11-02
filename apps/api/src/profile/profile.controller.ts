@@ -1,8 +1,7 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Req} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, Req} from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { CreateProfileDto } from './dto/create-profile.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
-import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { SessionUser } from '../auth/session-auth.guard';
 import { updateAvatar } from './dto/update-avatar.dto';
 // import { SessionUser } from 'src/auth/session-auth.guard';
@@ -41,7 +40,6 @@ export class ProfileController {
   // is should hanlde some auth from users
   /// i should handle when user deleted from profile endpoint it should be deleted from users and his data should gone
   // and else for update
-  @UseGuards(SessionAuthGuard)
   @Delete('me')
   async deleteMyProfile(@Req() request:Request & { user: SessionUser }){
     try{
@@ -63,7 +61,6 @@ export class ProfileController {
       return {message: "User not found"}
     }
   }
-  @UseGuards(SessionAuthGuard)
   @Patch('me/avatar')
   async updateAvatar(@Body() imageUrl: updateAvatar, @Req() request:Request & { user: SessionUser }) {
     try {
@@ -76,7 +73,6 @@ export class ProfileController {
       return {message: "User not found"}
     }
   }
-  @UseGuards(SessionAuthGuard)
   @Get('me')
   async getMyProfile(@Req() request:Request & { user: SessionUser }){
     try{
@@ -88,7 +84,6 @@ export class ProfileController {
       return {message: "User not found"}
     }
   }
-  @UseGuards(SessionAuthGuard)
   @Patch('me')
 async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() request:Request & { user: SessionUser }){
 
