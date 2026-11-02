@@ -121,5 +121,86 @@ export function FriendDiscovery({
     );
   }
 
+  return (
+    <section aria-label="Discover people" className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        Browse community members and invite people to connect.
+      </p>
+      {actionError && <Alert variant="destructive"><AlertDescription>{actionError}</AlertDescription></Alert>}
+      {users.length ? (
+        <ul className="divide-y divide-border rounded-xl border border-border">
+          {users.map((user) => {
+            const name = displayName(user);
+            const status = user.relationship.status;
+            const buttonLabel = status === "FRIENDS"
+              ? "Friends"
+              : status === "OUTGOING_REQUEST"
+                ? "Request sent"
+                : status === "INCOMING_REQUEST"
+                  ? "Accept request"
+                  : "Invite";
+            const canAct = status === "NONE" || status === "INCOMING_REQUEST";
 
+            return (
+              <li key={user.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar size="lg">
+                    {user.profile?.imageUrl && <AvatarImage src={profileImageUrl(user.profile.imageUrl)} alt="" />}
+                    <AvatarFallback>{name.trim().slice(0, 2).toUpperCase() || "?"}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{name}</p>
+                    <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant={canAct ? "default" : "outline"}
+                  disabled={!canAct || actingUserId !== null}
+                  onClick={() => void invite(user)}
+                  className="sm:shrink-0"
+                >
+                  {status === "INCOMING_REQUEST" && <UserRoundCheck data-icon="inline-start" />}
+                  {status === "NONE" && <UserRoundPlus data-icon="inline-start" />}
+                  {buttonLabel}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Empty className="min-h-48 border border-border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><UserRoundPlus aria-hidden="true" /></EmptyMedia>
+            <EmptyTitle>No more people on this page</EmptyTitle>
+            <EmptyDescription>Try the previous page or check back later.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+
+      {data && data.totalPages > 1 && (
+        <nav aria-label="People pages" className="flex items-center justify-between gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1 || actingUserId !== null}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Previous
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {data.page} of {data.totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= data.totalPages || actingUserId !== null}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next
+          </Button>
+        </nav>
+      )}
+    </section>
+  );
 }
