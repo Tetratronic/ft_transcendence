@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UploadedFile, BadRequestException, Res } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UploadedFile, BadRequestException, Res, UseGuards, Req } from '@nestjs/common';
 import { AvatarService } from './avatar.service';
 import type {Response } from 'express'
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -6,10 +6,13 @@ import { UseInterceptors } from '@nestjs/common';
 import { diskStorage, Multer } from 'multer';
 import { extname } from 'path';
 import { randomUUID } from 'crypto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AccessTokenPayload } from '../auth/jwt.strategy';
 
 
 @Controller('avatar')
 
+@UseGuards(JwtAuthGuard)
 export class AvatarController {
   constructor(private readonly avatarService: AvatarService) {}
 
@@ -38,15 +41,9 @@ export class AvatarController {
         limits: { fileSize: 1024 *1024 * 4}
   }),
 )
-create(@UploadedFile() file: Express.Multer.File) {
-  try{
-    return  this.avatarService.create(file);
-
-  }
-  catch(error){
-    return {error}
-  }
-  }
+create(@UploadedFile() file: Express.Multer.File,  @Req() request:Request & { user: AccessTokenPayload }) {
+    return  this.avatarService.create(file, request.user.sub );
+}
 
   @Get()
   findAll() {

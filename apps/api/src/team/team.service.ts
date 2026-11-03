@@ -46,7 +46,7 @@ export class TeamService {
   }
 
  async  findOne(id: string) {
-    const team = await this.prisma.teams.findMany({where: {id: id}});
+    const team = await this.prisma.teams.findUnique({where: {id: id}});
     if (!team){
       console.log("team not found")
       return new NotFoundException("team not found")
@@ -78,13 +78,13 @@ export class TeamService {
       }
     });
   }
-
+// should be check if is admin 
   async remove(id: string) {
     return  await this.prisma.teams.delete({where:{id: id}});
   }
 
   async findTeamMembers(id: string){
-    const member  = await this.prisma.teams.findFirst({where:{id: id}})
+    const member  = await this.prisma.teams.findMany({where:{id: id}})
     return member;
   }
 

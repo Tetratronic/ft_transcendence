@@ -1,5 +1,4 @@
 'use client'
-import { apiFetch } from "@/lib/api-client";
 import InputForm from "@/components/InputForm";
 import BioCard from "@/components/bioCard";
 import InputImage from "@/components/inputImage";
@@ -8,8 +7,15 @@ import SubmitCard from "@/components/submitButtons"
 import CountrySelect from "../../components/countrySelection"
 import SelectOption from "../../components/selectOptions";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/router";
+import router, { useRouter } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
+import { API_URL } from "@/lib/api";
 
+type User = {
+    userName: string;
+    id: string,
+    email:string,
+}
 export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
 
     const [FormValue, SetFormInfo] = useState({
@@ -26,10 +32,12 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
     const [imageUploaded, setImageUploaded] = useState(false);
     const [imageError, setImageError] = useState<string | null>(null);
     const  [error, setError] = useState(false);
+    const [user, setUser]  = useState<User | null>();
+    const router  = useRouter();
     useEffect(() => {
         async function loadTeam() {
             const { teamId } = await params;
-            const res = await apiFetch(`/team/${teamId}`);
+            const res = await fetch(`http://localhost:3001/team/${teamId}`, { cache: "no-store" });
             const teamObj = await res.json();
             console.log(teamObj)
             console.log("team name", teamObj.name)
@@ -48,9 +56,16 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         }
         loadTeam();
     }, []);
-    // useEffect(()=>{
-    //     console.log(FormValue)
-    // }, [FormValue])
+   
+    useEffect(() => {
+     fetch(`${API_URL}/auth/me`, { credentials: "include" })
+       .then((response) => { if (!response.ok) throw new Error("Unauthenticated"); return response.json() as Promise<User>; })
+       .then(setUser)
+       .catch(() => router.replace("/login"));
+   }, [router]); 
+
+   console.log("user",user)
+
     function handleForm(field: string, value: any) {
         SetFormInfo((prev) => ({ ...prev, [field]: value }));
     }
@@ -72,8 +87,9 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         console.log(JSON.stringify(payload))
 
         try {
-            const response = await apiFetch("/team/create", {
+            const response = await fetch("http://localhost:3001/team/create", {
                 method: "POST",
+                credentials: "include",
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             })
@@ -98,7 +114,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         setImageError(null);
 
         try {
-            const response = await apiFetch("/avatar", {
+            const response = await fetch("http://localhost:3001/avatar", {
                 method: "POST",
                 body: form
             })
@@ -120,7 +136,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
     }
 
     return (
-
+        <AppShell>
         <div className="   flex justify-center  top-1.5 p-8 "  >
             <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " >
                 <InputForm
@@ -192,6 +208,10 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             </form>
                 {error && ( <span>Error in create user because </span>)}
         </div>
-
+        </AppShell>
     )
+}
+
+function setUser(value: any) {
+    throw new Error("Function not implemented.");
 }
