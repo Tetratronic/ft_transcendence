@@ -40,9 +40,6 @@ export class FriendsService {
             },
         });
         if (existing) {
-            if (existing.status === FriendshipStatus.BLOCKED) {
-                throw new ForbiddenException('You cannot interact with this user');
-            }
             throw new ConflictException('A friend request or relationship already exists with this user');
         }
 

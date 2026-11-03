@@ -1,4 +1,4 @@
-export type FriendshipStatus = "PENDING" | "ACCEPTED" | "BLOCKED";
+export type FriendshipStatus = "PENDING" | "ACCEPTED";
 
 export type FriendProfile = {
   name?: string | null;
