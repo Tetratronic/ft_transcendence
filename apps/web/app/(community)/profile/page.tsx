@@ -55,8 +55,22 @@ const PROFILE_URL = `${API_URL}/profile/me`
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
-const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
-const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+// this function take v unknown type od data and strip spaces and check if it valid return if not return null 
+function str(v: unknown) {
+  if (typeof v !== 'string') return null
+  const trimmed = v.trim()
+  if (trimmed === '') return null
+  return trimmed
+}
+
+function list(v: unknown): string[] {
+  if (!Array.isArray(v)) return []
+  const result: string[] = []
+  for (const item of v) {
+    if (typeof item === 'string') result.push(item)
+  }
+  return result
+}
 
 function normalize(data: Record<string, unknown>): Profile {
   const level = str(data.level)
@@ -170,8 +184,15 @@ export default function ProfilePage() {
     )
   }
 
-  const fullName = [profile.name, profile.lastName].filter(Boolean).join(' ') || 'Unnamed user'
-  const initials = `${profile.name?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || '?'
+  let fullName = 'Unnamed user'
+  if (profile.name && profile.lastName) fullName = `${profile.name} ${profile.lastName}`
+  else if (profile.name) fullName = profile.name
+  else if (profile.lastName) fullName = profile.lastName
+
+  const first = profile.name ? profile.name[0] : ''
+  const last = profile.lastName ? profile.lastName[0] : ''
+  const initials = (first + last).toUpperCase() || '?'
+
   const time = profile.timezone ? localTime(profile.timezone) : null
   const visibleLinks = LINKS.filter(({ key }) => profile[key])
   const hasExpertise =
