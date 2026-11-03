@@ -59,7 +59,7 @@ export class AuthService {
         name: user.username,
         lastName: null,
         email: user.email,
-        skills: null,
+  
         bio: null,
         auth:{
           connect: {
