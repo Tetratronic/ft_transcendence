@@ -31,6 +31,37 @@ export default function FriendsPage() {
     setBlockedRefreshKey((key) => key + 1);
   };
 
+  const renderSectionContent = (tabValue: string) => {
+    if (tabValue === "friends") {
+      return <FriendsList refreshKey={friendsRefreshKey} />;
+    } else if (tabValue === "requests") {
+      return (
+        <FriendRequests
+          refreshKey={requestsRefreshKey}
+          onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
+        />
+      );
+    } else if (tabValue === "find-people") {
+      return (
+        <FriendSearch
+          onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
+          onUserBlocked={refreshAfterBlock}
+        />
+      );
+    } else if (tabValue === "discover") {
+      return (
+        <FriendDiscovery
+          onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
+          onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
+        />
+      );
+    } else if (tabValue === "blocked") {
+      return <BlockedUsers refreshKey={blockedRefreshKey} />;
+    } else {
+      return null;
+    }
+  };
+
   return (
     /* min-w-0: allows the main element to minify
     flex-1: makes the main element fill the available space */
@@ -62,27 +93,7 @@ export default function FriendsPage() {
 
         {sections.map((section) => (
           <TabsContent key={section.value} value={section.value} className="px-4 py-8 sm:px-6">
-            {section.value === "friends" ? <FriendsList refreshKey={friendsRefreshKey} /> :
-              section.value === "requests" ? (
-                <FriendRequests
-                  refreshKey={requestsRefreshKey}
-                  onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
-                />
-              ) : section.value === "find-people" ? (
-                <FriendSearch
-                  onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
-                  onUserBlocked={refreshAfterBlock}
-                />
-              ) : section.value === "discover" ? (
-                <FriendDiscovery
-                  onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
-                  onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
-                />
-              ) : section.value === "blocked" ? (
-                <BlockedUsers refreshKey={blockedRefreshKey} />
-              ) : (
-                null
-            )}
+            {renderSectionContent(section.value)}
           </TabsContent>
         ))}
       </Tabs>
