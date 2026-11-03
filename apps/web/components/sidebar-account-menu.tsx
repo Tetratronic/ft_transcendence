@@ -8,22 +8,24 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { API_URL } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 import { logoutSession } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
-type Account = { username: string };
 type Profile = { name: string | null; lastName: string | null; imageUrl: string | null };
 
 export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
-  const account = useApiResource<Account>("/users/me");
-  const profile = useApiResource<Profile>(account.data ? "/profile/me" : null);
+  const { data: session } = authClient.useSession();
+  const account = session?.user.emailVerified ? session.user : null;
+  const username = account?.username ?? account?.name;
+  const profile = useApiResource<Profile>(account ? "/profile/me" : null);
   const [signingOut, setSigningOut] = useState(false);
   const logoutPending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
-  const name = [profile.data?.name, profile.data?.lastName].filter(Boolean).join(" ") || account.data?.username || "My account";
+  const name = [profile.data?.name, profile.data?.lastName].filter(Boolean).join(" ") || username || "My account";
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const image = profile.data?.imageUrl;
   const avatarUrl = image ? (/^(https?:\/\/|\/)/.test(image) ? image : `${API_URL}/avatar/${encodeURIComponent(image)}`) : undefined;
@@ -53,11 +55,11 @@ export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
       >
         <Avatar size="lg">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-          <AvatarFallback>{account.data ? initials : <UserRound aria-hidden="true" className="size-5" />}</AvatarFallback>
+          <AvatarFallback>{account ? initials : <UserRound aria-hidden="true" className="size-5" />}</AvatarFallback>
         </Avatar>
         <span className={cn("min-w-0 flex-1", !mobile && "md:hidden xl:block")}>
           <span className="block truncate text-sm font-semibold">{name}</span>
-          {account.data && <span className="block truncate text-xs text-muted-foreground">@{account.data.username}</span>}
+          {account && <span className="block truncate text-xs text-muted-foreground">@{username}</span>}
         </span>
         <MoreHorizontal aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground", !mobile && "md:hidden xl:block")} />
       </Menu.Trigger>
@@ -66,7 +68,7 @@ export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
           <Menu.Popup aria-label="Account" className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-popover/95 p-2 text-popover-foreground shadow-xl outline-none backdrop-blur-xl">
             <div className="border-b border-border px-3 py-2">
               <p className="truncate text-sm font-semibold">{name}</p>
-              {account.data && <p className="truncate text-xs text-muted-foreground">@{account.data.username}</p>}
+              {account && <p className="truncate text-xs text-muted-foreground">@{username}</p>}
             </div>
             <Menu.Item
               disabled={signingOut}
