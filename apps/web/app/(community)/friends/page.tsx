@@ -63,13 +63,7 @@ export default function FriendsPage() {
   };
 
   return (
-    /* min-w-0: allows the main element to minify
-    flex-1: makes the main element fill the available space */
     <main className="min-w-0 flex-1">
-      {/* flex: make the parent container a flexbox
-      flex-col: stack children vertically
-      gap-2: add vertical spacing between children 8 pixels 
-      p*: padding */}
       <header className="flex flex-col gap-2 px-4 pt-7 pb-5 sm:px-6">
         <p className="font-mono text-xs text-muted-foreground">YOUR COMMUNITY</p>
         <h1 className="text-2xl font-semibold tracking-tight">Friends</h1>
