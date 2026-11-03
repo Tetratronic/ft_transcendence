@@ -5,15 +5,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthController } from './auth.controller';
-import { UsersModule } from '../users/users.module';
 import { createAuth } from './better-auth';
 import { SessionAuthGuard } from './session-auth.guard';
 
 @Global()
 @Module({
   imports: [
-    UsersModule,
     BetterAuthModule.forRootAsync({
       inject: [PrismaService, ConfigService],
       useFactory: (prisma: PrismaService, config: ConfigService) => ({
@@ -28,7 +25,6 @@ import { SessionAuthGuard } from './session-auth.guard';
       disableGlobalAuthGuard: true,
     }),
   ],
-  controllers: [AuthController],
   providers: [
     SessionAuthGuard,
     { provide: APP_GUARD, useExisting: SessionAuthGuard },
