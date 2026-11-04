@@ -190,3 +190,17 @@
 @media (min-width: 1280px) {
   .app-shell-grid { grid-template-columns: 240px minmax(0, 1fr) 320px; }
 }
+
+@theme {
+  --color-post-bg: #000000;
+  --color-post-text: #E7E9EA;
+  --color-post-dim: #71767B;
+  --color-post-border: #2F3336;
+  --color-post-blue: #1D9BF0;
+  --color-post-like: #F91880;
+  --color-post-hover: rgba(255, 255, 255, 0.03);
+  --color-post-card: #151515;
+  --color-post-overlay: rgba(91, 112, 131, 0.4);
+  --color-post-disabled: #39393B;
+  --color-post-white: #FFFFFF;
+}
