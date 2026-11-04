@@ -39,8 +39,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             const { teamId } = await params;
             const res = await fetch(`http://localhost:3001/team/${teamId}`, { cache: "no-store" });
             const teamObj = await res.json();
-            console.log(teamObj)
-            console.log("team name", teamObj.name)
+    
             SetFormInfo({
                 name: teamObj[0].name ,
                 bio: teamObj[0].bio ,
@@ -52,7 +51,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
                 category: teamObj[0].category ?? [],
             });
             // alert(FormValue);
-            console.log("form", FormValue);
+
         }
         loadTeam();
     }, []);
@@ -63,8 +62,6 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
        .then(setUser)
        .catch(() => router.replace("/login"));
    }, [router]); 
-
-   console.log("user",user)
 
     function handleForm(field: string, value: any) {
         SetFormInfo((prev) => ({ ...prev, [field]: value }));
@@ -84,7 +81,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             country: FormValue.country,
             status: FormValue.status
         };
-        console.log(JSON.stringify(payload))
+     
 
         try {
             const response = await fetch("http://localhost:3001/team/create", {
@@ -95,15 +92,15 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             })
             const json = await response.json()
             alert(json.message);
-            console.log(json);
+            
             if (response.ok) {
-                console.log("create team")
+         
                router.push("/team")
             }
         }
         catch (error) {
             setError(true);
-            console.log("error in create team ", error);
+       
         }
     }
 
@@ -124,19 +121,19 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
                 setImageUploaded(true);
             }
             else {
-                console.log("error in request ");
+    
                 setImageError("Upload failed, please try again");
                 throw new Error("Error in submit image")
             }
         }
         catch (error) {
-            console.log("log error", error);
+
             setImageError("Upload failed, please try again");
         }
     }
 
     return (
-        <AppShell>
+     
         <div className="   flex justify-center  top-1.5 p-8 "  >
             <form onSubmit={handleSubmit} className="w-1/2      p-3 bg-surface-raised border border-border " >
                 <InputForm
@@ -208,7 +205,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             </form>
                 {error && ( <span>Error in create user because </span>)}
         </div>
-        </AppShell>
+
     )
 }
 

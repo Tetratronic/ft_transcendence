@@ -1,0 +1,80 @@
+import { API_URL } from "@/lib/api"
+import type { CurrentUser, JoinRequest } from "./types"
+
+// Where your NestJS serves uploaded images
+export const IMAGE_BASE = "http://localhost:3001/avatar/"
+
+// All backend paths in one place (API_URL is added for you)
+export const endpoints = {
+  // GET: the logged in user
+  me: "/auth/me",
+  // GET: all join requests of this team (TeamJoinController.findAll)
+  joinRequests: (teamId: string) => `/team/${teamId}/team-join`,
+  // PATCH: accept one join request
+  acceptRequest: (teamId: string, requestId: string) =>
+    `/team/${teamId}/team-join/${requestId}/accept`,
+  // PATCH: reject one join request
+  rejectRequest: (teamId: string, requestId: string) =>
+    `/team/${teamId}/team-join/${requestId}/reject`,
+  // POST: the current user asks to join this team (TeamJoinController.create)
+  sendJoinRequest: (teamId: string) => `/team/${teamId}/team-join`,
+  // POST: the current user leaves this team (TeamController.LeaveTeam)
+  leaveTeam: (teamId: string) => `/team/${teamId}/leave`,
+  // POST: create a post in this team (no post controller was shared yet, fill this in)
+  createPost: (teamId: string) => "",
+}
+
+// One small helper used by all the functions below
+async function request(path: string, options: RequestInit = {}) {
+  if (path === "") {
+    throw new Error("Endpoint is empty. Fill it in team-api.ts")
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    credentials: "include", // send the login cookie
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  })
+
+  if (!response.ok) throw new Error("Request failed")
+  return response
+}
+
+export async function getCurrentUser(): Promise<CurrentUser> {
+  const response = await request(endpoints.me)
+  return response.json()
+}
+
+// If your backend returns { requests: [...] } change this to: return data.requests
+export async function getJoinRequests(teamId: string): Promise<JoinRequest[]> {
+  const response = await request(endpoints.joinRequests(teamId))
+  return response.json()
+}
+
+export async function answerJoinRequest(
+  teamId: string,
+  requestId: string,
+  accept: boolean
+) {
+  // two different routes: /accept and /reject (no body needed)
+  const path = accept
+    ? endpoints.acceptRequest(teamId, requestId)
+    : endpoints.rejectRequest(teamId, requestId)
+
+  await request(path, { method: "PATCH" })
+}
+
+export async function sendJoinRequest(teamId: string) {
+  await request(endpoints.sendJoinRequest(teamId), { method: "POST" })
+}
+
+export async function leaveTeam(teamId: string) {
+  await request(endpoints.leaveTeam(teamId), { method: "POST" })
+}
+
+export async function createPost(teamId: string, text: string) {
+  await request(endpoints.createPost(teamId), {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  })
+}
