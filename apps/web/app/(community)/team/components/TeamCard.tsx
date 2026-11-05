@@ -1,54 +1,128 @@
-import Img from "next/image"
-import Link from "next/link"
-import {Image, Globe} from "lucide-react"
 
-type team = {
-    teamId: string;
-    name:string;
-    imageUrl: string;
-    category: string[];
-    status: false;
-    country: string;
+import Link from 'next/link'
+import { Globe } from 'lucide-react'
 
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { cn } from '@/lib/utils'
+import { API_URL } from '@/lib/api'
 
+type Team = {
+  teamId: string | number
+  name: string
+  imageUrl?: string | null
+  category?: string[] 
+  status: boolean
+  country?: string | null
+  slug: string
 }
 
-export default function TeamCard(Team: team){
+export default function TeamCard({
+  teamId,
+  name,
+  imageUrl,
+  category = [],
+  status,
+  country,
+  slug
+}: Team) {
+  return (
+    <Link
+      href={`/team/${encodeURIComponent(slug)}`}
+      className="group block w-full rounded-xl outline-none sm:w-72"
+      aria-label={`View ${name} team`}
+    >
+      <Card
+        className={cn(
+          'h-full gap-4 py-4 transition-all duration-200',
+          'group-hover:-translate-y-1 group-hover:bg-accent group-hover:shadow-md',
+          'group-focus-visible:ring-2 group-focus-visible:ring-ring',
+        )}
+      >
+        <CardHeader className="flex flex-row items-center gap-3 px-4">
+          <Avatar className="size-12 shrink-0">
+            <AvatarImage
+              src={
+                imageUrl
+                  ? `${API_URL}/avatar/${imageUrl}`
+                  : undefined
+              }
+              alt={`${name} logo`}
+            />
+            <AvatarFallback>
+              {name.charAt(0).toUpperCase() || '?'}
+            </AvatarFallback>
+          </Avatar>
 
-    let style = "px-2.5 py-1 rounded-full text-[11px] font-medium border border-border bg-surface text-fg-secondary whitespace-nowrap";
+          <div className="flex min-w-0 items-center gap-2">
+            {country ? (
+              <img
+                src={`https://flagcdn.com/w40/${country.toLowerCase()}.png`}
+                alt={`${country} flag`}
+                width={28}
+                height={20}
+                loading="lazy"
+                className="h-5 w-7 shrink-0 rounded-sm border object-cover"
+              />
+            ) : (
+              <Globe
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-label="No country"
+              />
+            )}
 
-    return (
-        <Link href={`team/${encodeURIComponent(Team.teamId)}`} className="flex flex-col text-[12px] w-full sm:w-72
-         text-fg-secondary border border-border p-4 bg-surface-elevated rounded-xl
-         hover:bg-surface-hover hover:border-accent hover:-translate-y-1 duration-200 transition-all shadow-sm hover:shadow-md cursor-pointer" >
+            <CardTitle className="truncate text-base">
+              {name}
+            </CardTitle>
+          </div>
+        </CardHeader>
 
-            <div className="flex items-center gap-3" >
-            {
-                Team.imageUrl ? <img alt={Team.name} src={`http://localhost:3001/avatar/${Team.imageUrl}`} width={52} height={52} className="border-2 border-border rounded-full object-cover shrink-0" /> :
-                <Image  width={52} height={52} className="border-2 border-border rounded-full p-2 shrink-0" />
-            }
-
-            <div className="flex items-center gap-2 min-w-0" >
-                {
-                    Team.country ? <img  src={`https://flagcdn.com/w40/${Team.country.toLowerCase()}.png`} width={28} height={28} alt={`${Team.country} flag`} className="border-2 border-border rounded-md shrink-0 object-cover"   /> :
-                    <Globe width={28} height={28} className="border-2 border-border rounded-md shrink-0 p-1 text-fg-muted" />
-                }
-
-                <span className="font-serif text-[15px] font-semibold text-fg truncate" >{Team.name}</span>
+        <CardContent className="space-y-4 px-4">
+          {category.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {category.map((item) => (
+                <Badge
+                  key={item}
+                  variant="secondary"
+                  className="whitespace-nowrap"
+                >
+                  {item}
+                </Badge>
+              ))}
             </div>
-            </div>
+          )}
 
-            <div className="flex flex-wrap gap-1.5 mt-3" >
-            {
-                Team.category.map((item)=>(
-                    <span key={item} className={style} >{item} </span>
-                ))
-            }
-            </div>
-
-            <div className="flex justify-center w-full mt-4" >
-                <span className="text-[11px] font-medium border border-border py-1 px-6 rounded-full bg-surface-raised hover:border-accent transition-colors" >{Team.status  ? <span className="text-accent">● opened</span> : <span className="text-fg-muted">● closed</span> } </span>
-            </div>
-        </Link>
-    )
+          <div className="flex justify-center">
+            <Badge
+              variant="outline"
+              className={cn(
+                'gap-1.5 px-5',
+                status
+                  ? 'text-green-600 dark:text-green-500'
+                  : 'text-muted-foreground',
+              )}
+            >
+              <span
+                className={cn(
+                  'size-2 rounded-full',
+                  status ? 'bg-green-500' : 'bg-muted-foreground',
+                )}
+              />
+              {status ? 'Open' : 'Closed'}
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  )
 }

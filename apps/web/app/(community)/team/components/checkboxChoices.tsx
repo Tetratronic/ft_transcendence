@@ -1,147 +1,197 @@
 'use client'
-// import Select from 'react-dropdown-select'
-import { useState } from "react";
-import InputFrom from "@/components/InputForm";
-import { it } from "node:test";
 
+import { useState } from 'react'
+import { Check, ChevronsUpDown, X } from 'lucide-react'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 
 const GROUPS = [
   {
-    category: "Offensive Security",
-    items: ["Penetration Testing", "Red Teaming", "Bug Bounty / Vulnerability Research"],
+    category: 'Offensive Security',
+    items: ['Penetration Testing', 'Red Teaming', 'Bug Bounty / Vulnerability Research'],
   },
   {
-    category: "Defensive Security",
+    category: 'Defensive Security',
     items: [
-      "Security Operations (SOC Analyst)",
-      "Incident Response",
-      "Threat Intelligence",
-      "Blue Team Engineering",
+      'Security Operations (SOC Analyst)',
+      'Incident Response',
+      'Threat Intelligence',
+      'Blue Team Engineering',
     ],
   },
   {
-    category: "Application & Product Security",
-    items: ["Application Security (AppSec)", "Cloud Security", "DevSecOps"],
+    category: 'Application & Product Security',
+    items: ['Application Security (AppSec)', 'Cloud Security', 'DevSecOps'],
   },
   {
-    category: "Identity & Infrastructure",
-    items: ["Identity and Access Management (IAM)", "Network Security", "Endpoint Security"],
+    category: 'Identity & Infrastructure',
+    items: ['Identity and Access Management (IAM)', 'Network Security', 'Endpoint Security'],
   },
   {
-    category: "Governance & Human-Facing",
+    category: 'Governance & Human-Facing',
     items: [
-      "GRC (Governance, Risk, and Compliance)",
-      "Security Awareness / Social Engineering Defense",
-      "Digital Forensics",
+      'GRC (Governance, Risk, and Compliance)',
+      'Security Awareness / Social Engineering Defense',
+      'Digital Forensics',
     ],
   },
   {
-    category: "Specialized / Niche",
+    category: 'Specialized / Niche',
     items: [
-      "Cryptography",
-      "IoT / Embedded Security",
-      "ICS/OT Security",
-      "Malware Analysis / Reverse Engineering",
+      'Cryptography',
+      'IoT / Embedded Security',
+      'ICS/OT Security',
+      'Malware Analysis / Reverse Engineering',
     ],
   },
-];
+]
 
-// Map full names -> short abbreviations for badge display
+// Full name -> short abbreviation for the badges
 const ABBREVIATIONS: Record<string, string> = {
-  "Penetration Testing": "PenTest",
-  "Red Teaming": "Red Team",
-  "Bug Bounty / Vulnerability Research": "Bug Bounty",
-  "Security Operations (SOC Analyst)": "SOC",
-  "Incident Response": "IR",
-  "Threat Intelligence": "CTI",
-  "Blue Team Engineering": "Blue Team",
-  "Application Security (AppSec)": "AppSec",
-  "Cloud Security": "CloudSec",
-  DevSecOps: "DevSecOps",
-  "Identity and Access Management (IAM)": "IAM",
-  "Network Security": "NetSec",
-  "Endpoint Security": "EDR",
-  "GRC (Governance, Risk, and Compliance)": "GRC",
-  "Security Awareness / Social Engineering Defense": "SocEng",
-  "Digital Forensics": "DFIR",
-  Cryptography: "Crypto",
-  "IoT / Embedded Security": "IoT Sec",
-  "ICS/OT Security": "ICS/OT",
-  "Malware Analysis / Reverse Engineering": "RevEng",
-};
-
-const getAbbr = (name: string) => ABBREVIATIONS[name] ?? name;
-type TYPE= {
- 
-  setArray: (array : string, value: any)=> void;
+  'Penetration Testing': 'PenTest',
+  'Red Teaming': 'Red Team',
+  'Bug Bounty / Vulnerability Research': 'Bug Bounty',
+  'Security Operations (SOC Analyst)': 'SOC',
+  'Incident Response': 'IR',
+  'Threat Intelligence': 'CTI',
+  'Blue Team Engineering': 'Blue Team',
+  'Application Security (AppSec)': 'AppSec',
+  'Cloud Security': 'CloudSec',
+  DevSecOps: 'DevSecOps',
+  'Identity and Access Management (IAM)': 'IAM',
+  'Network Security': 'NetSec',
+  'Endpoint Security': 'EDR',
+  'GRC (Governance, Risk, and Compliance)': 'GRC',
+  'Security Awareness / Social Engineering Defense': 'SocEng',
+  'Digital Forensics': 'DFIR',
+  Cryptography: 'Crypto',
+  'IoT / Embedded Security': 'IoT Sec',
+  'ICS/OT Security': 'ICS/OT',
+  'Malware Analysis / Reverse Engineering': 'RevEng',
 }
-export default function SpecializationMultiSelect(arg: TYPE) {
-  const [selected, setSelected] = useState<string[]>([]);
-  const [open, setOpen] = useState(false);
 
-  const toggleOption = (value: string) => {
-    setSelected((prev) =>
-      prev.includes(value) ? prev.filter((item) => item !== value) : [value, ...prev]
-    );
-    
-    arg.setArray("category", selected);
-  };
+const getAbbr = (name: string) => ABBREVIATIONS[name] ?? name
+
+type Props = {
+  /** Controlled mode: pass the selected list and onChange. Optional. */
+  value?: string[]
+  onChange?: (next: string[]) => void
+  /** Old API, still supported: setArray("category", nextArray) */
+  setArray?: (field: string, value: string[]) => void
+  field?: string
+  label?: string
+  id?: string
+}
+
+export default function SpecializationMultiSelect({
+  value,
+  onChange,
+  setArray,
+  field = 'category',
+  label = 'Specializations',
+  id = 'specializations',
+}: Props) {
+  const [internal, setInternal] = useState<string[]>([])
+  const [open, setOpen] = useState(false)
+
+  // Works controlled (value prop) or on its own (internal state)
+  const selected = value ?? internal
+
+  const update = (next: string[]) => {
+    if (value === undefined) setInternal(next)
+    onChange?.(next)
+    setArray?.(field, next) // gets the NEW array, not the stale one
+  }
+
+  const toggle = (item: string) =>
+    update(selected.includes(item) ? selected.filter((i) => i !== item) : [...selected, item])
 
   return (
-    <div className="w-full flex  text-[15px] items-start">
-      <div className="relative w-99">
-        <label className="mt-6 block font-body text-fg-secondary ">Specializations</label>
+    <div className="w-full space-y-3">
+      <Label htmlFor={id}>{label}</Label>
 
-        {/* Selected badges */}
-        <div className="gap-1 my-3 flex flex-wrap">
-          {selected.map((item) => (
-            <span
-              key={item}
-              onClick={() => toggleOption(item)}
-              className="border border-border bg-surface p-1 m-1 rounded-full cursor-pointer"
-              title={item} // full name on hover
-            >
-              {getAbbr(item)} ✕ 
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger >
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            className="w-full justify-between font-normal"
+          >
+            <span className={cn(selected.length === 0 && 'text-muted-foreground')}>
+              {selected.length === 0 ? 'Select specializations...' : `${selected.length} selected`}
             </span>
+            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+          <Command>
+            <CommandInput placeholder="Search specializations..." />
+            <CommandList className="max-h-72">
+              <CommandEmpty>No specialization found.</CommandEmpty>
+              {GROUPS.map((group) => (
+                <CommandGroup key={group.category} heading={group.category}>
+                  {group.items.map((item) => {
+                    const checked = selected.includes(item)
+                    return (
+                      <CommandItem
+                        key={item}
+                        value={item}
+                        keywords={[getAbbr(item)]}
+                        onSelect={() => toggle(item)} // popover stays open for multi-select
+                      >
+                        <span
+                          className={cn(
+                            'flex size-4 shrink-0 items-center justify-center rounded-sm border',
+                            checked ? 'border-primary bg-primary text-primary-foreground' : 'opacity-60',
+                          )}
+                        >
+                          {checked && <Check className="size-3" />}
+                        </span>
+                        {item}
+                      </CommandItem>
+                    )
+                  })}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+
+      {/* Selected badges, click the x to remove */}
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selected.map((item) => (
+            <Badge key={item} variant="secondary" className="gap-1 pr-1" title={item}>
+              {getAbbr(item)}
+              <button
+                type="button"
+                aria-label={`Remove ${item}`}
+                className="rounded-sm p-0.5 hover:bg-foreground/10"
+                onClick={() => toggle(item)}
+              >
+                <X className="size-3" />
+              </button>
+            </Badge>
           ))}
         </div>
-
-        {/* Dropdown trigger */}
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o) }
-          className="w-full text-left border  border-border hover:border-accent-hover p-2 rounded-md"
-        >
-          Select specializations...
-        </button>
-
-        {/* Custom dropdown list */}
-        {open && (
-          <div className="flex flex-col overflow-y-auto items-start max-h-75 border border-border rounded-md mt-1">
-            {GROUPS.map((group) => (
-              <div key={group.category} className="w-full">
-                <div className="px-2 py-1 font-semibold text-sm bg-surface">
-                  {group.category}
-                </div>
-                {group.items.map((item) => (
-                  <label
-                    key={item}
-                    className="flex items-center gap-2 w-full px-3 py-1 hover:bg-surface cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(item)}
-                      onChange={() => toggleOption(item)}
-                      className="m-1"
-                    />
-                    {item}
-                  </label>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
-  );
+  )
 }

@@ -35,7 +35,7 @@ async function request(path: string, options: RequestInit = {}) {
     headers: { "Content-Type": "application/json" },
     ...options,
   })
-
+  console.log(response);
   if (!response.ok) throw new Error("Request failed")
   return response
 }

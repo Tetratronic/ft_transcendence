@@ -7,7 +7,7 @@ import type { Team } from "../_lib/types"
 
 // Top box: logo, name, tagline, country flag and categories
 export default function TeamHeader({ team }: { team: Team }) {
-  console.log("team url ", team.imageUrl);
+  
   return (
     <Card>
       <CardContent className="space-y-4">
