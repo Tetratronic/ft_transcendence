@@ -1,15 +1,42 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { NotFoundError } from 'rxjs';
+import { Prisma, Role } from '@prisma/client';
 
 @Injectable()
 export class TeamService {
   constructor( private readonly prisma: PrismaService){}
+
+    private async assertCanManage(
+      teamId: string,
+      actorId: string,
+      db: Prisma.TransactionClient = this.prisma,
+    ) {
+      console.log(teamId, actorId)
+      const actor = await db.teamMember.findFirst({
+        where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER, Role.ADMIN] } },
+      });
+      console.log("acotr", actor)
+      if (!actor) throw new ForbiddenException('Only team admins can do this');
+    }
+      private async checkIsTheOwner(
+      teamId: string,
+      actorId: string,
+      db: Prisma.TransactionClient = this.prisma,
+    ) {
+      console.log(teamId, actorId)
+      const actor = await db.teamMember.findFirst({
+        where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER] } },
+      });
+      
+      if (!actor) throw new ForbiddenException('Only team owner can do this');
+    }
+
   async create(createTeamDto: CreateTeamDto, user_id :string) {
- try{
-  return await this.prisma.teams.create({
+   try{
+    return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
             bio: createTeamDto.bio,
             imageUrl: createTeamDto.imageUrl,
@@ -51,7 +78,7 @@ export class TeamService {
   }
 
  async  findOne(id: string) {
-    const team = await this.prisma.teams.findUnique({where: {id: id}});
+    const team = await this.prisma.teams.findUnique({where: {slug: id}});
     if (!team){
    
       return new NotFoundException("team not found")
@@ -62,6 +89,8 @@ export class TeamService {
 
  async update(id: string, updateTeamDto: UpdateTeamDto, user_id : string) {
     // id is of the user just the
+
+
     const member = await this.prisma.teams.findUnique({where:{id: id},
       include:{
         member:{where:{User_id: user_id}}
@@ -69,6 +98,7 @@ export class TeamService {
     })
     if (!member?.member)
         throw new Error("member is not part of this team");
+      await this.checkIsTheOwner(id, user_id);
     return await  this.prisma.teams.update({
       where:{id: id},
       data:{
@@ -165,6 +195,20 @@ async joinTeam(user_id: string, id: string){
     }
     return teams; 
   }
+async changeOwnerShipOfTheTeam(teamId: string, actorId: string, userId: string){
+
+  await this.checkIsTheOwner(teamId, actorId);
+
+  try{
+    const { count} = await this.prisma.teamMember.updateMany({where: {team_id: teamId, User_id: userId},
+      data:{role: Role.OWNER}
+    })
+    if (count == 0) throw  new NotFoundException("user is not part of the team ")
+      return {userId: userId, role: Role.OWNER};
+  }catch(error){
+    return error;
+  }
 
 
+}
 }
