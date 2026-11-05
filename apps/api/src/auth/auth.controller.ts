@@ -9,10 +9,12 @@ import {
   UnauthorizedException,
   UseGuards,
   Body,
+  Query,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from '@nestjs/passport';
-import type { Request, Response } from 'express';
+import { response, type Request, type Response } from 'express';
 import { AuthService, type AuthSession } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -29,10 +31,8 @@ export class AuthController {
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('register')
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) response: Response) {
-    const session = await this.authService.register(dto);
-    this.setSessionCookies(response, session);
-    return { message: 'Registration successful' };
+  async register(@Body() dto: RegisterDto) {
+     return this.authService.register(dto);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -81,6 +81,34 @@ export class AuthController {
     const session = await this.authService.createSession(request.user.id, request.user.username);
     this.setSessionCookies(response, session);
     response.redirect(`${this.configService.getOrThrow<string>('WEB_ORIGIN')}/dashboard`);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Get('verify-email')
+  async verifyEmail(@Query('token') token: unknown, @Res() response: Response) {
+    const loginUrl = new URL(
+      "/login",
+      this.configService.getOrThrow<string>("FRONTEND_URL"),
+    );
+
+    response.setHeader("Cache-Control", "no-store");
+
+    try {
+      if (typeof token !== "string" || token.length !== 64) {
+        throw new BadRequestException("Invalid token");
+      }
+
+      await this.authService.verifyEmail(token);
+
+      loginUrl.searchParams.set("verified", "1");
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) {
+        throw error;
+      }
+
+    loginUrl.searchParams.set("verification", "invalid");
+  }
+    return response.redirect(303, loginUrl.toString());
   }
 
   private setSessionCookies(response: Response, session: AuthSession) {

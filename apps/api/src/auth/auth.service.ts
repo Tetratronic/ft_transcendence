@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -13,6 +14,12 @@ import { UsersService } from '../users/users.service';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import { MailService } from '../mail/mail.service';
+import { createHash, randomBytes } from 'node:crypto';
+
+const hashToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+
+
 
 interface RefreshTokenPayload {
   sub: string;
@@ -36,7 +43,7 @@ export class AuthService {
     private readonly mailService: MailService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthSession> {
+  async register(dto: RegisterDto): Promise<{ message: string }> {
     const email = dto.email.trim().toLowerCase();
     const username = dto.username.trim();
     const existingUser = await this.prisma.user.findFirst({
@@ -53,7 +60,7 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await this.prisma.user.create({
-      data: { email, username, passwordHash },
+      data: { email, username, passwordHash, emailVerified: false },
     });
     await this.prisma.userProfile.create({
       data:{
@@ -61,7 +68,6 @@ export class AuthService {
         name: user.username,
         lastName: null,
         email: user.email,
-  
         bio: null,
         auth:{
           connect: {
@@ -70,7 +76,10 @@ export class AuthService {
       }
     }
     })
-    return this.createSession(user.id, user.username);
+
+    await   this.sendVerificationEmail(user.id);
+    return { message: 'Registration successful. Please check your email to verify your account.' };
+
   }
 
   async login(dto: LoginDto): Promise<AuthSession> {
@@ -80,6 +89,10 @@ export class AuthService {
 
     if (!user?.passwordHash || !(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (!user.emailVerified) {
+      throw new UnauthorizedException('Email not verified. Please check your email for the verification link.');
     }
 
     return this.createSession(user.id, user.username);
@@ -195,10 +208,58 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
+  async verifyEmail(token: string) {
+  const result = await this.prisma.user.updateMany({
+    where: {
+      emailVerified: false,
+      emailVerificationTokenHash: hashToken(token),
+      emailVerificationExpiresAt: { gt: new Date() },
+    },
+    data: {
+      emailVerified: true,
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
+    },
+  });
+
+  if (result.count === 0) {
+    throw new BadRequestException('Invalid or expired confirmation link');
+  }
+
+  return { message: 'Email confirmed. You can now log in.' };
+}
+
   private async uniqueGitHubUsername(login: string, githubId: string): Promise<string> {
     const base = login.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'github';
     const candidate = `${base}-${githubId}`.slice(0, 32);
     const existing = await this.prisma.user.findUnique({ where: { username: candidate } });
     return existing ? `github-${githubId}`.slice(0, 32) : candidate;
+  }
+
+  async sendVerificationEmail(userID: string){
+    const token = randomBytes(32).toString('hex');
+
+    const user = await this.prisma.user.update({
+      where: { id: userID },
+      data: {
+        emailVerificationTokenHash: hashToken(token),
+        emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      },
+    });
+
+    const apiUrl = this.configService
+      .getOrThrow<string>("NEXT_PUBLIC_API_URL")
+      .replace(/\/$/, "");
+
+    const url = new URL(`${apiUrl}/auth/verify-email`);
+    url.searchParams.set("token", token);
+
+    if (!user.email) {
+  throw new BadRequestException(
+    "This account does not have an email address.",
+  );
+}
+
+    await this.mailService.sendVerification(user.email, url.toString());
   }
 }

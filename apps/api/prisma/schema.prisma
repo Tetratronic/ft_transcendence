@@ -33,7 +33,7 @@ model User {
   refreshTokens    RefreshToken[]
   // email confirmation
   emailVerified    Boolean        @default(false)
-  emailverificationTokenHash  String?     @unique
+  emailVerificationTokenHash  String?     @unique
   emailVerificationExpiresAt  DateTime?
 
   // Friendships

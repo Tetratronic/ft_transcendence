@@ -36,6 +36,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const router = useRouter();
   const isRegister = mode === "register";
   const [showPassword, setShowPassword] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const form = useForm<AuthValues>({
     resolver: zodResolver(createAuthSchema(mode)),
     defaultValues: { email: "", username: "", password: "" },
@@ -47,6 +48,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   // handleSubmit supplies validated values, not a browser submit event.
   async function onSubmit(data: AuthValues) {
     form.clearErrors("root");
+    setSuccessMessage(null);
     const payload = {
       email: data.email,
       password: data.password,
@@ -69,6 +71,20 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               : String(body.message)
             : "Authentication failed. Check your details and try again.";
         form.setError("root.server", { message });
+        return;
+      }
+      if (isRegister) {
+        const body: unknown = await response.json().catch(() => null);
+
+        const message =
+          typeof body === "object" &&
+            body !== null &&
+            "message" in body &&
+            typeof body.message === "string"
+            ? body.message
+            : "Account created. Check your email to confirm it.";
+
+        setSuccessMessage(message);
         return;
       }
       router.replace("/dashboard");
@@ -258,6 +274,11 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 ? "Create account"
                 : "Sign in"}
           </Button>
+          {successMessage && (
+            <p role="status" className="text-sm text-emerald-500">
+              {successMessage}
+            </p>
+          )}
           <a
             href={`${API_URL}/auth/github`}
             className={buttonVariants({
