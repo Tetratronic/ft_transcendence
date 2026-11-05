@@ -31,7 +31,7 @@ import { UseInterceptors } from '@nestjs/common';
 	@Get('status')
 	async findTeam(@Query('status') status: boolean){
 		try{
-			 console.log("get  status")
+			
 			return await this.teamService.findTeams( status);
 		}
 		catch(error){
@@ -59,7 +59,7 @@ import { UseInterceptors } from '@nestjs/common';
 	@Get(':id/members')
 	async findTeamMembers(@Param('id') id:string){
 		try {
-			// console.log("get members of team id ");
+		
 			return await this.teamService.findTeamMembers(id);      
 		} catch (error) {
 			return {message: "Team not found"}
@@ -71,7 +71,7 @@ import { UseInterceptors } from '@nestjs/common';
 	@Post(':id/join')
 	async joinTeam(@Param(':id') id:string, @Req() request: Request &{user: AccessTokenPayload}){
     try{
-		// console.log(":id/join post  ")
+		
     	return await  this.teamService.joinTeam(request.user.sub, id);
     }
     catch(error){
@@ -86,7 +86,7 @@ import { UseInterceptors } from '@nestjs/common';
 	@Post(':id/leave')
   	async LeaveTeam(@Param(':id') id:string, @Req() request:Request &{user: AccessTokenPayload}){
 		try{
-			console.log("post : id/leave");
+			
 			return await this.teamService.LeaveTeam(request.user.sub, id);
 		}
 		catch(error){
@@ -97,8 +97,7 @@ import { UseInterceptors } from '@nestjs/common';
 	@Get(':id')
 	async findOne(@Param('id') id: string) {
 	try{
-		console.log("team id ", id)
-		console.log("get  team by id  ");
+		
 		return await this.teamService.findOne(id);
 	}
 	catch(error){
@@ -110,7 +109,7 @@ import { UseInterceptors } from '@nestjs/common';
 	@Patch(':id')
 	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: AccessTokenPayload}) {
 	try{
-		console.log("update team by id");
+		
 		return await this.teamService.update(id, updateTeamDto, request.user.sub);
 	}
 		catch(error){
@@ -120,7 +119,7 @@ import { UseInterceptors } from '@nestjs/common';
 
 	@Delete(':id')
 	async remove(@Param('id') id: string) {
-		console.log("remove team by id ");
+		
 		try{
 			return await  this.teamService.remove(id);
 

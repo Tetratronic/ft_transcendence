@@ -12,12 +12,17 @@ export class TeamService {
   return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
             bio: createTeamDto.bio,
-            imageUrl: createTeamDto.image,
+            imageUrl: createTeamDto.imageUrl,
             category: createTeamDto.category,
             country: createTeamDto.country,
             status: createTeamDto.status,
             ranking: createTeamDto.ranking,
             requirement : createTeamDto.requirement,
+            website: createTeamDto.website, 
+            discord: createTeamDto.discord,
+            github: createTeamDto.github,
+            tagline: createTeamDto.tagline,
+            slug: createTeamDto.slug,
              Owner_id: user_id,
             
              member: {create:{
@@ -48,7 +53,7 @@ export class TeamService {
  async  findOne(id: string) {
     const team = await this.prisma.teams.findUnique({where: {id: id}});
     if (!team){
-      console.log("team not found")
+   
       return new NotFoundException("team not found")
 
     }
@@ -69,12 +74,17 @@ export class TeamService {
       data:{
         name: updateTeamDto.name,
         bio: updateTeamDto.bio,
-        imageUrl: updateTeamDto.image,
+        imageUrl: updateTeamDto.imageUrl,
         category: updateTeamDto.category,
         country: updateTeamDto.country,
         status: updateTeamDto.status,
         requirement: updateTeamDto.requirement,
         ranking: updateTeamDto.ranking,
+        website: updateTeamDto.website, 
+        discord: updateTeamDto.discord,
+        github: updateTeamDto.github,
+        tagline: updateTeamDto.tagline,
+        slug: updateTeamDto.slug,
       }
     });
   }
@@ -83,10 +93,38 @@ export class TeamService {
     return  await this.prisma.teams.delete({where:{id: id}});
   }
 
-  async findTeamMembers(id: string){
-    const member  = await this.prisma.teams.findMany({where:{id: id}})
-    return member;
-  }
+async findTeamMembers(id: string) {
+  const members = await this.prisma.teamMember.findMany({
+    where: { team_id: id },
+    select: {
+      id: true,
+      role: true,
+      User_id: true,
+      auth: {
+        select: {
+          profile: {
+            select: {
+              name: true,
+              lastName: true,
+              imageUrl: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  console.log(members, 'members ')
+  // flatten to match the frontend TeamMember type
+  return members.map((m) => ({
+    id: m.id,
+    role: m.role,
+    User_id: m.User_id,
+    name: m.auth?.profile?.name ?? "",
+    lastname: m.auth?.profile?.lastName ?? "",
+    imageUrl: m.auth?.profile?.imageUrl ?? "",
+  }));
+}
 
 async joinTeam(user_id: string, id: string){
 
