@@ -45,8 +45,7 @@ export class ProfileController {
   @Delete('me')
   async deleteMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
     try{
-      console.log("delete me  ");
-       console.log(request.user.sub);
+
       return await  this.profileService.deleteMyProfile(request.user.sub);
     }
     catch(error){
@@ -68,7 +67,7 @@ export class ProfileController {
   async updateAvatar(@Body() imageUrl: updateAvatar, @Req() request:Request & { user: AccessTokenPayload }) {
     try {
       
-    console.log("search avatar  ");
+   
       return await this.profileService.updateUrl(imageUrl, request.user.sub);
 
     }
@@ -80,8 +79,7 @@ export class ProfileController {
   @Get('me')
   async getMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
     try{
-      console.log("get user me ")
-      console.log(request.user.sub);
+
       return await  this.profileService.findMyProfile(request.user.sub);
     }
     catch(error){
@@ -94,7 +92,7 @@ async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() requ
 
 
   try{
-    console.log("patch me   ");
+ 
     return  await this.profileService.updateMYprofile(request.user.sub, updateProfileDto);
   }
   catch(error){
@@ -106,7 +104,7 @@ async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() requ
 @Get(':id')
 async findOne(@Param('id') id: string) {
   try{
-    console.log("find id ");
+
     return await this.profileService.findOne(id);
 
   }
@@ -118,7 +116,7 @@ async findOne(@Param('id') id: string) {
 @Patch(':id')
 async update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto) {
   try{
-    console.log("update id ");
+
     return await this.profileService.update(id, updateProfileDto);
 
   }
@@ -130,7 +128,7 @@ async update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto
 @Delete(':id')
 async remove(@Param('id') id: string) {
   try{
-          console.log("delete id  ");
+    
     return await this.profileService.remove(id);
 
   }

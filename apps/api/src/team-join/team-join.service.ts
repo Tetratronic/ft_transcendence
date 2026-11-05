@@ -18,11 +18,11 @@ export class TeamJoinService {
     actorId: string,
     db: Prisma.TransactionClient = this.prisma,
   ) {
-    console.log(teamId, actorId)
+  
     const actor = await db.teamMember.findFirst({
       where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER, Role.ADMIN] } },
     });
-    console.log("acotr", actor)
+    
     if (!actor) throw new ForbiddenException('Only team admins can do this');
   }
 
@@ -30,13 +30,12 @@ export class TeamJoinService {
   async create(teamId: string, userId: string) {
     const EXPIRE_DAYS = 9;
     const DAY_MS = 24 * 60 * 60 * 1000;
-    console.log('userId =', userId);
-
+  
     const team = await this.prisma.teams.findUnique({ where: { id: teamId } });
     if (!team) throw new NotFoundException('Team not found');
     // One-team rule (delete these 3 lines if users may join several teams)
     const inTeam = await this.prisma.teamMember.findFirst({ where: { User_id: userId } });
-    console.log(inTeam);
+  
     if (inTeam?.team_id == team.id) throw new ConflictException('You are already in a team');
 
     const existing = await this.prisma.teamJoin.findUnique({
@@ -90,7 +89,7 @@ export class TeamJoinService {
       await this.assertCanManage(teamId, actorId, tx);
 
       const request = await tx.teamJoin.findUnique({ where: { id: requestId } });
-      console.log(request)
+      
       if (!request || request.teamId !== teamId || request.status !== RequestType.PENDING) {
         throw new NotFoundException('Pending request not found');
       }
@@ -125,7 +124,7 @@ export class TeamJoinService {
     await this.assertCanManage(teamId, actorId);
 
     // teamId in the where clause: you can only reject requests of YOUR team
-    console.log(teamId, requestId)
+   
 
   //  const request = await this.prisma.teamJoin.findUnique({
   //     where: { id: requestId},
@@ -135,8 +134,7 @@ export class TeamJoinService {
   //       id: true,
   //       sender: { select: { id: true, username: true } }}
   //     // data: { status: RequestType.REJECTED },
-  //   });
-  //   console.log("request",request)
+  
     const { count } = await this.prisma.teamJoin.updateMany({
       where: { id: requestId,  status: RequestType.PENDING },
       data: { status: RequestType.REJECTED },
