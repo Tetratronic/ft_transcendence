@@ -5,9 +5,10 @@ import { AuthService } from './auth.service';
 import { GitHubStrategy } from './github.strategy';
 import { JwtStrategy } from './jwt.strategy';
 import { UsersModule } from '../users/users.module';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
-  imports: [JwtModule.register({}), UsersModule],
+  imports: [JwtModule.register({}), UsersModule, MailModule],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, GitHubStrategy],
 })
