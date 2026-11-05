@@ -14,6 +14,7 @@ export type ViewerRole = "admin" | "member" | "visitor"
 export type Team = {
   id: string
   name: string
+  slug: string
   bio: string
   category: string[]
   tagline?: string
