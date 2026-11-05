@@ -134,6 +134,14 @@ model Teams{
   requirement String?
   ranking     String?
   country     String?
+
+  website     String?
+  github      String?
+  discord     String?
+  ctftimeUrl  String?
+  slug        String   @unique
+  tagline     String?  @db.VarChar(160)
+
   status      Boolean @default(false)
   imageUrl    String?
   created     DateTime @default(now())
@@ -143,6 +151,7 @@ model Teams{
   Owner       User @relation("Owner", fields: [Owner_id], references: [id])
   member      TeamMember[]
   joinRequests TeamJoin[]
+  @@index([slug])
   @@index([Owner_id])
   @@index([id])
   @@index([status])
