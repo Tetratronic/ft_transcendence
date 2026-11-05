@@ -31,6 +31,10 @@ model User {
   Team             Teams[] @relation("Owner")
   oauthAccounts    OAuthAccount[]
   refreshTokens    RefreshToken[]
+  // email confirmation
+  emailVerified    Boolean        @default(false)
+  emailverificationTokenHash  String?     @unique
+  emailVerificationExpiresAt  DateTime?
 
   // Friendships
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
