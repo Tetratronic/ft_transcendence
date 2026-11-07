@@ -4,6 +4,7 @@ import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { NotFoundError } from 'rxjs';
 import { Prisma, Role } from '@prisma/client';
+import { AwardIcon } from 'lucide-react';
 
 @Injectable()
 export class TeamService {
@@ -26,7 +27,7 @@ export class TeamService {
       actorId: string,
       db: Prisma.TransactionClient = this.prisma,
     ) {
-      console.log(teamId, actorId)
+      
       const actor = await db.teamMember.findFirst({
         where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER] } },
       });
@@ -74,16 +75,20 @@ export class TeamService {
   }
 
   async  findAll() {
-    return await this.prisma.teams.findMany();
+    return await this.prisma.teams.findMany( { orderBy: { created: 'desc' }, // newest first
+  take: 10});
   }
 
  async  findOne(id: string) {
-    const team = await this.prisma.teams.findUnique({where: {slug: id}});
+    const team = await this.prisma.teams.findUnique({where: {id: id}});
     if (!team){
-   
-      return new NotFoundException("team not found")
+      const slug  = await this.prisma.teams.findUnique({where: {slug: id}})
+      if (!slug)
+        return new NotFoundException("team not found")
 
+      return slug;
     }
+   
     return team; 
   }
 
@@ -124,6 +129,7 @@ export class TeamService {
   }
 
 async findTeamMembers(id: string) {
+  console.log('id', id);
   const members = await this.prisma.teamMember.findMany({
     where: { team_id: id },
     select: {
@@ -156,32 +162,7 @@ async findTeamMembers(id: string) {
   }));
 }
 
-async joinTeam(user_id: string, id: string){
-
-   
-   return await this.prisma.teams.update(
-      {where:{id: id},
-    data:{
-      member:{
-        // User_id: user_id,
-        connect:{id: user_id}
-      }      
-    }})
-  }
-
-  async LeaveTeam(user_id: string, id: string){
-
-    
-   
-    return await this.prisma.teams.update(
-    { where:{id: id},
-      data:{
-        member:{
-          disconnect:{id: user_id}
-      }      
-    }
-  })
-  }
+  
   async findTeams( status: boolean){
 
     return await this.prisma.teams.findMany({
@@ -195,20 +176,51 @@ async joinTeam(user_id: string, id: string){
     }
     return teams; 
   }
-async changeOwnerShipOfTheTeam(teamId: string, actorId: string, userId: string){
+async changeOwnerShipOfTheTeam(teamId: string, actorId: string, userId: string, status: Role){
 
   await this.checkIsTheOwner(teamId, actorId);
-
+  if (userId === actorId) {
+    throw new BadRequestException('You cannot change your own role');
+  }
   try{
     const { count} = await this.prisma.teamMember.updateMany({where: {team_id: teamId, User_id: userId},
-      data:{role: Role.OWNER}
-    })
+      data:{role: status}})
+
     if (count == 0) throw  new NotFoundException("user is not part of the team ")
-      return {userId: userId, role: Role.OWNER};
+
+    if (status == Role.OWNER){
+            await this.prisma.teams.update({where: {id: teamId},
+                data:{Owner_id: userId}})
+          await this.prisma.teamMember.updateMany({where:{team_id: teamId, User_id: actorId}, 
+            data: {role: Role.ADMIN}})
+
+      }
+      return {userId: userId, role: Role.OWNER}
+  
   }catch(error){
     return error;
   }
+  }
+  async removeMember(userId: string, teamId: string, actorId: string){
+    console.log(teamId, actorId, userId, ": info");
+    await this.checkIsTheOwner(teamId, actorId);
+    if (userId == actorId)  return new ForbiddenException("the you don't have access  to delete owner  ")
+    const user = this.prisma.teamMember.findUnique({where:{User_id_team_id: {User_id: userId, team_id: teamId}}})
+    if (!user) return new  NotFoundError('Member  not found ');
+      
+    try {
+      await this.prisma.teamMember.delete({
+        where: { User_id_team_id: { team_id: teamId, User_id: userId } }, // needs @@unique([team_id, User_id])
+      });
+      return { message: 'Member removed' };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundException('Member not found');
+    }
+    throw error; // any other error: let Nest return 500
+  }
+    
 
+  }
 
-}
 }
