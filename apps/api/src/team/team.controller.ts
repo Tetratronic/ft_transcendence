@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query } from '@nestjs/common';
 import { TeamService } from './team.service';
-import { CreateTeamDto } from './dto/create-team.dto';
+import { changeStatusDto, CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
@@ -55,7 +55,10 @@ import { UseInterceptors } from '@nestjs/common';
       return {message: "team  not found"}
     }
   }
-	
+	@Patch(':teamId/:userId/owner')
+	async changeStatus(@Param('teamId') teamId: string, @Param('userId') userId:string, @Req() request: Request &{user: AccessTokenPayload}, @Body() status: changeStatusDto ){
+		return this.teamService.changeOwnerShipOfTheTeam(teamId, request.user.sub, userId, status.status );
+	}
 	@Get(':id/members')
 	async findTeamMembers(@Param('id') id:string){
 		try {
@@ -67,33 +70,9 @@ import { UseInterceptors } from '@nestjs/common';
 
 	}
 	
-  	@UseGuards(JwtAuthGuard)
-	@Post(':id/join')
-	async joinTeam(@Param(':id') id:string, @Req() request: Request &{user: AccessTokenPayload}){
-    try{
-		
-    	return await  this.teamService.joinTeam(request.user.sub, id);
-    }
-    catch(error){
-    	return {message: "error in the join Team ", error
-		}
-    }
-
-	}
 
 
-  	@UseGuards(JwtAuthGuard)
-	@Post(':id/leave')
-  	async LeaveTeam(@Param(':id') id:string, @Req() request:Request &{user: AccessTokenPayload}){
-		try{
-			
-			return await this.teamService.LeaveTeam(request.user.sub, id);
-		}
-		catch(error){
-			return {message: "Error in the leave Team ", error}
-		}	
-		
-	}
+
 	@Get(':slug')
 	async findOne(@Param('slug') slug: string) {
 	try{
@@ -116,7 +95,13 @@ import { UseInterceptors } from '@nestjs/common';
 			return {message: "the Team is not found"};
 	}
 	}
+	@UseGuards(JwtAuthGuard)
+	@Delete(':id/member/:userId')
+	async removeMember(@Param('id') id: string, @Param('userId') userId: string , @Req() request: Request &{ user: AccessTokenPayload}){
 
+		return this.teamService.removeMember(userId, id, request.user.sub);		
+
+	}
 	@Delete(':id')
 	async remove(@Param('id') id: string) {
 		

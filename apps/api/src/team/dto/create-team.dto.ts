@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -12,6 +13,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { Role } from '@prisma/client';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -87,4 +89,11 @@ export class CreateTeamDto {
   @IsOptional()
   @IsBoolean()
   status?: boolean;
+}
+
+export class changeStatusDto{
+
+  @IsEnum(Role)
+  status!: Role
+
 }
