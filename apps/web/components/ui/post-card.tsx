@@ -14,7 +14,6 @@ export type PostCardProps = {
   authorName: string;
   username: string;
   time: string;
-  title: string;
   content: string;
   category: string;
   avatarUrl?: string;
@@ -75,7 +74,6 @@ export function PostCard({
   authorName,
   username,
   time,
-  title,
   content,
   category,
   avatarUrl,
@@ -154,10 +152,6 @@ export function PostCard({
       </div>
 
       <div className="mt-3 flex flex-col gap-3">
-        <h3 className="text-[15px] font-bold break-words text-post-text">
-          {title}
-        </h3>
-
         <p
           className={cn(
             "whitespace-pre-wrap text-[15px] leading-6 break-words text-post-text",

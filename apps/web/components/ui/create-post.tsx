@@ -47,7 +47,6 @@ export function CreatePost({
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -84,7 +83,6 @@ export function CreatePost({
   }, [categoryAttempt]);
 
   const canSubmit =
-    title.trim().length >= 3 &&
     content.trim().length > 0 &&
     Boolean(categoryId) &&
     !submitting &&
@@ -140,7 +138,6 @@ export function CreatePost({
     setError(null);
     try {
       const post = await createPost({
-        title: title.trim(),
         content: content.trim(),
         categoryId,
         imageUrl: imageUrl ?? undefined,
@@ -214,17 +211,6 @@ export function CreatePost({
           </div>
 
           <div className="min-w-0 flex-1">
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Title"
-              maxLength={200}
-              required
-              minLength={3}
-              disabled={submitting}
-              className="w-full bg-transparent text-xl font-bold text-post-text outline-none placeholder:text-post-dim disabled:opacity-60"
-            />
-
             <textarea
               value={content}
               onChange={(event) => setContent(event.target.value)}
