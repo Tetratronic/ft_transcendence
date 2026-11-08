@@ -8,6 +8,7 @@ import { Controller, useForm } from "react-hook-form";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import Image from "next/image";
 
+import { ResendVerificationForm } from "@/components/resend-verification-form";
 import { API_URL } from "@/lib/api";
 import {
   createAuthSchema,
@@ -32,9 +33,10 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-export function AuthForm({ mode }: { mode: AuthMode }) {
+export function AuthForm({ mode, verificationStatus }: { mode: AuthMode; verificationStatus?: "verified" | "invalid" }) {
   const router = useRouter();
   const isRegister = mode === "register";
+  const [resendEmail, setResendEmail] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const form = useForm<AuthValues>({
@@ -49,6 +51,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   async function onSubmit(data: AuthValues) {
     form.clearErrors("root");
     setSuccessMessage(null);
+    setResendEmail(null);
     const payload = {
       email: data.email,
       password: data.password,
@@ -70,6 +73,9 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               ? String(body.message[0])
               : String(body.message)
             : "Authentication failed. Check your details and try again.";
+        if (!isRegister && typeof body === "object" && body !== null && "code" in body && body.code === "EMAIL_NOT_VERIFIED") {
+          setResendEmail(data.email.trim().toLowerCase());
+        }
         form.setError("root.server", { message });
         return;
       }
@@ -85,6 +91,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             : "Account created. Check your email to confirm it.";
 
         setSuccessMessage(message);
+        setResendEmail(data.email.trim().toLowerCase());
         return;
       }
       router.replace("/dashboard");
@@ -121,6 +128,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {verificationStatus === "verified" && (
+            <p role="status" className="mb-4 text-sm text-muted-foreground">Email confirmed. You can now sign in.</p>
+          )}
+          {verificationStatus === "invalid" && (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              This verification link is invalid or has expired.{" "}
+              <Link href="/resend-verification" className="underline underline-offset-4">Request a new verification email</Link>.
+            </p>
+          )}
           <form
             id={formId}
             noValidate
@@ -283,6 +299,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             <p role="status" className="text-sm text-emerald-500">
               {successMessage}
             </p>
+          )}
+          {resendEmail && (
+            <ResendVerificationForm key={resendEmail} email={resendEmail} initialCooldown={isRegister ? 60 : 0} />
+          )}
+          {!isRegister && !resendEmail && (
+            <Link href="/resend-verification" className="text-sm underline underline-offset-4">Need a verification email?</Link>
           )}
           <a
             href={`${API_URL}/auth/github`}
