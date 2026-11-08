@@ -4,6 +4,9 @@ import { CreatePostDto } from "./dto/create-post.dto";
 import { UPLOAD_URL_PREFIX } from "./posts.constants"
 import { deleteImageFile } from './image_files'
 import {attachCounts} from '../feed/post.counts'
+import { BadRequestException } from '@nestjs/common';
+import { promises as fs } from 'fs';
+import { resolveUploadPath } from './image_files';
 
 @Injectable()
 export class PostsService{
@@ -16,9 +19,18 @@ export class PostsService{
         if (!category){
             throw new NotFoundException('Category not found');
         }
+        if(dto.imageUrl) {
+            const filePath = resolveUploadPath(dto.imageUrl)
+            if(!filePath)
+                throw new NotFoundException('Invalid imageUrl')
+            try {
+                await fs.access(filePath)
+            } catch {
+                throw new BadRequestException('uploaded image not found')
+            }
+        }
         return this.prisma.post.create({
             data: {
-                title: dto.title,
                 content: dto.content,
                 imageUrl: dto.imageUrl ?? null,
                 authorId: userId,
@@ -29,6 +41,11 @@ export class PostsService{
                     select: {
                         id: true,
                         username: true,
+                        profile: { select: {
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                        }},
                     },
                 },
                 category: true,
@@ -44,6 +61,11 @@ export class PostsService{
                     select: {
                         id: true,
                         username: true,
+                        profile: { select: {
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                        }},
                     },
                 },
                 category: true,
@@ -64,11 +86,27 @@ export class PostsService{
     }
 
     async findByAuthor(authorId: string, userId?: string) {
+        const author = await this.prisma.user.findUnique({
+            where: { id: authorId },
+            select: { id: true },
+        });
+        if (!author) {
+            throw new NotFoundException('Author not found');
+        }
         const posts = await this.prisma.post.findMany({
             where: {authorId},
             orderBy: {createdAt: 'desc'},
             include: {
-                author: {select: {id: true, username: true}},
+                author: 
+                    {select: {
+                        id: true,
+                        username: true,
+                        profile: { select: {
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                        }},
+                    }},
                 category: true,
                 _count: {
                     select: {likes: true, comments: true},
