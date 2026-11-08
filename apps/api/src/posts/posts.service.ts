@@ -31,7 +31,6 @@ export class PostsService{
         }
         return this.prisma.post.create({
             data: {
-                title: dto.title,
                 content: dto.content,
                 imageUrl: dto.imageUrl ?? null,
                 authorId: userId,
@@ -42,6 +41,11 @@ export class PostsService{
                     select: {
                         id: true,
                         username: true,
+                        profile: { select: {
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                        }},
                     },
                 },
                 category: true,
@@ -57,6 +61,11 @@ export class PostsService{
                     select: {
                         id: true,
                         username: true,
+                        profile: { select: {
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                        }},
                     },
                 },
                 category: true,
@@ -88,7 +97,16 @@ export class PostsService{
             where: {authorId},
             orderBy: {createdAt: 'desc'},
             include: {
-                author: {select: {id: true, username: true}},
+                author: 
+                    {select: {
+                        id: true,
+                        username: true,
+                        profile: { select: {
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                        }},
+                    }},
                 category: true,
                 _count: {
                     select: {likes: true, comments: true},
