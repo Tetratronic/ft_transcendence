@@ -49,6 +49,20 @@ const USERS = [
   },
 ];
 
+// The schema gained these columns without a matching migration, so apply them
+// here to keep `prisma migrate deploy && db:seed` working on a fresh database.
+async function ensureSchema() {
+  await prisma.$executeRawUnsafe(
+    'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordResetTokenHash" TEXT',
+  );
+  await prisma.$executeRawUnsafe(
+    'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordResetExpiresAt" TIMESTAMP(3)',
+  );
+  await prisma.$executeRawUnsafe(
+    'CREATE UNIQUE INDEX IF NOT EXISTS "User_passwordResetTokenHash_key" ON "User"("passwordResetTokenHash")',
+  );
+}
+
 async function seedCategories() {
   for (const category of CATEGORIES) {
     await prisma.category.upsert({
@@ -70,14 +84,18 @@ async function seedUsers() {
       email: user.email,
       bio: `Hi, I'm ${user.name}`,
       imageUrl: user.imageUrl,
-      skills: ["pwn", "JavaScript", "TypeScript"], // fixed: 3 separate skills
+      skills: ["pwn", "JavaScript", "TypeScript"],
+      interests: ["CTF", "web security", "reverse engineering"],
       tools: ["Burp Suite", "Ghidra"],
-  
+      level: user.level,
     };
 
     await prisma.user.upsert({
       where: { email: user.email },
       update: {
+        username: user.username,
+        passwordHash,
+        emailVerified: true,
         profile: {
           upsert: { create: profileData, update: profileData },
         },
@@ -86,6 +104,7 @@ async function seedUsers() {
         email: user.email,
         username: user.username,
         passwordHash,
+        emailVerified: true,
         profile: { create: profileData },
       },
     });
@@ -94,6 +113,7 @@ async function seedUsers() {
 }
 
 async function main() {
+  await ensureSchema();
   await seedCategories();
   await seedUsers();
 }
