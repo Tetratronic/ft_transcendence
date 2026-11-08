@@ -1,6 +1,8 @@
 import { apiFetch } from "@/lib/api-client";
 
-export type PostAuthor = { id: string; username: string };
+export type AuthorProfile = { name: string | null; lastName: string | null; imageUrl: string | null};
+
+export type PostAuthor = { id: string; username: string; profile?: AuthorProfile | null };
 
 export type Category = {
   id: string;
@@ -11,16 +13,8 @@ export type Category = {
   updatedAt: string;
 };
 
-export type PublicProfile = {
-  id_user: string;
-  imageUrl: string | null;
-  name: string | null;
-  lastName: string | null;
-};
-
 export type Post = {
   id: string;
-  title: string;
   content: string;
   imageUrl: string | null;
   createdAt: string;
@@ -69,7 +63,6 @@ export type DeletedComment = { deleted: true; commentCount: number };
 export type UploadedImage = { imageUrl: string; size: number };
 
 export type CreatePostInput = {
-  title: string;
   content: string;
   categoryId: string;
   imageUrl?: string;
@@ -125,10 +118,6 @@ export function getPost(id: string, signal?: AbortSignal): Promise<Post> {
 
 export function getCategories(signal?: AbortSignal): Promise<Category[]> {
   return request<Category[]>("/categories", { signal });
-}
-
-export function getProfiles(signal?: AbortSignal): Promise<PublicProfile[]> {
-  return request<PublicProfile[]>("/profile/all", { signal });
 }
 
 export function createPost(input: CreatePostInput) {
