@@ -11,6 +11,7 @@ import {
   Body,
   Query,
   BadRequestException,
+  Header,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from '@nestjs/passport';
@@ -18,6 +19,8 @@ import { response, type Request, type Response } from 'express';
 import { AuthService, type AuthSession } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import type { AccessTokenPayload } from './jwt.strategy';
 import { Throttle } from '@nestjs/throttler';
@@ -42,6 +45,24 @@ export class AuthController {
     const session = await this.authService.login(dto);
     this.setSessionCookies(response, session);
     return { message: 'Login successful' };
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('reset-password')
+  async resetPassword(@Body() dto: ResetPasswordDto, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.resetPassword(dto);
+    this.clearSessionCookies(response);
+    return result;
   }
 
   @HttpCode(HttpStatus.OK)

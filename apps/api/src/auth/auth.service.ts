@@ -13,6 +13,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto';
+import type { ResetPasswordDto } from './dto/reset-password.dto';
 import { MailService } from '../mail/mail.service';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -80,6 +82,64 @@ export class AuthService {
     await   this.sendVerificationEmail(user.id);
     return { message: 'Registration successful. Please check your email to verify your account.' };
 
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const result = {
+      message: 'If an account with a password exists for this email, you will receive a password reset link.',
+    };
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+    });
+    if (!user?.email || !user.passwordHash) return result;
+
+    const token = randomBytes(32).toString('hex');
+    const url = new URL('/reset-password', this.configService.getOrThrow<string>('FRONTEND_URL'));
+    url.searchParams.set('token', token);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: hashToken(token),
+        passwordResetExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+    await this.mailService.sendPasswordReset(user.email, url.toString());
+    return result;
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const tokenHash = hashToken(dto.token);
+    const user = await this.prisma.user.findUnique({
+      where: { passwordResetTokenHash: tokenHash },
+      select: { id: true },
+    });
+    if (!user) throw new BadRequestException('Invalid or expired password reset link');
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional update makes concurrent submissions and token reuse fail.
+      const updated = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          passwordHash: { not: null },
+          passwordResetTokenHash: tokenHash,
+          passwordResetExpiresAt: { gt: new Date() },
+        },
+        data: {
+          passwordHash,
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new BadRequestException('Invalid or expired password reset link');
+      }
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
+    return { message: 'Password reset successfully. You can now sign in with your new password.' };
   }
 
   async login(dto: LoginDto): Promise<AuthSession> {
@@ -243,7 +303,7 @@ export class AuthService {
       where: { id: userID },
       data: {
         emailVerificationTokenHash: hashToken(token),
-        emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        emailVerificationExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
       },
     });
 
