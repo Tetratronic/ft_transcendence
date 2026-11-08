@@ -1,7 +1,9 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -12,6 +14,18 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto';
+import type { ResetPasswordDto } from './dto/reset-password.dto';
+import { MailService } from '../mail/mail.service';
+import { createHash, randomBytes } from 'node:crypto';
+
+const VERIFICATION_LIFETIME_MS = 60 * 60 * 1000;
+const VERIFICATION_COOLDOWN_MS = 60_000;
+
+const hashToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+
+
 
 interface RefreshTokenPayload {
   sub: string;
@@ -27,14 +41,16 @@ export interface AuthSession {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly mailService: MailService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthSession> {
+  async register(dto: RegisterDto): Promise<{ message: string }> {
     const email = dto.email.trim().toLowerCase();
     const username = dto.username.trim();
     const existingUser = await this.prisma.user.findFirst({
@@ -51,7 +67,7 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await this.prisma.user.create({
-      data: { email, username, passwordHash },
+      data: { email, username, passwordHash, emailVerified: false },
     });
     await this.prisma.userProfile.create({
       data:{
@@ -59,7 +75,6 @@ export class AuthService {
         name: user.username,
         lastName: null,
         email: user.email,
-  
         bio: null,
         auth:{
           connect: {
@@ -68,7 +83,107 @@ export class AuthService {
       }
     }
     })
-    return this.createSession(user.id, user.username);
+
+    await   this.sendVerificationEmail(user.id);
+    return { message: 'Registration successful. Please check your email to verify your account.' };
+
+  }
+
+  async resendVerification(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const result = {
+      message: 'If this email belongs to an account awaiting verification, a verification link will be sent. Check your inbox and spam folder.',
+    };
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+    });
+    if (!user?.email || user.emailVerified || !user.passwordHash) return result;
+
+    const token = randomBytes(32).toString('hex');
+    const now = Date.now();
+    // Expiry is always send time + VERIFICATION_LIFETIME_MS. Claim the cooldown
+    // in the same update that rotates the token, including across API instances.
+    const updated = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        emailVerified: false,
+        passwordHash: { not: null },
+        OR: [
+          { emailVerificationExpiresAt: null },
+          { emailVerificationExpiresAt: { lte: new Date(now + VERIFICATION_LIFETIME_MS - VERIFICATION_COOLDOWN_MS) } },
+        ],
+      },
+      data: {
+        emailVerificationTokenHash: hashToken(token),
+        emailVerificationExpiresAt: new Date(now + VERIFICATION_LIFETIME_MS),
+      },
+    });
+    if (updated.count !== 1) return result;
+
+    try {
+      await this.mailService.sendVerification(user.email, this.verificationUrl(token));
+    } catch {
+      // Keep SMTP failures from revealing whether the address is registered.
+      this.logger.error('Verification email delivery failed');
+    }
+    return result;
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const result = {
+      message: 'If an account with a password exists for this email, you will receive a password reset link.',
+    };
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+    });
+    if (!user?.email || !user.passwordHash) return result;
+
+    const token = randomBytes(32).toString('hex');
+    const url = new URL('/reset-password', this.configService.getOrThrow<string>('FRONTEND_URL'));
+    url.searchParams.set('token', token);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: hashToken(token),
+        passwordResetExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+    await this.mailService.sendPasswordReset(user.email, url.toString());
+    return result;
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const tokenHash = hashToken(dto.token);
+    const user = await this.prisma.user.findUnique({
+      where: { passwordResetTokenHash: tokenHash },
+      select: { id: true },
+    });
+    if (!user) throw new BadRequestException('Invalid or expired password reset link');
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional update makes concurrent submissions and token reuse fail.
+      const updated = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          passwordHash: { not: null },
+          passwordResetTokenHash: tokenHash,
+          passwordResetExpiresAt: { gt: new Date() },
+        },
+        data: {
+          passwordHash,
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new BadRequestException('Invalid or expired password reset link');
+      }
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
+    return { message: 'Password reset successfully. You can now sign in with your new password.' };
   }
 
   async login(dto: LoginDto): Promise<AuthSession> {
@@ -78,6 +193,14 @@ export class AuthService {
 
     if (!user?.passwordHash || !(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (!user.emailVerified) {
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Email not verified. Please check your email for the verification link.',
+      });
     }
 
     return this.createSession(user.id, user.username);
@@ -193,10 +316,58 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
+  async verifyEmail(token: string) {
+  const result = await this.prisma.user.updateMany({
+    where: {
+      emailVerified: false,
+      emailVerificationTokenHash: hashToken(token),
+      emailVerificationExpiresAt: { gt: new Date() },
+    },
+    data: {
+      emailVerified: true,
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
+    },
+  });
+
+  if (result.count === 0) {
+    throw new BadRequestException('Invalid or expired confirmation link');
+  }
+
+  return { message: 'Email confirmed. You can now log in.' };
+}
+
   private async uniqueGitHubUsername(login: string, githubId: string): Promise<string> {
     const base = login.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'github';
     const candidate = `${base}-${githubId}`.slice(0, 32);
     const existing = await this.prisma.user.findUnique({ where: { username: candidate } });
     return existing ? `github-${githubId}`.slice(0, 32) : candidate;
+  }
+
+  async sendVerificationEmail(userID: string){
+    const token = randomBytes(32).toString('hex');
+
+    const user = await this.prisma.user.update({
+      where: { id: userID },
+      data: {
+        emailVerificationTokenHash: hashToken(token),
+        emailVerificationExpiresAt: new Date(Date.now() + VERIFICATION_LIFETIME_MS),
+      },
+    });
+
+    if (!user.email) {
+  throw new BadRequestException(
+    "This account does not have an email address.",
+  );
+}
+
+    await this.mailService.sendVerification(user.email, this.verificationUrl(token));
+  }
+
+  private verificationUrl(token: string): string {
+    const apiUrl = this.configService.getOrThrow<string>('NEXT_PUBLIC_API_URL').replace(/\/$/, '');
+    const url = new URL(`${apiUrl}/auth/verify-email`);
+    url.searchParams.set('token', token);
+    return url.toString();
   }
 }
