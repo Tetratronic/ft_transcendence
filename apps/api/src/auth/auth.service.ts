@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
@@ -17,6 +18,9 @@ import type { ForgotPasswordDto } from './dto/forgot-password.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
 import { MailService } from '../mail/mail.service';
 import { createHash, randomBytes } from 'node:crypto';
+
+const VERIFICATION_LIFETIME_MS = 60 * 60 * 1000;
+const VERIFICATION_COOLDOWN_MS = 60_000;
 
 const hashToken = (token: string) =>
   createHash('sha256').update(token).digest('hex');
@@ -37,6 +41,7 @@ export interface AuthSession {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
@@ -82,6 +87,45 @@ export class AuthService {
     await   this.sendVerificationEmail(user.id);
     return { message: 'Registration successful. Please check your email to verify your account.' };
 
+  }
+
+  async resendVerification(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const result = {
+      message: 'If this email belongs to an account awaiting verification, a verification link will be sent. Check your inbox and spam folder.',
+    };
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+    });
+    if (!user?.email || user.emailVerified || !user.passwordHash) return result;
+
+    const token = randomBytes(32).toString('hex');
+    const now = Date.now();
+    // Expiry is always send time + VERIFICATION_LIFETIME_MS. Claim the cooldown
+    // in the same update that rotates the token, including across API instances.
+    const updated = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        emailVerified: false,
+        passwordHash: { not: null },
+        OR: [
+          { emailVerificationExpiresAt: null },
+          { emailVerificationExpiresAt: { lte: new Date(now + VERIFICATION_LIFETIME_MS - VERIFICATION_COOLDOWN_MS) } },
+        ],
+      },
+      data: {
+        emailVerificationTokenHash: hashToken(token),
+        emailVerificationExpiresAt: new Date(now + VERIFICATION_LIFETIME_MS),
+      },
+    });
+    if (updated.count !== 1) return result;
+
+    try {
+      await this.mailService.sendVerification(user.email, this.verificationUrl(token));
+    } catch {
+      // Keep SMTP failures from revealing whether the address is registered.
+      this.logger.error('Verification email delivery failed');
+    }
+    return result;
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
@@ -152,7 +196,11 @@ export class AuthService {
     }
 
     if (!user.emailVerified) {
-      throw new UnauthorizedException('Email not verified. Please check your email for the verification link.');
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Email not verified. Please check your email for the verification link.',
+      });
     }
 
     return this.createSession(user.id, user.username);
@@ -303,16 +351,9 @@ export class AuthService {
       where: { id: userID },
       data: {
         emailVerificationTokenHash: hashToken(token),
-        emailVerificationExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        emailVerificationExpiresAt: new Date(Date.now() + VERIFICATION_LIFETIME_MS),
       },
     });
-
-    const apiUrl = this.configService
-      .getOrThrow<string>("NEXT_PUBLIC_API_URL")
-      .replace(/\/$/, "");
-
-    const url = new URL(`${apiUrl}/auth/verify-email`);
-    url.searchParams.set("token", token);
 
     if (!user.email) {
   throw new BadRequestException(
@@ -320,6 +361,13 @@ export class AuthService {
   );
 }
 
-    await this.mailService.sendVerification(user.email, url.toString());
+    await this.mailService.sendVerification(user.email, this.verificationUrl(token));
+  }
+
+  private verificationUrl(token: string): string {
+    const apiUrl = this.configService.getOrThrow<string>('NEXT_PUBLIC_API_URL').replace(/\/$/, '');
+    const url = new URL(`${apiUrl}/auth/verify-email`);
+    url.searchParams.set('token', token);
+    return url.toString();
   }
 }
