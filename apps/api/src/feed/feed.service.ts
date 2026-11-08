@@ -27,6 +27,11 @@ export class FeedService {
                         select: {
                             id: true,
                             username: true,
+                            profile: {select: {
+                                name: true,
+                                lastName: true,
+                                imageUrl: true,
+                            }},
                         },
                     },
                     category: true,
