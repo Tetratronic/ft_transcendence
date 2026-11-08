@@ -21,6 +21,15 @@ export class MailService {
     }
 
 
+    async sendPasswordReset(email: string, url: string) {
+        await this.transporter.sendMail({
+            from: this.configService.getOrThrow<string>('MAIL_FROM'),
+            to: email,
+            subject: 'Reset your NULL ISLAND password',
+            text: `Click this link to reset your NULL ISLAND password:\n${url}\n\nThis link expires in one hour and can be used once. If you did not request this, you can ignore this email.`,
+        });
+    }
+
     async sendVerification(email: string, url: string) {
         await this.transporter.sendMail({
             from: this.configService.getOrThrow<string>('MAIL_FROM'),
