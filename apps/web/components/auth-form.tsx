@@ -257,6 +257,11 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                   {errors.root.server.message}
                 </p>
               )}
+              {!isRegister && (
+                <Link href="/forgot-password" className="text-sm underline underline-offset-4">
+                  Forgot password?
+                </Link>
+              )}
             </FieldGroup>
           </form>
         </CardContent>
