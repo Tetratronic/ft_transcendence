@@ -3,22 +3,37 @@
 import { useEffect, useState } from "react";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { acceptFriendRequest, getIncomingFriendRequests, getOutgoingFriendRequests, rejectFriendRequest } from "../friends-api";
+import { API_URL } from "@/lib/api";
+import { acceptFriendRequest, rejectFriendRequest } from "../friends-api";
 import type { FriendUser, IncomingFriendRequest, OutgoingFriendRequest } from "../types";
 
+function initials(name: string) {
+  return name.trim().slice(0, 2).toUpperCase() || "?";
+}
+
 function displayName(user: FriendUser) {
+  // display name of a user, join first and last name if available, else fallback to username
   return [user.profile?.name, user.profile?.lastName].filter(Boolean).join(" ") || user.username;
 }
 
-function RequestUser({ user }: { user: FriendUser }) {
+// Helper function to generate the profile image absolute URL
+function profileImageUrl(imageUrl: string) {
+  return `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
+}
+
+export function RequestUser({ user }: { user: FriendUser }) {
   const name = displayName(user);
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar size="lg"><AvatarFallback>{name.trim().slice(0, 2).toUpperCase() || "?"}</AvatarFallback></Avatar>
+      {/* if the friend has image, display it. else, display AvatarFallback initials */}
+      <Avatar size="lg">
+        {user.profile?.imageUrl && <AvatarImage src={profileImageUrl(user.profile.imageUrl)}/>}
+        <AvatarFallback>{initials(name)}</AvatarFallback>
+      </Avatar>
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{name}</p>
         <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
@@ -61,6 +76,7 @@ function IncomingRequests({
             <li key={request.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <RequestUser user={request.requester} />
               <div className="flex gap-2 sm:shrink-0">
+                {/* busy: if the action is currently in progress, disable the buttons (double click protection) */}
                 <Button size="sm" disabled={busy} onClick={() => onAccept(request.id)}>Accept</Button>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => onReject(request.id)}>Reject</Button>
               </div>
@@ -119,7 +135,7 @@ export function FriendRequests({
       incoming.reload();
       outgoing.reload();
     }
-  }, [incoming.reload, outgoing.reload, refreshKey]);
+  }, [refreshKey]);
 
   async function runAction(action: () => Promise<unknown>, accepted = false) {
     setBusy(true);

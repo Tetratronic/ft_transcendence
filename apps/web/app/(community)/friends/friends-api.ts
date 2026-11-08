@@ -49,14 +49,6 @@ export function getFriends(): Promise<Friendship[]> {
   return requestJson("/friends");
 }
 
-export function getIncomingFriendRequests(): Promise<IncomingFriendRequest[]> {
-  return requestJson("/friends/requests/pending");
-}
-
-export function getOutgoingFriendRequests(): Promise<OutgoingFriendRequest[]> {
-  return requestJson("/friends/requests/outgoing");
-}
-
 // encodeURIComponent: convert the query to a URL, 'i love c++' => 'i%20love%20c%2B%2B'
 export function searchUsers(query: string): Promise<FriendSearchResult[]> {
   return requestJson(`/friends/search?q=${encodeURIComponent(query)}`);
