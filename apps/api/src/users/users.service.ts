@@ -14,6 +14,7 @@ export class UsersService {
         username: true,
         twoFactorEnabled: true,
         createdAt: true,
+        profile: { select: { name: true, lastName: true, imageUrl: true } },
       },
     });
   }

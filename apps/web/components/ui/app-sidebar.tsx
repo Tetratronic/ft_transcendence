@@ -53,7 +53,7 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
           </SidebarGroupContent>
         </SidebarGroup>
         <div className="px-3 pt-5">
-          <Button render={<Link href="/dashboard#compose" />} nativeButton={false} size="lg" className="h-12 w-full rounded-full" aria-label="Write a post" onClick={() => setOpenMobile(false)}>
+          <Button render={<Link href="/dashboard/posts/create" />} nativeButton={false} size="lg" className="h-12 w-full rounded-full" aria-label="Write a post" onClick={() => setOpenMobile(false)}>
             <PenLine data-icon="inline-start" /><span className={labelClass}>Write a post</span>
           </Button>
         </div>
