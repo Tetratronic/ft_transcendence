@@ -1,10 +1,4 @@
-import { 
-  Injectable, 
-  BadRequestException, 
-  NotFoundException, 
-  ForbiddenException, 
-  ConflictException 
-} from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { FriendshipStatus } from '@prisma/client';
 
@@ -40,9 +34,6 @@ export class FriendsService {
             },
         });
         if (existing) {
-            if (existing.status === FriendshipStatus.BLOCKED) {
-                throw new ForbiddenException('You cannot interact with this user');
-            }
             throw new ConflictException('A friend request or relationship already exists with this user');
         }
 
@@ -254,5 +245,95 @@ export class FriendsService {
             },
             take: 10,
         });
+    }
+
+    async discoverUsers(userId: string, page: number, limit: number) {
+        const blocks = await this.prisma.block.findMany({
+            where: {
+                OR: [
+                    { blockerId: userId },
+                    { blockedId: userId },
+                ],
+            },
+            select: {
+                blockerId: true,
+                blockedId: true,
+            },
+        });
+        const excludedUserIds = new Set([userId]);
+        for (const block of blocks) {
+            excludedUserIds.add(block.blockerId);
+            excludedUserIds.add(block.blockedId);
+        }
+
+        const where = { id: { notIn: [...excludedUserIds] } };
+        const [total, users] = await Promise.all([
+            this.prisma.user.count({ where }),
+            this.prisma.user.findMany({
+                where,
+                orderBy: { username: 'asc' },
+                skip: (page - 1) * limit,
+                take: limit,
+                select: {
+                    id: true,
+                    username: true,
+                    profile: {
+                        select: {
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                        },
+                    },
+                },
+            }),
+        ]);
+
+        const userIds = users.map((user) => user.id);
+        const friendships = userIds.length
+            ? await this.prisma.friendship.findMany({
+                where: {
+                    OR: [
+                        { requesterId: userId, addresseeId: { in: userIds } },
+                        { requesterId: { in: userIds }, addresseeId: userId },
+                    ],
+                    status: { in: [FriendshipStatus.PENDING, FriendshipStatus.ACCEPTED] },
+                },
+                select: {
+                    id: true,
+                    requesterId: true,
+                    addresseeId: true,
+                    status: true,
+                },
+            })
+            : [];
+        const relationshipByUserId = new Map<string, {
+            status: 'FRIENDS' | 'INCOMING_REQUEST' | 'OUTGOING_REQUEST';
+            requestId?: string;
+        }>();
+
+        for (const friendship of friendships) {
+            const otherUserId = friendship.requesterId === userId
+                ? friendship.addresseeId
+                : friendship.requesterId;
+            if (friendship.status === FriendshipStatus.ACCEPTED) {
+                relationshipByUserId.set(otherUserId, { status: 'FRIENDS' });
+            } else if (!relationshipByUserId.has(otherUserId)) {
+                relationshipByUserId.set(otherUserId, {
+                    status: friendship.addresseeId === userId ? 'INCOMING_REQUEST' : 'OUTGOING_REQUEST',
+                    requestId: friendship.id,
+                });
+            }
+        }
+
+        return {
+            data: users.map((user) => ({
+                ...user,
+                relationship: relationshipByUserId.get(user.id) ?? { status: 'NONE' as const },
+            })),
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+        };
     }
 }

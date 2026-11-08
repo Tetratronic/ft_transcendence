@@ -202,7 +202,6 @@ model TeamJoin{
 enum FriendshipStatus {
   PENDING
   ACCEPTED
-  BLOCKED
 }
 
 model Friendship {
