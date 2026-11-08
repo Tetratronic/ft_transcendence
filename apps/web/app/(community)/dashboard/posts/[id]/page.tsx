@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Trash2 } from "lucide-react";
 import { Comments } from "@/components/ui/comments";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
-import { ApiError, getPost, getProfiles, likePost, relativeTime, unlikePost, type Post, type PublicProfile } from "@/lib/posts-api";
+import { ApiError, deletePost, getPost, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function PostDetailPage() {
   const router = useRouter();
@@ -16,12 +16,13 @@ export default function PostDetailPage() {
   const { user: currentUser } = useCurrentUser();
 
   const [post, setPost] = useState<Post | null>(null);
-  const [profiles, setProfiles] = useState<Record<string, PublicProfile>>({});
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!id) {
@@ -57,23 +58,6 @@ export default function PostDetailPage() {
     return () => controller.abort();
   }, [id, attempt]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    getProfiles(controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted || !Array.isArray(data)) return;
-        const byUser: Record<string, PublicProfile> = {};
-        for (const profile of data) byUser[profile.id_user] = profile;
-        setProfiles(byUser);
-      })
-      .catch(() => {
-        // Keep the initials fallback if profiles cannot be loaded.
-      });
-
-    return () => controller.abort();
-  }, []);
-
   async function handleLike() {
     if (!post) return;
 
@@ -107,28 +91,43 @@ export default function PostDetailPage() {
     }
   }
 
-  function handleShare() {
+  async function handleShare() {
     if (navigator.clipboard) {
-      void navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   }
 
-  const profile = post ? profiles[post.author.id] : undefined;
+  async function handleDeletePost() {
+    if (!post || deleting) return;
+    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+
+    setDeleting(true);
+    try {
+      await deletePost(post.id);
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err: unknown) {
+      setDeleting(false);
+    }
+  }
+
+  const authorProfile = post?.author.profile;
   const authorName = post
-    ? [profile?.name, profile?.lastName].filter(Boolean).join(" ") ||
+    ? [authorProfile?.name, authorProfile?.lastName].filter(Boolean).join(" ") ||
       post.author.username
     : "";
-  const avatarUrl = profile?.imageUrl
-    ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
+  const avatarUrl = authorProfile?.imageUrl
+    ? `${API_URL}/avatar/${encodeURIComponent(authorProfile.imageUrl)}`
     : undefined;
-
-  const currentUserProfile = currentUser ? profiles[currentUser.id] : undefined;
+  const isOwner = Boolean(post && currentUser && post.authorId === currentUser.id);
   const commentUser = currentUser
     ? {
         id: currentUser.id,
         username: currentUser.username,
-        avatarUrl: currentUserProfile?.imageUrl
-          ? `${API_URL}/avatar/${encodeURIComponent(currentUserProfile.imageUrl)}`
+        avatarUrl: currentUser.profile?.imageUrl
+          ? `${API_URL}/avatar/${encodeURIComponent(currentUser.profile.imageUrl)}`
           : undefined,
       }
     : null;
@@ -145,6 +144,23 @@ export default function PostDetailPage() {
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
         <h1 className="text-xl font-bold text-post-text">Post</h1>
+        <div className="flex-1" />
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => void handleDeletePost()}
+            disabled={deleting}
+            aria-label="Delete post"
+            className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold text-post-like transition-colors hover:bg-post-like/10 disabled:opacity-50"
+          >
+            {deleting ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Trash2 className="size-4" aria-hidden="true" />
+            )}
+            {deleting ? "Deleting..." : "Delete"}
+          </button>
+        )}
       </div>
 
       <div className="p-4">
@@ -180,7 +196,6 @@ export default function PostDetailPage() {
               username={post.author.username}
               avatarUrl={avatarUrl}
               time={relativeTime(post.createdAt)}
-              title={post.title}
               content={post.content}
               category={post.category.name}
               imageUrl={
@@ -210,6 +225,15 @@ export default function PostDetailPage() {
             />
           </div>
         ) : null}
+      </div>
+      <div
+        role="status"
+        aria-live="polite"
+        className={`pointer-events-none fixed left-1/2 top-[8.5rem] z-50 -translate-x-1/2 rounded-full bg-post-blue px-4 py-2 text-sm font-bold text-post-white shadow-lg transition-all duration-300 ${
+          copied ? "translate-y-0 opacity-100" : "-translate-y-4 opacity-0"
+        }`}
+      >
+        Link copied!
       </div>
     </div>
   );

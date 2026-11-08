@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { API_URL } from "@/lib/api";
-import { getFeed, getProfiles, likePost, relativeTime, unlikePost, type Post, type PublicProfile } from "@/lib/posts-api";
+import { getFeed, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -19,7 +19,6 @@ export default function DashboardPage() {
   const [attempt, setAttempt] = useState(0);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
-  const [profiles, setProfiles] = useState<Record<string, PublicProfile>>({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,23 +41,6 @@ export default function DashboardPage() {
 
     return () => controller.abort();
   }, [category, attempt]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    getProfiles(controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted || !Array.isArray(data)) return;
-        const byUser: Record<string, PublicProfile> = {};
-        for (const profile of data) byUser[profile.id_user] = profile;
-        setProfiles(byUser);
-      })
-      .catch(() => {
-        // Profiles are optional here; the card falls back to initials.
-      });
-
-    return () => controller.abort();
-  }, []);
 
   async function handleLike(post: Post) {
     const wasLiked = post.likedByMe;
@@ -156,14 +138,9 @@ export default function DashboardPage() {
       ) : (
         <div className="flex flex-col gap-3 p-4">
           {posts.map((post) => {
-            const profile = profiles[post.author.id];
-            const authorName =
-              [profile?.name, profile?.lastName]
-                .filter(Boolean)
-                .join(" ") || post.author.username;
-            const avatarUrl = profile?.imageUrl
-              ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
-              : undefined;
+            const profile = post.author.profile;
+            const authorName = [profile?.name, profile?.lastName].filter(Boolean).join(" ") || post.author.username;
+            const avatarUrl = profile?.imageUrl ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}` : undefined;
 
             return (
               <PostCard
@@ -172,7 +149,6 @@ export default function DashboardPage() {
                 username={post.author.username}
                 avatarUrl={avatarUrl}
                 time={relativeTime(post.createdAt)}
-                title={post.title}
                 content={post.content}
                 category={post.category.name}
                 imageUrl={
