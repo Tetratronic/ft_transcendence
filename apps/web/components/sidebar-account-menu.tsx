@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
-import { LogOut, MoreHorizontal, UserRound } from "lucide-react";
+import { LogOut, MoreHorizontal, Settings, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -16,6 +17,7 @@ type Profile = { name: string | null; lastName: string | null; imageUrl: string 
 
 export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const account = useApiResource<Account>("/auth/me");
   const profile = useApiResource<Profile>(account.data ? "/profile/me" : null);
@@ -68,6 +70,22 @@ export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
               <p className="truncate text-sm font-semibold">{name}</p>
               {account.data && <p className="truncate text-xs text-muted-foreground">@{account.data.username}</p>}
             </div>
+            {[
+              { label: "Profile", href: "/profile", icon: UserRound },
+              { label: "Settings", href: "/profile/settings", icon: Settings },
+            ].map(({ label, href, icon: Icon }) => (
+              <Menu.Item
+                key={href}
+                render={<Link href={href} />}
+                aria-current={pathname === href ? "page" : undefined}
+                onClick={() => setOpenMobile(false)}
+                className="mt-1 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-highlighted:bg-white/10"
+              >
+                <Icon aria-hidden="true" className="size-4" />
+                {label}
+              </Menu.Item>
+            ))}
+            <Menu.Separator className="my-1 h-px bg-border" />
             <Menu.Item
               disabled={signingOut}
               closeOnClick={false}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Flag, House, PenLine, Settings, Terminal, UserRound, UserRoundGroup, Users, Search, MessagesCircle, Bell } from "lucide-react";
+import { Flag, House, PenLine, Terminal, UserRoundGroup, Users, Search, MessagesCircle, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarAccountMenu } from "@/components/sidebar-account-menu";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
@@ -16,8 +16,6 @@ const navigation = [
   { label: "Notifications", href: "/notifs", icon: Bell }, // Placeholder for future explore functionality
   { label: "CTF events", href: "/ctfs", icon: Flag },
   { label: "Teams", href: "/team", icon: UserRoundGroup },
-  { label: "Profile", href: "/profile", icon: UserRound },
-  { label: "Settings", href: "/profile/settings", icon: Settings },
 ];
 
 export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
@@ -39,7 +37,7 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
             <nav aria-label="Primary navigation">
               <SidebarMenu className="gap-2">
                 {navigation.map(({ label, href, icon: Icon }) => {
-                  const active = pathname === href || (href !== "/profile" && pathname.startsWith(`${href}/`));
+                  const active = pathname === href || pathname.startsWith(`${href}/`);
                   return (
                     <SidebarMenuItem key={href}>
                       <SidebarMenuButton render={<Link href={href} />} isActive={active} aria-current={active ? "page" : undefined} aria-label={label} title={label} onClick={() => setOpenMobile(false)} className="app-nav-link">
