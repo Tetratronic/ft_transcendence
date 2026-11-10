@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { NotFoundError } from 'rxjs';
 import { Prisma, Role } from '@prisma/client';
 import { AwardIcon } from 'lucide-react';
+import { StringDecoder } from 'node:string_decoder';
 
 @Injectable()
 export class TeamService {
@@ -15,11 +16,11 @@ export class TeamService {
       actorId: string,
       db: Prisma.TransactionClient = this.prisma,
     ) {
-      console.log(teamId, actorId)
+     
       const actor = await db.teamMember.findFirst({
         where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER, Role.ADMIN] } },
       });
-      console.log("acotr", actor)
+   
       if (!actor) throw new ForbiddenException('Only team admins can do this');
     }
       private async checkIsTheOwner(
@@ -129,7 +130,7 @@ export class TeamService {
   }
 
 async findTeamMembers(id: string) {
-  console.log('id', id);
+
   const members = await this.prisma.teamMember.findMany({
     where: { team_id: id },
     select: {
@@ -150,7 +151,7 @@ async findTeamMembers(id: string) {
     },
   });
 
-  console.log(members, 'members ')
+
   // flatten to match the frontend TeamMember type
   return members.map((m) => ({
     id: m.id,
@@ -222,5 +223,19 @@ async changeOwnerShipOfTheTeam(teamId: string, actorId: string, userId: string, 
     
 
   }
+  async leaveTeam(teamId:string, userId: string){
+    console.log("team leave");
+      const user = await this.prisma.teamMember.findUnique({
+        where:{User_id_team_id:{team_id:teamId, User_id: userId}}
+      })
+      if (!user)
+          throw new NotFoundError('Member not part of team');
+      try{
+        await this.prisma.teamMember.delete({where:{User_id_team_id: {team_id: teamId, User_id: userId}}})
+      }
+      catch(error){
+        return error;
+      }
 
+  }
 }
