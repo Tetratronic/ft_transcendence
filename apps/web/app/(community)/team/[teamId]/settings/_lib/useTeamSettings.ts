@@ -14,6 +14,7 @@ export function useTeamSettings(teamId: string) {
 
   const reload = useCallback(async () => {
     try {
+
       const [team, members, me] = await Promise.all([
         teamApi.getTeam(teamId),
         teamApi.getMembers(teamId),

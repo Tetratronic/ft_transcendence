@@ -32,6 +32,7 @@ export default function MembersList({ teamId, members, myId, myRole, onChanged }
   async function remove(member: TeamMember) {
     setError(null)
     try {
+      
       await teamApi.removeMember(teamId, member.User_id)
       onChanged()
     } catch (err) {
