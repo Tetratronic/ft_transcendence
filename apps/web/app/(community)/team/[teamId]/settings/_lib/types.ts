@@ -1,4 +1,4 @@
-export type Role = 'OWNER' | 'ADMIN' | 'MEMBER'
+export type Role = 'OWNER' | 'ADMIN' | 'USER'
 
 export type Me = { id: string; userName: string; email: string }
 
@@ -19,6 +19,8 @@ export type Team = {
   imageUrl?: string | null
   status: boolean
 }
+export type TeamStatus = 'OWNER' | 'ADMIN' | 'USER'
+
 
 export type TeamMember = {
   id: string
@@ -27,6 +29,7 @@ export type TeamMember = {
   imageUrl: string
   role: Role
   User_id: string
+  
 }
 
 // A user returned by the search endpoint.

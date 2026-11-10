@@ -1,27 +1,29 @@
 import { apiFetch } from '@/lib/api-client'
-import type { Invitation, Me, SearchUser, Team, TeamMember } from './types'
+import type { Invitation, Me, SearchUser, Team, TeamMember, TeamStatus } from './types'
 
-/* ------------------------------------------------------------------
- * Every backend call lives here. If a route name differs in your
- * NestJS controllers, change it in this one file only.
- * ------------------------------------------------------------------ */
+// Every backend call lives here. If a route differs in NestJS, change it in this file only.
 
-// The backend (class-validator) may return message as a string or an array.
-function messageFrom(json: unknown): string {
+// The backend may return the error message as a string or as an array.
+function getErrorMessage(json: unknown): string {
   const message = (json as { message?: unknown } | null)?.message
+
   if (Array.isArray(message)) return message.join(', ')
   if (typeof message === 'string') return message
   return 'Something went wrong.'
 }
 
-// Calls the API, returns parsed JSON, throws Error(message) on failure.
+// Calls the API, returns the JSON, and throws an Error with the message on failure.
 async function request<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiFetch(path, init)
-  const json = await response.json().catch(() => null) // DELETE may have no body
-  if (!response.ok) throw new Error(messageFrom(json))
+  const json = await response.json().catch(function () {
+    return null // DELETE may have no body
+  })
+
+  if (!response.ok) throw new Error(getErrorMessage(json))
   return json as T
 }
 
+// Builds the request options: method, JSON header and optional body.
 function send(method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): RequestInit {
   return {
     method,
@@ -31,35 +33,65 @@ function send(method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): RequestInit 
 }
 
 export const teamApi = {
-  me: () => request<Me>('/auth/me'),
+  me() {
+    return request<Me>('/auth/me')
+  },
 
   /* ---------- team ---------- */
   async getTeam(teamId: string): Promise<Team> {
     const data = await request<Team | Team[]>(`/team/${teamId}`)
     return Array.isArray(data) ? data[0] : data
   },
+
+  create(payload: unknown) {
+    return request('/team/create', send('POST', payload))
+  },
+
+  update(teamId: string, payload: unknown) {
+    return request(`/team/${teamId}`, send('PATCH', payload))
+  },
+
+  remove(teamId: string) {
+    return request(`/team/${teamId}`, send('DELETE'))
+  },
+
+  /* ---------- members ---------- */
   async getMembers(teamId: string): Promise<TeamMember[]> {
     const data = await request<TeamMember[] | { member: TeamMember[] }>(`/team/${teamId}/members`)
     return Array.isArray(data) ? data : (data.member ?? [])
   },
-  create: (payload: unknown) => request('/team/create', send('POST', payload)),
-  update: (teamId: string, payload: unknown) => request(`/team/${teamId}`, send('PATCH', payload)),
-  remove: (teamId: string) => request(`/team/${teamId}`, send('DELETE')),
 
-  /* ---------- members ---------- */
-  removeMember: (teamId: string, userId: string) =>
-    request(`/team/${teamId}/members/${userId}`, send('DELETE')),
-  transferOwnership: (teamId: string, userId: string) =>
-    request(`/team/${teamId}/owner`, send('PATCH', { userId })),
+  removeMember(teamId: string, userId: string) {
+    return request(`/team/${teamId}/member/${userId}`, send('DELETE'))
+  },
+
+  changeStatus(teamId: string, userId: string, status: TeamStatus) {
+    return request(`/team/${teamId}/${userId}/owner`, send('PATCH', { status }))
+  },
+
+  transferOwnership(teamId: string, userId: string) {
+    return request(`/team/${teamId}/${userId}/owner`, send('PATCH', { userId }))
+  },
 
   /* ---------- invitations ---------- */
-  searchUsers: (query: string) =>
-    request<SearchUser[]>(`/user/search?q=${encodeURIComponent(query)}`),
-  invite: (teamId: string, userId: string) =>
-    request(`/team/${teamId}/invitations`, send('POST', { userId })),
+  searchUsers(query: string) {
+    return request<SearchUser[]>(`/profile/search?name=${encodeURIComponent(query)}`)
+  },
 
-  // invitations received by the logged-in user
-  myInvitations: () => request<Invitation[]>('/invitations/me'),
-  acceptInvitation: (id: string) => request(`/invitations/${id}/accept`, send('POST')),
-  rejectInvitation: (id: string) => request(`/invitations/${id}/reject`, send('POST')),
+  invite(teamId: string, userId: string) {
+    return request(`/team-invite/${teamId}/${userId}`, send('POST'))
+  },
+
+  // Invitations received by the logged-in user.
+  myInvitations() {
+    return request<Invitation[]>('userRequests')
+  },
+
+  acceptInvitation(id: string) {
+    return request(`/team-invite/${id}/accept`, send('POST'))
+  },
+
+  rejectInvitation(id: string) {
+    return request(`/team-invite/${id}/reject`, send('POST'))
+  },
 }

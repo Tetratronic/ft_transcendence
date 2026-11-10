@@ -6,7 +6,7 @@ export default function UserAvatar({ name, imageUrl }: { name: string; imageUrl?
   return (
     <Avatar>
       {imageUrl && <AvatarImage src={`${API_URL}/avatar/${imageUrl}`} alt={name} />}
-      <AvatarFallback>{name.slice(0, 2).toUpperCase() || '?'}</AvatarFallback>
+      <AvatarFallback>{name?.slice(0, 2).toUpperCase() || '?'}</AvatarFallback>
     </Avatar>
   )
 }

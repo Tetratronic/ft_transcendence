@@ -38,7 +38,9 @@ export default function InviteUsers({ teamId, memberIds }: Props) {
     }, 300)
     return () => clearTimeout(timer)
   }, [query])
-
+  console.log("results ", results);
+  console.log("invt", invite);
+  console.log("massge", message);
   async function invite(user: SearchUser) {
     setMessage(null)
     try {
