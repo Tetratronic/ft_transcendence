@@ -23,7 +23,7 @@ type Props = {
 function canRemove(myRole: Role, myId: string, target: TeamMember) {
   if (target.User_id === myId || target.role === 'OWNER') return false
   if (myRole === 'OWNER') return true
-  return myRole === 'ADMIN' && target.role === 'MEMBER'
+  return myRole === 'ADMIN' && target.role === 'USER'
 }
 
 export default function MembersList({ teamId, members, myId, myRole, onChanged }: Props) {
@@ -57,7 +57,7 @@ export default function MembersList({ teamId, members, myId, myRole, onChanged }
           const fullName = `${member.name} ${member.lastname}`.trim() || 'Unknown user'
           return (
             <div key={member.id} className="flex items-center gap-3">
-              <UserAvatar name={member.name || fullName} imageUrl={member.imageUrl} />
+              <UserAvatar name={member.name || fullName} imageUrl={ member.imageUrl} />
               <span className="flex-1 truncate text-sm font-medium">{fullName}</span>
               <Badge variant="outline" className="capitalize">
                 {member.role.toLowerCase()}

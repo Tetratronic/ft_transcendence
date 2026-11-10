@@ -46,7 +46,7 @@ export default function InviteUsers({ teamId, memberIds }: Props) {
     try {
       await teamApi.invite(teamId, user.id)
       setInvited((prev) => [...prev, user.id])
-      setMessage({ text: `Invitation sent to ${user.userName}.`, ok: true })
+      setMessage({ text: `Invitation sent to ${user.name}.`, ok: true })
     } catch (err) {
       setMessage({ text: err instanceof Error ? err.message : 'Could not send invitation.', ok: false })
     }
@@ -81,8 +81,8 @@ export default function InviteUsers({ teamId, memberIds }: Props) {
         <ul className="space-y-2">
           {visible.map((user) => (
             <li key={user.id} className="flex items-center gap-3">
-              <UserAvatar name={user.userName} imageUrl={user.imageUrl} />
-              <span className="flex-1 truncate text-sm font-medium">{user.userName}</span>
+              <UserAvatar name={user.name} imageUrl={user.imageUrl} />
+              <span className="flex-1 truncate text-sm font-medium">{user.name}</span>
               <Button
                 size="sm"
                 variant="outline"

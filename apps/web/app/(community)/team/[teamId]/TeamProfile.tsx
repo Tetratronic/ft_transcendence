@@ -60,7 +60,7 @@ export default function TeamProfile({
 
       <div className="grid gap-4 md:grid-cols-3">
         {/* left: info (everyone) */}
-        <TeamInfo team={team} memberCount={members.length} />
+        <TeamInfo team={team || null} memberCount={members.length} />
 
         {/* right: tabs */}
         <div className="md:col-span-2">
