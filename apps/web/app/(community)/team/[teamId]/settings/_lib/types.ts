@@ -35,8 +35,9 @@ export type TeamMember = {
 // A user returned by the search endpoint.
 export type SearchUser = {
   id: string
-  userName: string
-  imageUrl?: string | null
+  imageUrl: string | null
+  name: string | null
+  lastName: string | null
 }
 
 // An invitation the logged-in user received.

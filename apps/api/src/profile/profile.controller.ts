@@ -36,11 +36,6 @@ export class ProfileController {
       return {message: "No users found"}
     }
   }
-  //try catch to hndle erors of uer not found or data base empty 
-  // i should do some validation and input dtos 
-  // is should hanlde some auth from users 
-  /// i should handle when user deleted from profile endpoint it should be deleted from users and his data should gone 
-  // and else for update 
   @UseGuards(JwtAuthGuard)
   @Delete('me')
   async deleteMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
@@ -54,13 +49,12 @@ export class ProfileController {
   }
   @Get("search")
   async search(@Query('name') name: string) {
-    try{
-      return await this.profileService.search(name)
-      
-    }
-    catch(error){
-      return {message: "User not found"}
-    }
+  
+     
+    const resut =  await this.profileService.search(name)
+    console.log(resut);
+    return resut;
+ 
   }
   @UseGuards(JwtAuthGuard) 
   @Patch('me/avatar')
@@ -90,14 +84,7 @@ export class ProfileController {
   @Patch('me')
 async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() request:Request & { user: AccessTokenPayload }){
 
-
-  try{
- 
     return  await this.profileService.updateMYprofile(request.user.sub, updateProfileDto);
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
 }
 
 

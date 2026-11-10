@@ -22,6 +22,7 @@ export const endpoints = {
   leaveTeam: (teamId: string) => `/team/${teamId}/leave`,
   // POST: create a post in this team (no post controller was shared yet, fill this in)
   createPost: (teamId: string) => "",
+  
 }
 
 // One small helper used by all the functions below

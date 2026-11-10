@@ -42,7 +42,7 @@ export default function TeamActions({
       setMessage("Could not leave the team. Try again.")
     }
   }
-
+  
   return (
     <div className="flex flex-wrap items-center gap-3">
       {role === "admin" && (
