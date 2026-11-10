@@ -1,3 +1,5 @@
+"use client"
+
 import { ChevronLeft, Image as ImageIcon, Globe, Link } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
 import { API_URL } from "@/lib/api"
