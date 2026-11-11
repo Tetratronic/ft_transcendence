@@ -27,9 +27,6 @@ import { UseInterceptors } from '@nestjs/common';
 			return (Error);
 		}
 	}
-
-	
-
 	@Get('status')
 	async findTeam(@Query('status') status: boolean){
 		try{
@@ -40,7 +37,6 @@ import { UseInterceptors } from '@nestjs/common';
 			return {message: 'Error in find team status', error}
 		}
 	}
-	
 	@Get('all')
 	findAll() {
 		
@@ -84,7 +80,6 @@ import { UseInterceptors } from '@nestjs/common';
 		} catch (error) {
 			return {message: "Team not found"}
 	}
-
 	}
 	@UseGuards(JwtAuthGuard)
 	@Patch(':id')

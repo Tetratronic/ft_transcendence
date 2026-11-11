@@ -225,7 +225,7 @@ export default function TeamForm(props: Props) {
             </Field>
 
             <div className="space-y-2">
-              <Label>Country</Label>
+              
               <CountrySelect func={setField} country={values.country} />
               {errors.country && <p className="text-sm text-destructive">{errors.country}</p>}
             </div>
@@ -260,7 +260,7 @@ export default function TeamForm(props: Props) {
             {imageStatus === 'done' && (
               <p className="text-sm text-green-600">✓ Photo uploaded successfully</p>
             )}
-            {imageError && <p className="text-sm text-destructive">{imageError}</p>}
+            {imageError && <p className="text-sm text-destructive">{imageError || "error in image upload"}</p>}
           </div>
 
           {serverError && (

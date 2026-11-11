@@ -4,7 +4,7 @@ import { access, unlink } from 'fs/promises';
 import { join, basename } from 'path';
 import { PrismaService } from '../prisma/prisma.service';
 
-const UPLOAD_DIR = join(process.cwd(), 'uploads');
+const UPLOAD_DIR = join(process.cwd(), '/uploads');
 
 @Injectable()
 export class AvatarService {
