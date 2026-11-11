@@ -30,6 +30,7 @@
     "@prometheus-io/client": "^0.16.1",
     "@types/cookie-parser": "^1.4.10",
     "class-validator": "^0.15.1",
+    "cmd": "^1.0.0",
     "cookie-parser": "^1.4.7",
     "install": "^0.13.0",
     "lucide-react": "^1.47.0",
