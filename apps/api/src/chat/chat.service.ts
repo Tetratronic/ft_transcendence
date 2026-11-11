@@ -73,4 +73,82 @@ export class ChatService {
       },
     });
   }
+
+  async listConversations(userId: string, query: ChatListQueryDto) {
+    const conversations = await this.prisma.conversationParticipant.findMany({
+      where: { userId },
+      take: query.limit,
+      orderBy: [{ conversation: { lastMessageAt: 'desc' } }, { joinedAt: 'desc' }],
+      include: {
+        conversation: {
+          include: {
+            participants: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    username: true,
+                    profile: {
+                      select: {
+                        name: true,
+                        imageUrl: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            messages: {
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+              take: 1,
+              include: {
+                sender: {
+                  select: {
+                    id: true,
+                    username: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return Promise.all(
+      conversations.map(async (participant) => {
+        const otherParticipant = participant.conversation.participants.find(
+          (item) => item.userId !== userId,
+        );
+        const lastMessage = participant.conversation.messages[0] ?? null;
+        const unreadCount = participant.lastSeenAt
+          ? await this.prisma.message.count({
+              where: {
+                conversationId: participant.conversationId,
+                createdAt: {
+                  gt: participant.lastSeenAt,
+                },
+                deletedAt: null,
+              },
+            })
+          : await this.prisma.message.count({
+              where: {
+                conversationId: participant.conversationId,
+                deletedAt: null,
+              },
+            });
+
+        return {
+          conversationId: participant.conversationId,
+          type: participant.conversation.type,
+          title: participant.conversation.title,
+          lastMessageAt: participant.conversation.lastMessageAt,
+          updatedAt: participant.conversation.updatedAt,
+          unreadCount,
+          lastMessage,
+          participant: otherParticipant?.user ?? null,
+        };
+      }),
+    );
+  }
 }
