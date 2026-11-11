@@ -151,4 +151,63 @@ export class ChatService {
       }),
     );
   }
+
+  async getConversationMessages(
+    userId: string,
+    conversationId: string,
+    query: ChatListQueryDto,
+  ) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: {
+        participants: true,
+      },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found.');
+    }
+
+    const isParticipant = conversation.participants.some((participant) => participant.userId === userId);
+    if (!isParticipant) {
+      throw new ForbiddenException('You are not a participant in this conversation.');
+    }
+
+    const pageSize = query.limit;
+    const messages = await this.prisma.message.findMany({
+      where: {
+        conversationId,
+        deletedAt: null,
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: pageSize + 1,
+      skip: query.cursor ? 1 : 0,
+      cursor: query.cursor ? { id: query.cursor } : undefined,
+      include: {
+        sender: {
+          select: {
+            id: true,
+            username: true,
+            profile: {
+              select: {
+                name: true,
+                imageUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const hasMore = messages.length > pageSize;
+    const nextMessages = hasMore ? messages.slice(0, pageSize) : messages;
+    const nextCursor = hasMore ? nextMessages[nextMessages.length - 1]?.id ?? null : null;
+
+    return {
+      conversationId,
+      messages: nextMessages.reverse(),
+      nextCursor,
+      hasMore,
+    };
+  }
 }
