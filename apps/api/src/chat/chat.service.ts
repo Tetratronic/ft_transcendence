@@ -359,4 +359,44 @@ export class ChatService {
       readMessageId: targetMessage.id,
     };
   }
+
+  async getUnreadCount(userId: string) {
+    const conversations = await this.prisma.conversationParticipant.findMany({
+      where: { userId },
+      include: {
+        conversation: true,
+      },
+    });
+
+    const results = await Promise.all(
+      conversations.map(async (participant) => {
+        const unreadCount = participant.lastSeenAt
+          ? await this.prisma.message.count({
+              where: {
+                conversationId: participant.conversationId,
+                createdAt: {
+                  gt: participant.lastSeenAt,
+                },
+                deletedAt: null,
+              },
+            })
+          : await this.prisma.message.count({
+              where: {
+                conversationId: participant.conversationId,
+                deletedAt: null,
+              },
+            });
+
+        return {
+          conversationId: participant.conversationId,
+          unreadCount,
+        };
+      }),
+    );
+
+    return {
+      totalUnread: results.reduce((sum, item) => sum + item.unreadCount, 0),
+      conversations: results,
+    };
+  }
 }
