@@ -61,7 +61,7 @@ export default function MyInvitations({ onAccepted }: { onAccepted?: () => void 
               <p className="truncate text-sm font-medium">{invitation.team.name}</p>
               {invitation.invitedBy && (
                 <p className="truncate text-xs text-muted-foreground">
-                  invited by {invitation.invitedBy.userName}
+                  invited by {invitation.team.name}
                 </p>
               )}
             </div>
