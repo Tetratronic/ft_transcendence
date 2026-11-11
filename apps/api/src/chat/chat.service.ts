@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { MessageType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
@@ -274,5 +268,95 @@ export class ChatService {
     });
 
     return message;
+  }
+
+  async markConversationAsRead(userId: string, conversationId: string, lastReadMessageId?: string) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: {
+        participants: true,
+      },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found.');
+    }
+
+    const participant = conversation.participants.find((item) => item.userId === userId);
+    if (!participant) {
+      throw new ForbiddenException('You are not a participant in this conversation.');
+    }
+
+    const latestMessage = await this.prisma.message.findFirst({
+      where: {
+        conversationId,
+        deletedAt: null,
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+
+    const targetMessageId = lastReadMessageId ?? latestMessage?.id ?? null;
+
+    if (!targetMessageId) {
+      return {
+        conversationId,
+        readAt: new Date(),
+        readMessageId: null,
+      };
+    }
+
+    const targetMessage = await this.prisma.message.findFirst({
+      where: {
+        id: targetMessageId,
+        conversationId,
+        deletedAt: null,
+      },
+    });
+
+    if (!targetMessage) {
+      throw new NotFoundException('The selected message is not available in this conversation.');
+    }
+
+    await this.prisma.conversationParticipant.update({
+      where: { id: participant.id },
+      data: {
+        lastSeenAt: new Date(),
+        lastReadMessageId: targetMessage.id,
+      },
+    });
+
+    const unreadMessages = await this.prisma.message.findMany({
+      where: {
+        conversationId,
+        deletedAt: null,
+        createdAt: { lte: targetMessage.createdAt },
+      },
+      select: { id: true },
+    });
+
+    for (const message of unreadMessages) {
+      await this.prisma.messageReadState.upsert({
+        where: {
+          messageId_userId: {
+            messageId: message.id,
+            userId,
+          },
+        },
+        create: {
+          messageId: message.id,
+          userId,
+          readAt: new Date(),
+        },
+        update: {
+          readAt: new Date(),
+        },
+      });
+    }
+
+    return {
+      conversationId,
+      readAt: new Date(),
+      readMessageId: targetMessage.id,
+    };
   }
 }
