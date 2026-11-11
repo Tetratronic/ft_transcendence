@@ -10,6 +10,13 @@ datasource db {
 enum OAuthProvider {
   GITHUB
 }
+
+enum GlobalRole {
+  USER
+  MODERATOR
+  ADMIN
+  SUPERADMIN
+}
 //gender 
 // username sperate than full name 
 // 
@@ -17,6 +24,7 @@ model User {
   id               String         @id @default(cuid())
   email            String?        @unique
   username         String         @unique
+  role             GlobalRole     @default(USER)
   passwordHash     String?
   twoFactorEnabled Boolean        @default(false)
   twoFactorSecret  String?
