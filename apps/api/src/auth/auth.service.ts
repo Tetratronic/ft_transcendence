@@ -275,7 +275,7 @@ export class AuthService {
     if (existingAccount) return existingAccount.user;
 
     const username = await this.uniqueGitHubUsername(githubLogin, githubId);
-    return this.prisma.user.create({
+    const user = await this.prisma.user.create({
       data: {
         username,
         oauthAccounts: {
@@ -286,6 +286,13 @@ export class AuthService {
         },
       },
     });
+
+   const users =  await this.prisma.userProfile.create({data:{
+      id_user: user.id,
+      name: user.username,
+    }})
+    console.log("users", users);
+    return user;
   }
 
   async createSession(userId: string, username: string): Promise<AuthSession> {

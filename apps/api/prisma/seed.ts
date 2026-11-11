@@ -16,17 +16,19 @@ const USERS = [
     username: "ali",
     name: "Ali",
     lastName: "Hassan",
+    country: "morocco",
     password: "Ali12345",
-    imageUrl: "51667c46-db8f-4b08-a149-5e2255e403ca.webp",
+    imageUrl: "hackerBlue.webp",
     level: HackerLevel.BEGINNER,
   },
   {
     email: "sara@example.com",
     username: "sara",
     name: "Sara",
+    country: "morocco",
     lastName: "Ahmed",
     password: "Sara12345",
-    imageUrl: "1972fc66-8021-4025-820e-f032d94fa637.webp",
+    imageUrl: "a-hacker-woman-in-a-black-hoodie-hacking-at-a-computer-photo.webp",
     level: HackerLevel.INTERMEDIATE,
   },
   {
@@ -34,8 +36,10 @@ const USERS = [
     username: "omar",
     name: "Omar",
     lastName: "Said",
+    
+    country: "morocco",
     password: "Omar12345",
-    imageUrl: "91aaeb8f-a3ef-42d6-8b40-907dcdb69f2e.webp",
+    imageUrl: "hackerShine.webp",
     level: HackerLevel.ADVANCED,
   },
   {
@@ -44,7 +48,8 @@ const USERS = [
     name: "Zakaria",
     lastName: "Zakaria",
     password: "Zakaria12345",
-    imageUrl: "0b87a9ca-b6c3-4470-bdb8-cdba8d610d68.webp",
+     country: "morocco",
+    imageUrl: "hackerBend.webp",
     level: HackerLevel.EXPERT,
   },
 ];
