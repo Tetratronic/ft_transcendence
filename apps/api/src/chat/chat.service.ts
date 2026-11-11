@@ -8,7 +8,6 @@ import {
 import { MessageType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
-import { CreateConversationDto } from './dto/create-conversation.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 
 @Injectable()
@@ -209,5 +208,71 @@ export class ChatService {
       nextCursor,
       hasMore,
     };
+  }
+
+  async sendMessage(userId: string, conversationId: string, dto: SendMessageDto) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { participants: true },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found.');
+    }
+
+    if (!conversation.participants.some((participant) => participant.userId === userId)) {
+      throw new ForbiddenException('You are not a participant in this conversation.');
+    }
+
+    if (dto.replyToMessageId) {
+      const replyMessage = await this.prisma.message.findFirst({
+        where: {
+          id: dto.replyToMessageId,
+          conversationId,
+        },
+      });
+
+      if (!replyMessage) {
+        throw new NotFoundException('Reply target message not found in this conversation.');
+      }
+    }
+
+    if (dto.type === MessageType.TEXT && (!dto.content || dto.content.trim().length === 0)) {
+      throw new BadRequestException('Message content cannot be empty.');
+    }
+
+    const message = await this.prisma.message.create({
+      data: {
+        conversationId,
+        senderId: userId,
+        content: dto.content ?? null,
+        type: dto.type ?? MessageType.TEXT,
+        replyToMessageId: dto.replyToMessageId ?? null,
+        metadata: (dto.metadata as Prisma.InputJsonValue | undefined) ?? undefined,
+      },
+      include: {
+        sender: {
+          select: {
+            id: true,
+            username: true,
+            profile: {
+              select: {
+                name: true,
+                imageUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        lastMessageAt: message.createdAt,
+      },
+    });
+
+    return message;
   }
 }
