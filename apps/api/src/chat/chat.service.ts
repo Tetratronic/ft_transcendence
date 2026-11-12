@@ -8,6 +8,25 @@ import { SendMessageDto } from './dto/send-message.dto';
 export class ChatService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async assertConversationParticipant(userId: string, conversationId: string) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: {
+        participants: {
+          select: { userId: true },
+        },
+      },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found.');
+    }
+
+    if (!conversation.participants.some((participant) => participant.userId === userId)) {
+      throw new ForbiddenException('You are not a participant in this conversation.');
+    }
+  }
+
   async createDirectConversation(userId: string, otherUserId: string) {
     if (userId === otherUserId) {
       throw new BadRequestException('You cannot start a conversation with yourself.');
