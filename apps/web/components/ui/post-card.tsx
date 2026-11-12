@@ -1,13 +1,23 @@
 "use client";
 
 import {
+  Eye,
   Heart,
   MessageCircle,
+  MoreVertical,
+  Pencil,
   Send,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 export type PostCardProps = {
   className?: string;
@@ -22,10 +32,17 @@ export type PostCardProps = {
   commentCount: number;
   liked: boolean;
   clampContent?: boolean;
+  /** Current viewer owns this post: shows Edit/Delete in the menu. */
+  isOwner?: boolean;
   onLike?: () => void;
   onComment?: () => void;
   onShare?: () => void;
+  /** Opens the post detail page. Also powers the "View post" menu item. */
   onOpen?: () => void;
+  /** Only rendered when `isOwner` is true. */
+  onEdit?: () => void;
+  /** Only rendered when `isOwner` is true. */
+  onDelete?: () => void;
 };
 
 type ActionButtonProps = {
@@ -69,6 +86,33 @@ function ActionButton({
   );
 }
 
+type MenuItemProps = {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+};
+
+function MenuItem({ icon: Icon, label, onClick, danger }: MenuItemProps) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[15px] font-semibold text-post-text transition-colors hover:bg-post-hover",
+        danger && "text-post-like hover:bg-post-like/10",
+      )}
+    >
+      <Icon className="size-[18px]" aria-hidden="true" />
+      {label}
+    </button>
+  );
+}
+
 export function PostCard({
   className,
   authorName,
@@ -82,12 +126,17 @@ export function PostCard({
   commentCount,
   liked,
   clampContent = true,
+  isOwner = false,
   onLike,
   onComment,
   onShare,
   onOpen,
+  onEdit,
+  onDelete,
 }: PostCardProps) {
   const initials = username.slice(0, 2).toUpperCase();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const hasMenu = Boolean(onOpen || (isOwner && (onEdit || onDelete)));
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!onOpen || event.target !== event.currentTarget) return;
@@ -122,21 +171,12 @@ export function PostCard({
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          {avatarUrl ? (
-            // Arbitrary remote/local avatars are not in next.config remotePatterns.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={avatarUrl}
-              alt=""
-              width={40}
-              height={40}
-              className="size-10 shrink-0 rounded-full border border-post-border object-cover"
-            />
-          ) : (
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-post-blue text-sm font-bold text-post-white">
+          <Avatar size="lg" className="shrink-0">
+            {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
+            <AvatarFallback className="bg-post-blue text-sm font-bold text-post-white">
               {initials}
-            </span>
-          )}
+            </AvatarFallback>
+          </Avatar>
 
           <div className="min-w-0">
             <p className="truncate text-[15px] font-bold text-post-text">
@@ -149,6 +189,60 @@ export function PostCard({
             </p>
           </div>
         </div>
+
+        {hasMenu && (
+          <div onClick={(event) => event.stopPropagation()}>
+            <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+              <PopoverTrigger
+                aria-label="Post options"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-post-dim transition-colors hover:bg-post-hover hover:text-post-text"
+              >
+                <MoreVertical className="size-5" aria-hidden="true" />
+              </PopoverTrigger>
+
+              <PopoverContent
+                align="end"
+                sideOffset={8}
+                onClick={(event) => event.stopPropagation()}
+                className="w-48 gap-0.5 bg-post-card p-1 text-post-text ring-post-border"
+              >
+                {onOpen && (
+                  <MenuItem
+                    icon={Eye}
+                    label="View post"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpen();
+                    }}
+                  />
+                )}
+
+                {isOwner && onEdit && (
+                  <MenuItem
+                    icon={Pencil}
+                    label="Edit post"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onEdit();
+                    }}
+                  />
+                )}
+
+                {isOwner && onDelete && (
+                  <MenuItem
+                    icon={Trash2}
+                    label="Delete post"
+                    danger
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete();
+                    }}
+                  />
+                )}
+              </PopoverContent>
+            </Popover>
+          </div>
+        )}
       </div>
 
       <div className="mt-3 flex flex-col gap-3">

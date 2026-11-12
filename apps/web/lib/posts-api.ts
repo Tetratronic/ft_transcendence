@@ -68,6 +68,12 @@ export type CreatePostInput = {
   imageUrl?: string;
 };
 
+export type UpdatePostInput = {
+  content?: string;
+  categoryId?: string;
+  imageUrl?: string | null;
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -155,6 +161,9 @@ export function deleteComment(postId: string, commentId: string): Promise<Delete
   return request<DeletedComment>(`/posts/${postId}/comments/${commentId}`, { method: "DELETE" });
 }
 
+export function updatePost(id: string, input: UpdatePostInput): Promise<Post> {
+  return request<Post>(`/posts/${id}`, json("PATCH", input));
+}
 
 export function relativeTime(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000));
