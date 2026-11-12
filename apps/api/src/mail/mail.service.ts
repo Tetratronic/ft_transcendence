@@ -12,7 +12,7 @@ export class MailService {
             host: this.configService.getOrThrow<string>('SMTP_HOST'),
             port: Number(this.configService.getOrThrow<string>('SMTP_PORT')),
             secure: false,
-            requireTLS: false,
+            requireTLS: true,
             auth: {
                 user: this.configService.getOrThrow<string>('SMTP_USER'),
                 pass: this.configService.getOrThrow<string>('SMTP_PASSWORD'),

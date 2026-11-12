@@ -30,4 +30,4 @@ ENV NODE_ENV=production
 EXPOSE 3001
 
 # Apply pending migrations, then start the server
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && exec node dist/main"]
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && exec node dist/src/main.js"]
