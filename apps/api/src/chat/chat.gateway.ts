@@ -143,4 +143,77 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   publishReadState(conversationId: string, readState: unknown) {
     this.server.to(this.roomName(conversationId)).emit('conversation.read', readState);
   }
+
+  private async broadcastTyping(
+    client: AuthenticatedSocket,
+    conversationId: string,
+    event: 'typing.started' | 'typing.stopped',
+  ) {
+    return this.runSocketAction(async () => {
+      await this.chatService.assertConversationParticipant(client.data.userId, conversationId);
+      client.to(this.roomName(conversationId)).emit(event, {
+        conversationId,
+        userId: client.data.userId,
+      });
+      return { conversationId };
+    });
+  }
+
+  private async authenticate(client: Socket) {
+    const accessToken = this.getAccessToken(client);
+    if (!accessToken) {
+      throw new Error('Missing access token');
+    }
+
+    const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(accessToken, {
+      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+    });
+
+    if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+      throw new Error('Invalid access token payload');
+    }
+
+    (client as AuthenticatedSocket).data.userId = payload.sub;
+  }
+
+  private getAccessToken(client: Socket): string | null {
+    const authToken = client.handshake.auth?.accessToken;
+    if (typeof authToken === 'string' && authToken.length > 0) {
+      return authToken;
+    }
+
+    const cookie = client.handshake.headers.cookie
+      ?.split(';')
+      .map((value) => value.trim())
+      .find((value) => value.startsWith('access_token='));
+
+    if (!cookie) {
+      return null;
+    }
+
+    try {
+      return decodeURIComponent(cookie.slice('access_token='.length));
+    } catch {
+      return null;
+    }
+  }
+
+  private async runSocketAction<T>(action: () => Promise<T>): Promise<T> {
+    try {
+      return await action();
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw new WsException({
+          statusCode: error.getStatus(),
+          message: error.message,
+        });
+      }
+
+      throw error;
+    }
+  }
+
+  private roomName(conversationId: string) {
+    return `conversation:${conversationId}`;
+  }
 }
