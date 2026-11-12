@@ -43,11 +43,18 @@ services:
       PORT: 3001
       DATABASE_URL: postgresql://${POSTGRES_USER:-transcendence}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transcendence}?schema=public
       WEB_ORIGIN: ${PUBLIC_URL:-https://localhost:8443}
+      FRONTEND_URL: ${PUBLIC_URL:-https://localhost:8443}
+      NEXT_PUBLIC_API_URL: ${PUBLIC_URL:-https://localhost:8443}/api
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Set GITHUB_CLIENT_ID in .env}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET in .env}
       GITHUB_CALLBACK_URL: ${PUBLIC_URL:-https://localhost:8443}/api/auth/github/callback
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in .env}
+      SMTP_PORT: ${SMTP_PORT:?Set SMTP_PORT in .env}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM in .env}
       CTFTIME_CACHE_TTL_SECONDS: ${CTFTIME_CACHE_TTL_SECONDS:-600}
     volumes:
       - uploads:/app/apps/api/upload
@@ -130,11 +137,11 @@ services:
       - "127.0.0.1:3002:3000"
     restart: unless-stopped
 
-  mailpit:
-    image: axllent/mailpit:latest
-    ports:
-      - "127.0.0.1:8025:8025" # Browser inbox
-      - "127.0.0.1:1025:1025" # SMTP for a locally running backend
+  # mailpit:
+  #   image: axllent/mailpit:latest
+  #   ports:
+  #     - "127.0.0.1:8025:8025" # Browser inbox
+  #     - "127.0.0.1:1025:1025" # SMTP for a locally running backend
 
 volumes:
   postgres_data:
