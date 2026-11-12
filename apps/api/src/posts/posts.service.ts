@@ -7,6 +7,8 @@ import {attachCounts} from '../feed/post.counts'
 import { BadRequestException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import { resolveUploadPath } from './image_files';
+import { UpdatePostDto } from "./dto/update-post.dto";
+import { Underline } from "lucide-react";
 
 @Injectable()
 export class PostsService{
@@ -141,5 +143,60 @@ export class PostsService{
 
     saveImageUrl(file: Express.Multer.File) {
         return { imageUrl: `${UPLOAD_URL_PREFIX}${file.filename}`, size: file.size }
+    }
+
+    async update(userId: string, postId: string, dto: UpdatePostDto) {
+        const post = await this.prisma.post.findUnique({
+            where: {id: postId},
+            select: {id: true, authorId: true, imageUrl: true},
+        });
+        if (!post)
+            throw new NotFoundException('post not found');
+        if (post.authorId !== userId)
+            throw new ForbiddenException('You cannot edit someone else post');
+
+        const data: {
+            content?: string;
+            categoryId?: string;
+            imageUrl?: string | null;
+        } = {};
+
+        if (dto.content !== undefined)
+            data.content = dto.content;
+        if (dto.categoryId !== undefined) {
+            const category = await this.prisma.category.findUnique({
+                where: {id: dto.categoryId},
+                select: {id: true},
+            });
+            if (!category)
+                throw new NotFoundException('category not found');
+            data.categoryId = dto.categoryId;
+        }
+        if (dto.imageUrl !== undefined) {
+            if (dto.imageUrl !== null) {
+                const filePath = resolveUploadPath(dto.imageUrl);
+                if (!filePath)
+                    throw new NotFoundException('Invalid imageUrl');
+                try {
+                    await fs.access(filePath);
+                } catch {
+                    throw new BadRequestException('uploaded image not found');
+                }
+            }
+            data.imageUrl = dto.imageUrl;
+        }
+
+        if (Object.keys(data).length === 0)
+            throw new BadRequestException('No fields to update');
+
+        await this.prisma.post.update({
+            where: {id: postId},
+            data,
+        });
+
+        if (dto.imageUrl !== undefined && post.imageUrl && post.imageUrl !== dto.imageUrl)
+            await deleteImageFile(post.imageUrl);
+
+        return this.findById(postId, userId);
     }
 }
