@@ -85,15 +85,40 @@ export class ChatService {
   }
 
   async listConversations(userId: string, query: ChatListQueryDto) {
-    const conversations = await this.prisma.conversationParticipant.findMany({
-      where: { userId },
-      take: query.limit,
-      orderBy: [{ conversation: { lastMessageAt: 'desc' } }, { joinedAt: 'desc' }],
-      include: {
+    const pageSize = Math.min(Math.max(query.limit ?? 20, 1), 100);
+    const participants = await this.prisma.conversationParticipant.findMany({
+      where: { userId, leftAt: null },
+      take: pageSize + 1,
+      skip: query.cursor ? 1 : 0,
+      cursor: query.cursor
+        ? {
+            conversationId_userId: {
+              conversationId: query.cursor,
+              userId,
+            },
+          }
+        : undefined,
+      orderBy: [
+        { conversation: { lastMessageAt: { sort: 'desc', nulls: 'last' } } },
+        { joinedAt: 'desc' },
+        { id: 'desc' },
+      ],
+      select: {
+        id: true,
+        conversationId: true,
         conversation: {
-          include: {
+          select: {
+            type: true,
+            title: true,
+            lastMessageAt: true,
+            updatedAt: true,
             participants: {
-              include: {
+              where: {
+                userId: { not: userId },
+                leftAt: null,
+              },
+              take: 1,
+              select: {
                 user: {
                   select: {
                     id: true,
@@ -109,9 +134,15 @@ export class ChatService {
               },
             },
             messages: {
+              where: { deletedAt: null },
               orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
               take: 1,
-              include: {
+              select: {
+                id: true,
+                content: true,
+                type: true,
+                createdAt: true,
+                senderId: true,
                 sender: {
                   select: {
                     id: true,
@@ -125,41 +156,27 @@ export class ChatService {
       },
     });
 
-    return Promise.all(
-      conversations.map(async (participant) => {
-        const otherParticipant = participant.conversation.participants.find(
-          (item) => item.userId !== userId,
-        );
-        const lastMessage = participant.conversation.messages[0] ?? null;
-        const unreadCount = participant.lastSeenAt
-          ? await this.prisma.message.count({
-              where: {
-                conversationId: participant.conversationId,
-                createdAt: {
-                  gt: participant.lastSeenAt,
-                },
-                deletedAt: null,
-              },
-            })
-          : await this.prisma.message.count({
-              where: {
-                conversationId: participant.conversationId,
-                deletedAt: null,
-              },
-            });
-
-        return {
-          conversationId: participant.conversationId,
-          type: participant.conversation.type,
-          title: participant.conversation.title,
-          lastMessageAt: participant.conversation.lastMessageAt,
-          updatedAt: participant.conversation.updatedAt,
-          unreadCount,
-          lastMessage,
-          participant: otherParticipant?.user ?? null,
-        };
-      }),
+    const hasMore = participants.length > pageSize;
+    const page = hasMore ? participants.slice(0, pageSize) : participants;
+    const unreadCounts = await this.getUnreadCounts(
+      userId,
+      page.map((participant) => participant.conversationId),
     );
+
+    return {
+      conversations: page.map((participant) => ({
+        conversationId: participant.conversationId,
+        type: participant.conversation.type,
+        title: participant.conversation.title,
+        lastMessageAt: participant.conversation.lastMessageAt,
+        updatedAt: participant.conversation.updatedAt,
+        unreadCount: unreadCounts.get(participant.conversationId) ?? 0,
+        lastMessage: participant.conversation.messages[0] ?? null,
+        participant: participant.conversation.participants[0]?.user ?? null,
+      })),
+      nextCursor: hasMore ? page[page.length - 1]?.conversationId ?? null : null,
+      hasMore,
+    };
   }
 
   async getConversationMessages(
