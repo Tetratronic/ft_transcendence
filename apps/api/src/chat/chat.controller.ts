@@ -7,6 +7,7 @@ import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ReadMessagesDto } from './dto/read-messages.dto';
 import { SendMessageDto } from './dto/send-message.dto';
+import { ChatGateway } from './chat.gateway';
 
 interface AuthenticatedRequest extends ExpressRequest {
   user: AccessTokenPayload;
@@ -15,7 +16,10 @@ interface AuthenticatedRequest extends ExpressRequest {
 @Controller('chat')
 @UseGuards(JwtAuthGuard)
 export class ChatController {
-  constructor(private readonly chatService: ChatService) {}
+  constructor(
+    private readonly chatService: ChatService,
+    private readonly chatGateway: ChatGateway,
+  ) {}
 
   @Get('conversations')
   async listConversations(
@@ -48,7 +52,9 @@ export class ChatController {
     @Param('conversationId') conversationId: string,
     @Body() dto: SendMessageDto,
   ) {
-    return this.chatService.sendMessage(req.user.sub, conversationId, dto);
+    const message = await this.chatService.sendMessage(req.user.sub, conversationId, dto);
+    this.chatGateway.publishMessage(conversationId, message);
+    return message;
   }
 
   @Post('conversations/:conversationId/read')
@@ -57,7 +63,16 @@ export class ChatController {
     @Param('conversationId') conversationId: string,
     @Body() dto: ReadMessagesDto,
   ) {
-    return this.chatService.markConversationAsRead(req.user.sub, conversationId, dto.lastReadMessageId);
+    const readState = await this.chatService.markConversationAsRead(
+      req.user.sub,
+      conversationId,
+      dto.lastReadMessageId,
+    );
+    this.chatGateway.publishReadState(conversationId, {
+      userId: req.user.sub,
+      ...readState,
+    });
+    return readState;
   }
 
   @Get('unread-count')
