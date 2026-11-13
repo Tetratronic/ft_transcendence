@@ -395,42 +395,54 @@ export class ChatService {
   }
 
   async getUnreadCount(userId: string) {
-    const conversations = await this.prisma.conversationParticipant.findMany({
-      where: { userId },
-      include: {
-        conversation: true,
-      },
-    });
-
-    const results = await Promise.all(
-      conversations.map(async (participant) => {
-        const unreadCount = participant.lastSeenAt
-          ? await this.prisma.message.count({
-              where: {
-                conversationId: participant.conversationId,
-                createdAt: {
-                  gt: participant.lastSeenAt,
-                },
-                deletedAt: null,
-              },
-            })
-          : await this.prisma.message.count({
-              where: {
-                conversationId: participant.conversationId,
-                deletedAt: null,
-              },
-            });
-
-        return {
-          conversationId: participant.conversationId,
-          unreadCount,
-        };
-      }),
-    );
+    const unreadCounts = await this.getUnreadCounts(userId);
+    const conversations = [...unreadCounts].map(([conversationId, unreadCount]) => ({
+      conversationId,
+      unreadCount,
+    }));
 
     return {
-      totalUnread: results.reduce((sum, item) => sum + item.unreadCount, 0),
-      conversations: results,
+      totalUnread: conversations.reduce((sum, item) => sum + item.unreadCount, 0),
+      conversations,
     };
+  }
+
+  private async getUnreadCounts(userId: string, conversationIds?: string[]) {
+    if (conversationIds?.length === 0) {
+      return new Map<string, number>();
+    }
+
+    const conversationFilter = conversationIds
+      ? Prisma.sql`AND participant."conversationId" IN (${Prisma.join(conversationIds)})`
+      : Prisma.empty;
+
+    const rows = await this.prisma.$queryRaw<
+      { conversationId: string; unreadCount: bigint }[]
+    >(Prisma.sql`
+      SELECT
+        participant."conversationId" AS "conversationId",
+        COUNT(message."id") AS "unreadCount"
+      FROM "ConversationParticipant" AS participant
+      LEFT JOIN "Message" AS last_read
+        ON last_read."id" = participant."lastReadMessageId"
+      LEFT JOIN "Message" AS message
+        ON message."conversationId" = participant."conversationId"
+        AND message."deletedAt" IS NULL
+        AND message."senderId" <> participant."userId"
+        AND (
+          (last_read."id" IS NULL AND message."createdAt" >= participant."joinedAt")
+          OR (
+            last_read."id" IS NOT NULL
+            AND (message."createdAt", message."id") >
+              (last_read."createdAt", last_read."id")
+          )
+        )
+      WHERE participant."userId" = ${userId}
+        AND participant."leftAt" IS NULL
+        ${conversationFilter}
+      GROUP BY participant."conversationId"
+    `);
+
+    return new Map(rows.map((row) => [row.conversationId, Number(row.unreadCount)]));
   }
 }
