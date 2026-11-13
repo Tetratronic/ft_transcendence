@@ -8,23 +8,28 @@ import { SendMessageDto } from './dto/send-message.dto';
 export class ChatService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async assertConversationParticipant(userId: string, conversationId: string) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: {
-        participants: {
-          select: { userId: true },
-        },
+  async assertConversationParticipant(userId: string, conversationId: string): Promise<void> {
+    const participant = await this.prisma.conversationParticipant.findUnique({
+      where: {
+        conversationId_userId: { conversationId, userId },
       },
+      select: { id: true },
     });
 
-    if (!conversation) {
+    if (participant) {
+      return;
+    }
+
+    const conversationExists = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { id: true },
+    });
+
+    if (!conversationExists) {
       throw new NotFoundException('Conversation not found.');
     }
 
-    if (!conversation.participants.some((participant) => participant.userId === userId)) {
-      throw new ForbiddenException('You are not a participant in this conversation.');
-    }
+    throw new ForbiddenException('You are not a participant in this conversation.');
   }
 
   async createDirectConversation(userId: string, otherUserId: string) {
@@ -41,26 +46,19 @@ export class ChatService {
       throw new NotFoundException('User not found.');
     }
 
-    const existingConversation = await this.prisma.conversation.findMany({
+    const duplicate = await this.prisma.conversation.findFirst({
       where: {
         type: 'DIRECT',
-        participants: {
-          some: { userId },
-        },
+        AND: [
+          { participants: { some: { userId } } },
+          { participants: { some: { userId: otherUserId } } },
+        ],
       },
-      include: {
-        participants: true,
-      },
+      include: { participants: true },
     });
 
-    const duplicate = existingConversation.find(
-      (conversation) =>
-        conversation.participants.length === 2 &&
-        conversation.participants.some((participant) => participant.userId === otherUserId),
-    );
-
     if (duplicate) {
-      throw new ConflictException('A direct conversation already exists with this user.');
+      return duplicate;
     }
 
     return this.prisma.conversation.create({
