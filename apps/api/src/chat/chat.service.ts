@@ -184,33 +184,27 @@ export class ChatService {
     conversationId: string,
     query: ChatListQueryDto,
   ) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      include: {
-        participants: true,
-      },
-    });
+    await this.assertConversationParticipant(userId, conversationId);
 
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found.');
-    }
-
-    const isParticipant = conversation.participants.some((participant) => participant.userId === userId);
-    if (!isParticipant) {
-      throw new ForbiddenException('You are not a participant in this conversation.');
-    }
-
-    const pageSize = query.limit;
+    const pageSize = Math.min(Math.max(query.limit ?? 30, 1), 100);
     const messages = await this.prisma.message.findMany({
-      where: {
-        conversationId,
-        deletedAt: null,
-      },
+      where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: pageSize + 1,
       skip: query.cursor ? 1 : 0,
       cursor: query.cursor ? { id: query.cursor } : undefined,
-      include: {
+      select: {
+        id: true,
+        conversationId: true,
+        senderId: true,
+        content: true,
+        type: true,
+        createdAt: true,
+        updatedAt: true,
+        editedAt: true,
+        deletedAt: true,
+        replyToMessageId: true,
+        metadata: true,
         sender: {
           select: {
             id: true,
@@ -221,6 +215,14 @@ export class ChatService {
                 imageUrl: true,
               },
             },
+          },
+        },
+        replyTo: {
+          select: {
+            id: true,
+            content: true,
+            senderId: true,
+            deletedAt: true,
           },
         },
       },
@@ -232,166 +234,136 @@ export class ChatService {
 
     return {
       conversationId,
-      messages: nextMessages.reverse(),
+      messages: nextMessages.reverse().map((message) => ({
+        ...message,
+        content: message.deletedAt ? null : message.content,
+        metadata: message.deletedAt ? null : message.metadata,
+        replyTo: message.replyTo
+          ? {
+              ...message.replyTo,
+              content: message.replyTo.deletedAt ? null : message.replyTo.content,
+            }
+          : null,
+      })),
       nextCursor,
       hasMore,
     };
   }
 
   async sendMessage(userId: string, conversationId: string, dto: SendMessageDto) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      include: { participants: true },
-    });
+    await this.assertConversationParticipant(userId, conversationId);
 
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found.');
-    }
+    const type = dto.type ?? MessageType.TEXT;
+    const content = dto.content?.trim() || null;
 
-    if (!conversation.participants.some((participant) => participant.userId === userId)) {
-      throw new ForbiddenException('You are not a participant in this conversation.');
+    if (type === MessageType.TEXT && !content) {
+      throw new BadRequestException('Message content cannot be empty.');
     }
 
     if (dto.replyToMessageId) {
-      const replyMessage = await this.prisma.message.findFirst({
-        where: {
-          id: dto.replyToMessageId,
-          conversationId,
-        },
+      const replyTarget = await this.prisma.message.findFirst({
+        where: { id: dto.replyToMessageId, conversationId, deletedAt: null },
+        select: { id: true },
       });
-
-      if (!replyMessage) {
+      if (!replyTarget) {
         throw new NotFoundException('Reply target message not found in this conversation.');
       }
     }
 
-    if (dto.type === MessageType.TEXT && (!dto.content || dto.content.trim().length === 0)) {
-      throw new BadRequestException('Message content cannot be empty.');
-    }
-
-    const message = await this.prisma.message.create({
-      data: {
-        conversationId,
-        senderId: userId,
-        content: dto.content ?? null,
-        type: dto.type ?? MessageType.TEXT,
-        replyToMessageId: dto.replyToMessageId ?? null,
-        metadata: (dto.metadata as Prisma.InputJsonValue | undefined) ?? undefined,
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            username: true,
-            profile: {
-              select: {
-                name: true,
-                imageUrl: true,
-              },
+    return this.prisma.$transaction(async (tx) => {
+      const message = await tx.message.create({
+        data: {
+          conversationId,
+          senderId: userId,
+          content,
+          type,
+          replyToMessageId: dto.replyToMessageId ?? null,
+          metadata: (dto.metadata as Prisma.InputJsonValue | undefined) ?? undefined,
+        },
+        include: {
+          sender: {
+            select: {
+              id: true,
+              username: true,
+              profile: { select: { name: true, imageUrl: true } },
             },
           },
         },
-      },
-    });
+      });
 
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
-        lastMessageAt: message.createdAt,
-      },
-    });
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: { lastMessageAt: message.createdAt },
+      });
 
-    return message;
+      return message;
+    });
   }
 
   async markConversationAsRead(userId: string, conversationId: string, lastReadMessageId?: string) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      include: {
-        participants: true,
+    const participant = await this.prisma.conversationParticipant.findUnique({
+      where: { conversationId_userId: { conversationId, userId } },
+      select: {
+        id: true,
+        leftAt: true,
+        lastReadMessage: { select: { createdAt: true } },
       },
     });
 
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found.');
-    }
-
-    const participant = conversation.participants.find((item) => item.userId === userId);
-    if (!participant) {
+    if (!participant || participant.leftAt) {
       throw new ForbiddenException('You are not a participant in this conversation.');
-    }
-
-    const latestMessage = await this.prisma.message.findFirst({
-      where: {
-        conversationId,
-        deletedAt: null,
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-
-    const targetMessageId = lastReadMessageId ?? latestMessage?.id ?? null;
-
-    if (!targetMessageId) {
-      return {
-        conversationId,
-        readAt: new Date(),
-        readMessageId: null,
-      };
     }
 
     const targetMessage = await this.prisma.message.findFirst({
       where: {
-        id: targetMessageId,
         conversationId,
         deletedAt: null,
+        ...(lastReadMessageId ? { id: lastReadMessageId } : {}),
       },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, createdAt: true },
     });
+
+    const now = new Date();
 
     if (!targetMessage) {
-      throw new NotFoundException('The selected message is not available in this conversation.');
+      if (lastReadMessageId) {
+        throw new NotFoundException('The selected message is not available in this conversation.');
+      }
+      return { conversationId, readAt: now, readMessageId: null };
     }
 
-    await this.prisma.conversationParticipant.update({
-      where: { id: participant.id },
-      data: {
-        lastSeenAt: new Date(),
-        lastReadMessageId: targetMessage.id,
-      },
-    });
+    const previous = participant.lastReadMessage?.createdAt;
+    if (previous && targetMessage.createdAt < previous) {
+      return { conversationId, readAt: now, readMessageId: null };
+    }
 
-    const unreadMessages = await this.prisma.message.findMany({
-      where: {
-        conversationId,
-        deletedAt: null,
-        createdAt: { lte: targetMessage.createdAt },
-      },
-      select: { id: true },
-    });
-
-    for (const message of unreadMessages) {
-      await this.prisma.messageReadState.upsert({
-        where: {
-          messageId_userId: {
-            messageId: message.id,
-            userId,
-          },
-        },
-        create: {
-          messageId: message.id,
-          userId,
-          readAt: new Date(),
-        },
-        update: {
-          readAt: new Date(),
-        },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conversationParticipant.update({
+        where: { id: participant.id },
+        data: { lastSeenAt: now, lastReadMessageId: targetMessage.id },
       });
-    }
 
-    return {
-      conversationId,
-      readAt: new Date(),
-      readMessageId: targetMessage.id,
-    };
+      const toMark = await tx.message.findMany({
+        where: {
+          conversationId,
+          deletedAt: null,
+          senderId: { not: userId },
+          createdAt: { lte: targetMessage.createdAt },
+          readStates: { none: { userId } },
+        },
+        select: { id: true },
+      });
+
+      if (toMark.length > 0) {
+        await tx.messageReadState.createMany({
+          data: toMark.map((m) => ({ messageId: m.id, userId, readAt: now })),
+          skipDuplicates: true,
+        });
+      }
+    });
+
+    return { conversationId, readAt: now, readMessageId: targetMessage.id };
   }
 
   async getUnreadCount(userId: string) {
@@ -408,41 +380,36 @@ export class ChatService {
   }
 
   private async getUnreadCounts(userId: string, conversationIds?: string[]) {
-    if (conversationIds?.length === 0) {
-      return new Map<string, number>();
-    }
+    const participants = await this.prisma.conversationParticipant.findMany({
+      where: {
+        userId,
+        leftAt: null,
+        ...(conversationIds ? { conversationId: { in: conversationIds } } : {}),
+      },
+      select: {
+        conversationId: true,
+        joinedAt: true,
+        lastReadMessage: { select: { createdAt: true } },
+      },
+    });
 
-    const conversationFilter = conversationIds
-      ? Prisma.sql`AND participant."conversationId" IN (${Prisma.join(conversationIds)})`
-      : Prisma.empty;
+    const counts = await Promise.all(
+      participants.map(async (p) => {
+        const since = p.lastReadMessage?.createdAt ?? p.joinedAt;
 
-    const rows = await this.prisma.$queryRaw<
-      { conversationId: string; unreadCount: bigint }[]
-    >(Prisma.sql`
-      SELECT
-        participant."conversationId" AS "conversationId",
-        COUNT(message."id") AS "unreadCount"
-      FROM "ConversationParticipant" AS participant
-      LEFT JOIN "Message" AS last_read
-        ON last_read."id" = participant."lastReadMessageId"
-      LEFT JOIN "Message" AS message
-        ON message."conversationId" = participant."conversationId"
-        AND message."deletedAt" IS NULL
-        AND message."senderId" <> participant."userId"
-        AND (
-          (last_read."id" IS NULL AND message."createdAt" >= participant."joinedAt")
-          OR (
-            last_read."id" IS NOT NULL
-            AND (message."createdAt", message."id") >
-              (last_read."createdAt", last_read."id")
-          )
-        )
-      WHERE participant."userId" = ${userId}
-        AND participant."leftAt" IS NULL
-        ${conversationFilter}
-      GROUP BY participant."conversationId"
-    `);
+        const count = await this.prisma.message.count({
+          where: {
+            conversationId: p.conversationId,
+            senderId: { not: userId },
+            deletedAt: null,
+            createdAt: { gt: since },
+          },
+        });
 
-    return new Map(rows.map((row) => [row.conversationId, Number(row.unreadCount)]));
+        return [p.conversationId, count] as const;
+      }),
+    );
+
+    return new Map(counts);
   }
 }
