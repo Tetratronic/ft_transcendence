@@ -82,14 +82,17 @@ export class TeamService {
 
  async  findOne(id: string) {
     const team = await this.prisma.teams.findUnique({where: {id: id}});
+   
     if (!team){
+       
       const slug  = await this.prisma.teams.findUnique({where: {slug: id}})
-      if (!slug)
-        return new NotFoundException("team not found")
 
+      if (!slug)
+         throw new NotFoundException("team not found")
+      
       return slug;
     }
-   
+    console.log("team found")
     return team; 
   }
 
