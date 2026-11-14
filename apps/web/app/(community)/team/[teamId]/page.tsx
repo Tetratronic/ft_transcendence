@@ -2,7 +2,7 @@
 
 import { notFound } from "next/navigation"
 import TeamProfile from "./TeamProfile"
-import type { Team, TeamMember } from "./_lib/types"
+import type { Team, TeamMember } from "./settings/_lib/types"
 import { AlertTitle } from "@/components/ui/alert"
 
 export default async function Page({
@@ -19,7 +19,7 @@ export default async function Page({
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
   })
-  console.log(res);
+  console.log("res",res);
   if (!res.ok) notFound()
 
   const data = await res.json()

@@ -1,5 +1,5 @@
 import { API_URL } from "@/lib/api"
-import type { CurrentUser, JoinRequest } from "./types"
+import type { CurrentUser, JoinRequest } from "../settings/_lib/types"
 
 // Where your NestJS serves uploaded images
 export const IMAGE_BASE = "http://localhost:3001/avatar/"
@@ -36,7 +36,7 @@ async function request(path: string, options: RequestInit = {}) {
     headers: { "Content-Type": "application/json" },
     ...options,
   })
-  console.log(response);
+
   if (!response.ok) throw new Error("Request failed")
   return response
 }

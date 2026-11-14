@@ -3,7 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { IMAGE_BASE } from "../_lib/team-api"
-import type { Team } from "../_lib/types"
+import type { Team } from "../settings/_lib/types"
 
 // Top box: logo, name, tagline, country flag and categories
 export default function TeamHeader({ team }: { team: Team }) {

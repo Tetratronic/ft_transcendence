@@ -6,7 +6,7 @@ import { useState } from "react"
 import { Settings } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { leaveTeam, sendJoinRequest } from "../_lib/team-api"
-import type { Team, ViewerRole } from "../_lib/types"
+import type { Team, ViewerRole } from ""
 
 // The buttons under the header. Which one shows depends on the role:
 //   admin   -> Settings

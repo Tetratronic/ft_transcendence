@@ -24,9 +24,9 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
   const isOwner = myRole === 'OWNER'
  console.log("ssss", team, "\nmembers ",members,"\nme",  me," \n my role", myRole, "\nerr", error);
   // Not logged in / not in the team / plain member -> leave this page.
-  // useEffect(() => {
-  //   if (!loading && !error && !canManage) router.replace(`/team/${teamId}`)
-  // }, [loading, error, canManage, router, teamId])
+  useEffect(() => {
+    if (!loading && !error && !canManage) router.replace(`/team/${teamId}`)
+  }, [loading, error, canManage, router, teamId])
 
   if (loading) return <AppShell><p className="p-8">Loading...</p></AppShell>
   if (error) return <AppShell><p className="p-8 text-destructive">{error}</p></AppShell>
@@ -40,7 +40,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
 
         <TeamForm
           title="Edit team"
-          submitLabel="Save changes"
+          submitLabel="Saved changes"
           initialValues={teamToFormValues(team)}
           onSubmit={async (payload) => {
             await teamApi.update(teamId, payload)
@@ -56,6 +56,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
           myId={me.id}
           myRole={myRole}
           onChanged={reload}
+          
         />
 
       {isOwner && (

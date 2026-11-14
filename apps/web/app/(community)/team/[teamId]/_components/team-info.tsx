@@ -2,7 +2,7 @@ import { ExternalLink } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import type { Team } from "../_lib/types"
+import type { Team } from "../settings/_lib/types"
 import { notFound } from "next/navigation"
 
 // Left box: about, ranking, members, status, created date, requirement and links
@@ -13,8 +13,9 @@ export default function TeamInfo({
   team: Team
   memberCount: number
 }) {
-  console.log("team",team)
-  // new fields: website, github, discord, ctftimeUrl
+
+  
+
   if (!team)
       return notFound();
   const links = [
