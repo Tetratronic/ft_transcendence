@@ -1,4 +1,4 @@
-import { PrismaClient, HackerLevel } from "@prisma/client";
+import { GlobalRole, PrismaClient, HackerLevel } from "@prisma/client";
 import * as bcrypt from "bcrypt";
 
 const prisma = new PrismaClient();
@@ -19,6 +19,7 @@ const USERS = [
     password: "Ali12345",
     imageUrl: "51667c46-db8f-4b08-a149-5e2255e403ca.webp",
     level: HackerLevel.BEGINNER,
+    role: GlobalRole.USER,
   },
   {
     email: "sara@example.com",
@@ -28,6 +29,7 @@ const USERS = [
     password: "Sara12345",
     imageUrl: "1972fc66-8021-4025-820e-f032d94fa637.webp",
     level: HackerLevel.INTERMEDIATE,
+    role: GlobalRole.USER,
   },
   {
     email: "omar@example.com",
@@ -37,6 +39,7 @@ const USERS = [
     password: "Omar12345",
     imageUrl: "91aaeb8f-a3ef-42d6-8b40-907dcdb69f2e.webp",
     level: HackerLevel.ADVANCED,
+    role: GlobalRole.USER,
   },
   {
     email: "zakaria@example.com",
@@ -46,6 +49,70 @@ const USERS = [
     password: "Zakaria12345",
     imageUrl: "0b87a9ca-b6c3-4470-bdb8-cdba8d610d68.webp",
     level: HackerLevel.EXPERT,
+    role: GlobalRole.USER,
+  },
+  {
+    email: "abenkaro@example.com",
+    username: "abenkaro",
+    name: "Abenkaro",
+    lastName: "Admin",
+    password: "Abenkaro12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "hfalati@example.com",
+    username: "hfalati",
+    name: "Hfalati",
+    lastName: "Admin",
+    password: "Hfalati12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "mhoussas@example.com",
+    username: "mhoussas",
+    name: "Mhoussas",
+    lastName: "Admin",
+    password: "Mhoussas12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "zelyama@example.com",
+    username: "zelyama",
+    name: "Zelyama",
+    lastName: "Admin",
+    password: "Zelyama12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "moderator@example.com",
+    username: "moderator",
+    name: "Mina",
+    lastName: "Moderator",
+    password: "Moderator12345",
+    level: HackerLevel.ADVANCED,
+    role: GlobalRole.MODERATOR,
+  },
+  {
+    email: "admin@example.com",
+    username: "admin",
+    name: "Admin",
+    lastName: "User",
+    password: "Admin12345",
+    level: HackerLevel.ADVANCED,
+    role: GlobalRole.ADMIN,
+  },
+  {
+    email: "community@example.com",
+    username: "community",
+    name: "Community",
+    lastName: "Member",
+    password: "Community12345",
+    level: HackerLevel.INTERMEDIATE,
+    role: GlobalRole.USER,
   },
 ];
 
@@ -95,6 +162,7 @@ async function seedUsers() {
       update: {
         username: user.username,
         passwordHash,
+        role: user.role,
         emailVerified: true,
         profile: {
           upsert: { create: profileData, update: profileData },
@@ -104,6 +172,7 @@ async function seedUsers() {
         email: user.email,
         username: user.username,
         passwordHash,
+        role: user.role,
         emailVerified: true,
         profile: { create: profileData },
       },
