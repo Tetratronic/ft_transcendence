@@ -4,16 +4,18 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import {
-  ALLOWED_IMAGE_TYPES, API, EMPTY, IMAGE_MAX_BYTES, UPDATE_METHOD, type Form,
+  ALLOWED_IMAGE_TYPES, API, EMPTY, IMAGE_MAX_BYTES, UPDATE_METHOD, userEmpty, type Form,
 } from './config'
-import { fromApi, toApi } from './mappers'
+import { formApiUser, fromApi, toApi } from './mappers'
 import { validate } from './validate'
+import { User } from '@/lib/users'
 
 /**
  * Everything about the form's data lives here: loading, editing, saving, uploading.
  * The page component only has to display it.
  */
 export function useProfileForm() {
+  const [user, setUser] = useState<User>(userEmpty);
   const [form, setForm] = useState<Form>(EMPTY)       // what the user sees now
   const [initial, setInitial] = useState<Form>(EMPTY) // what is saved on the server
   const [loading, setLoading] = useState(true)
@@ -44,9 +46,11 @@ export function useProfileForm() {
       try {
         const res = await fetch(API.getProfile, { credentials: 'include' })
         if (!res.ok) throw new Error()
-
-        const data = fromApi(await res.json())
+        const json  = await res.json();
+        const data = fromApi(json)
+        const U = formApiUser(json);
         if (cancelled) return
+        setUser(U);
         setForm(data)
         setInitial(data)
       } catch {
@@ -129,6 +133,6 @@ export function useProfileForm() {
     form, set, discard,
     errors, errorCount, hasErrors,
     dirty, loading, saving, uploading,
-    save, uploadPhoto,
+    save, uploadPhoto, user
   }
 }

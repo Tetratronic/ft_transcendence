@@ -61,7 +61,7 @@ export class ProfileService {
       // do not select email here, this list is public
     },
     orderBy: { name: 'asc' },
-    take: 50,
+    take: 10,
   })
   } 
   async updateUrl(Url: updateAvatar, userID: string) {
@@ -123,7 +123,11 @@ export class ProfileService {
   }
   async deleteMyProfile(user_id:string){
 
-    return await this.prisma.user.delete({where:{id: user_id},
-    include:{profile:{}}})
+    try{
+      return await this.prisma.user.delete({where:{id: user_id}}  )
+
+    }catch(error){
+      return error;
+    }
   }
 }
