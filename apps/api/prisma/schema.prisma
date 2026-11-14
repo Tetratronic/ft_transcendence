@@ -25,6 +25,8 @@ model User {
   email            String?        @unique
   username         String         @unique
   role             GlobalRole     @default(USER)
+  bannedAt         DateTime?
+  banReason        String?
   passwordHash     String?
   twoFactorEnabled Boolean        @default(false)
   twoFactorSecret  String?

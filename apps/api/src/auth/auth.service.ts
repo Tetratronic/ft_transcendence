@@ -289,6 +289,13 @@ export class AuthService {
   }
 
   async createSession(userId: string, username: string): Promise<AuthSession> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { bannedAt: true },
+    });
+    if (!user || user.bannedAt) {
+      throw new UnauthorizedException('This account is unavailable.');
+    }
     const sessionId = randomUUID();
     const accessToken = await this.jwtService.signAsync(
       { sub: userId, username },
