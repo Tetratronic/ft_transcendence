@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { AuthorProfile } from "@/lib/posts-api";
 // TODO(auth): replace this temporary bridge when the auth owner exposes a context/hook.
-export type GlobalRole = "USER" | "MODERATOR" | "ADMIN" | "SUPERADMIN";
+import type { GlobalRole } from "@/lib/moderation-permissions";
+export type { GlobalRole } from "@/lib/moderation-permissions";
 
 export type CurrentUser = {
   id: string;
