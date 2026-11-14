@@ -7,10 +7,10 @@ import type { AuthenticatedUser } from './jwt.strategy';
 import { ROLES_KEY } from './roles.decorator';
 
 const roleLevel: Record<GlobalRole, number> = {
-  USER: 0,
-  MODERATOR: 1,
-  ADMIN: 2,
-  SUPERADMIN: 3,
+  USER: 3,
+  MODERATOR: 2,
+  ADMIN: 1,
+  SUPERADMIN: 0,
 };
 
 @Injectable()
@@ -30,6 +30,6 @@ export class RolesGuard extends JwtAuthGuard {
     const { user } = context
       .switchToHttp()
       .getRequest<Request & { user: AuthenticatedUser }>();
-    return roleLevel[user.role] >= roleLevel[minimumRole];
+    return roleLevel[user.role] <= roleLevel[minimumRole];
   }
 }
