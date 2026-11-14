@@ -14,6 +14,7 @@ import { API_URL } from '@/lib/api'
 import { BIO_MAX, LEVELS, LINKS, type Level } from './config'
 import { Field, TagInput, TextField } from './form-parts'
 import { useProfileForm } from './use-profile-form'
+import DangerZone from './DrangerZone'
 
 // List of IANA timezones supported by the browser (not in every TypeScript version, hence the cast).
 function getTimezones(): string[] {
@@ -26,7 +27,7 @@ export default function SettingsPage() {
     form, set, discard,
     errors, errorCount, hasErrors,
     dirty, loading, saving, uploading,
-    save, uploadPhoto,
+    save, uploadPhoto, user
   } = useProfileForm()
 
   const fileInput = useRef<HTMLInputElement>(null)
@@ -258,6 +259,9 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
+          <div>
+            <DangerZone Profile={user}/>
+          </div>
       </form>
     </main>
   )

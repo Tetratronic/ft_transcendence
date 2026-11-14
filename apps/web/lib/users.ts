@@ -6,23 +6,12 @@ import { API_URL } from "./api";
 
 export type User = {
   name: string;       // unique handle, used in the URL: /u/zel-yama
-  displayName: string;    // public name
-  imageUrl: string;         // image path
-  bio: string;
-  country: string;
-  team: string;
-  email: string;
-  showEmail: boolean;     // comes from the "Expose email address" toggle
-  visibility: "public" | "friends"; // comes from "Profile visibility"
-  joinedAt: string;       // ISO date
-  points: number;
-  rank: number;
-  skills: string;
+  lastName:  string | null;
+  imageUrl: string | null;         // image path
+  country     :string | null;
   id:string;
 };
 
-
-// Find one user by exact username (used by the profile page).
 export async function getUserByUsername(username: string): Promise<User | null> {
   try{
     username = encodeURIComponent(username)
