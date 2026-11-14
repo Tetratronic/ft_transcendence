@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateCommentDto } from './dto/create-comment.dto'
+import { GlobalRole } from '@prisma/client';
 
 type CommentWithAuthor = {
     id: string;
@@ -114,7 +115,7 @@ export class CommentsService {
         };
     }
 
-    async remove (userId: string, postId: string, commentId: string) {
+    async remove (userId: string, postId: string, commentId: string, role: GlobalRole = GlobalRole.USER) {
         const comment = await this.prisma.comment.findFirst({
             where: {
                 id: commentId,
@@ -127,7 +128,7 @@ export class CommentsService {
         });
         if (!comment)
             throw new NotFoundException('Comment not found');
-        if (comment.authorId !== userId)
+        if (comment.authorId !== userId && ![GlobalRole.MODERATOR, GlobalRole.ADMIN, GlobalRole.SUPERADMIN].some((allowed) => allowed === role))
             throw new ForbiddenException('You can only delete your own comments');
         
         await this.prisma.comment.delete({
