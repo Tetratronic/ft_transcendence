@@ -7,6 +7,7 @@ import {attachCounts} from '../feed/post.counts'
 import { BadRequestException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import { resolveUploadPath } from './image_files';
+import { GlobalRole } from '@prisma/client';
 
 @Injectable()
 export class PostsService{
@@ -121,14 +122,14 @@ export class PostsService{
         return attachCounts(posts)
     }
 
-    async remove(userId: string, postId: string) {
+    async remove(userId: string, postId: string, role: GlobalRole = GlobalRole.USER) {
         const post = await this.prisma.post.findUnique( {
             where: { id: postId},
         });
         if (!post) {
             throw new NotFoundException('Post not found');
         }
-        if (post.authorId !== userId) {
+        if (post.authorId !== userId && ![GlobalRole.MODERATOR, GlobalRole.ADMIN, GlobalRole.SUPERADMIN].some((allowed) => allowed === role)) {
             throw new ForbiddenException('You cannot delete someone else post');
         }
         
