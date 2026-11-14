@@ -7,11 +7,14 @@ import { CategoryTabs, type FeedCategory } from "@/components/posts/category-tab
 import { Button } from "@/components/ui/button";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
+import { PostActions } from "@/components/moderation/post-actions";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { getFeed, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { user } = useCurrentUser();
   const [category, setCategory] = useState<FeedCategory>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,6 +148,7 @@ export default function DashboardPage() {
             return (
               <PostCard
                 key={post.id}
+                actions={<PostActions post={post} user={user} onDeleted={() => setPosts((current) => current.filter((item) => item.id !== post.id))} />}
                 authorName={authorName}
                 username={post.author.username}
                 avatarUrl={avatarUrl}
