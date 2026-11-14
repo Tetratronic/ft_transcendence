@@ -14,10 +14,13 @@ import {
   type CreatedComment,
 } from "@/lib/posts-api";
 import { cn } from "@/lib/utils";
+import { canModerateContent, type GlobalRole } from "@/lib/moderation-permissions";
+import { ConfirmAction } from "@/components/moderation/confirm-action";
 
 export type CommentUser = {
   id: string;
   username: string;
+  role?: GlobalRole;
   avatarUrl?: string;
 };
 
@@ -161,6 +164,7 @@ export function CommentSkeleton({ className }: { className?: string }) {
 type CommentCardProps = {
   comment: Comment;
   currentUserId?: string;
+  currentUserRole?: GlobalRole;
   deleting?: boolean;
   onDelete: (commentId: string) => void;
   className?: string;
@@ -169,6 +173,7 @@ type CommentCardProps = {
 export function CommentCard({
   comment,
   currentUserId,
+  currentUserRole,
   deleting,
   onDelete,
   className,
@@ -200,7 +205,7 @@ export function CommentCard({
             {relativeTime(comment.createdAt)}
           </span>
 
-          {isOwn && (
+          {(isOwn || canModerateContent(currentUserRole)) && (
             <button
               type="button"
               onClick={() => onDelete(comment.id)}
@@ -244,6 +249,7 @@ export function Comments({
   const [actionError, setActionError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const countChangeRef = useRef(onCountChange);
 
@@ -313,8 +319,6 @@ export function Comments({
   }
 
   async function handleDelete(commentId: string) {
-    if (!window.confirm("Delete this comment?")) return;
-
     setDeletingId(commentId);
     setActionError(null);
     try {
@@ -327,6 +331,7 @@ export function Comments({
       setActionError(
         err instanceof Error ? err.message : "Could not delete this comment.",
       );
+      throw err;
     } finally {
       setDeletingId(null);
     }
@@ -342,6 +347,7 @@ export function Comments({
         currentUser={currentUser}
         onCreated={handleCreated}
       />
+      {confirmDeleteId && <ConfirmAction title="Delete this comment?" description="This reply will be permanently removed." label="Delete comment" onClose={() => setConfirmDeleteId(null)} onConfirm={() => handleDelete(confirmDeleteId)} />}
 
       {actionError && (
         <p
@@ -383,8 +389,9 @@ export function Comments({
               key={comment.id}
               comment={comment}
               currentUserId={currentUser?.id}
+              currentUserRole={currentUser?.role}
               deleting={deletingId === comment.id}
-              onDelete={handleDelete}
+              onDelete={setConfirmDeleteId}
             />
           ))}
 
