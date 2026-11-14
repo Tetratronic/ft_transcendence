@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { MessageType, Prisma } from '@prisma/client';
+import { FriendshipStatus, MessageType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { SendMessageDto } from './dto/send-message.dto';
@@ -9,10 +9,8 @@ export class ChatService {
   constructor(private readonly prisma: PrismaService) {}
 
   async assertConversationParticipant(userId: string, conversationId: string): Promise<void> {
-    const participant = await this.prisma.conversationParticipant.findUnique({
-      where: {
-        conversationId_userId: { conversationId, userId },
-      },
+    const participant = await this.prisma.conversationParticipant.findFirst({
+      where: { conversationId, userId, leftAt: null },
       select: { id: true },
     });
 
@@ -45,6 +43,23 @@ export class ChatService {
     if (!otherUser) {
       throw new NotFoundException('User not found.');
     }
+
+    const friendship = await this.prisma.friendship.findFirst({
+      where: {
+        status: FriendshipStatus.ACCEPTED,
+        OR: [
+          { requesterId: userId, addresseeId: otherUserId },
+          { requesterId: otherUserId, addresseeId: userId },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!friendship) {
+      throw new ForbiddenException('You must be friends with this user to start a conversation.');
+    }
+
+    await this.assertNotBlocked(userId, otherUserId);
 
     const duplicate = await this.prisma.conversation.findFirst({
       where: {
@@ -253,6 +268,32 @@ export class ChatService {
   async sendMessage(userId: string, conversationId: string, dto: SendMessageDto) {
     await this.assertConversationParticipant(userId, conversationId);
 
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { type: true },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found.');
+    }
+
+    if (conversation.type === 'DIRECT') {
+      const otherParticipant = await this.prisma.conversationParticipant.findFirst({
+        where: {
+          conversationId,
+          userId: { not: userId },
+          leftAt: null,
+        },
+        select: { userId: true },
+      });
+
+      if (!otherParticipant) {
+        throw new ForbiddenException('The other participant is no longer in this conversation.');
+      }
+
+      await this.assertNotBlocked(userId, otherParticipant.userId);
+    }
+
     const type = dto.type ?? MessageType.TEXT;
     const content = dto.content?.trim() || null;
 
@@ -411,5 +452,21 @@ export class ChatService {
     );
 
     return new Map(counts);
+  }
+
+  private async assertNotBlocked(userId: string, otherUserId: string): Promise<void> {
+    const block = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: userId, blockedId: otherUserId },
+          { blockerId: otherUserId, blockedId: userId },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (block) {
+      throw new ForbiddenException('Chat is unavailable because one user has blocked the other.');
+    }
   }
 }
