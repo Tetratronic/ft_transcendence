@@ -63,13 +63,9 @@ import { UseInterceptors } from '@nestjs/common';
 	
 	@Get(':slug')
 	async findOne(@Param('slug') slug: string) {
-	try{
-			console.log("get team by id")
+	
 		return await this.teamService.findOne(slug);
-	}
-	catch(error){
-		return {message: "the Team not found "}
-	}
+	
 	}
 	
 	@Get(':id/members')
