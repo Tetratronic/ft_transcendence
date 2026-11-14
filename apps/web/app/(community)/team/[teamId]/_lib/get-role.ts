@@ -1,4 +1,4 @@
-import type { CurrentUser, Team, TeamMember, ViewerRole } from "./types"
+import type { CurrentUser, Team, TeamMember, ViewerRole } from "../settings/_lib/types"
 
 // Answers one question: "who is looking at this page?"
 //   "admin"   -> owner or admin of the team

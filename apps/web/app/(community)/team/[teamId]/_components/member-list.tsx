@@ -1,7 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import type { TeamMember } from "../_lib/types"
+import type { TeamMember } from "../settings/_lib/types"
 import { API } from "@/app/(community)/profile/settings/config"
 import { API_URL } from "@/lib/api"
 

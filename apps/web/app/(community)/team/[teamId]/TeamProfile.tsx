@@ -13,7 +13,7 @@ import TeamHeader from "./_components/team-header"
 import TeamInfo from "./_components/team-info"
 import { getRole } from "./_lib/get-role"
 import { getCurrentUser } from "./_lib/team-api"
-import type { CurrentUser, Team, TeamMember } from "./_lib/types"
+import type { CurrentUser, Team, TeamMember } from "./settings/_lib/types"
 
 // This file only DECIDES what to show. The real UI is in _components.
 export default function TeamProfile({

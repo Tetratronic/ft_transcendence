@@ -19,8 +19,8 @@ type Team = {
   id: string | number
   name: string
   imageUrl?: string
-  category?: string
-  status?: boolean
+  category?: string[]
+  status: boolean 
   country?: string
   slug: string
 }
@@ -188,7 +188,7 @@ export default function TeamProfile() {
                   Try another search or create a new team and start building
                   your own cybersecurity community.
                 </p>
-                <Button asChild variant="outline">
+                <Button  variant="outline">
                   <Link href="/team/create">Create a team</Link>
                 </Button>
               </CardContent>
