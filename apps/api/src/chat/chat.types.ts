@@ -4,7 +4,6 @@ export const ChatClientEvent = {
   ConversationJoin: 'conversation.join',
   ConversationLeave: 'conversation.leave',
   MessageSend: 'message.send',
-  MessageEdit: 'message.edit',
   MessageDelete: 'message.delete',
   TypingStarted: 'typing.started',
   TypingStopped: 'typing.stopped',
@@ -16,7 +15,6 @@ export const ChatServerEvent = {
   ConversationJoined: 'conversation.joined',
   ConversationLeft: 'conversation.left',
   MessageCreated: 'message.created',
-  MessageUpdated: 'message.updated',
   MessageDeleted: 'message.deleted',
   TypingStarted: 'typing.started',
   TypingStopped: 'typing.stopped',
@@ -106,9 +104,9 @@ export interface ChatClientEventPayloads {
     content?: string;
     type?: MessageType;
     replyToMessageId?: string;
+    clientMessageId?: string;
     metadata?: Record<string, unknown>;
   };
-  [ChatClientEvent.MessageEdit]: { messageId: string; content: string };
   [ChatClientEvent.MessageDelete]: { messageId: string };
   [ChatClientEvent.TypingStarted]: { conversationId: string };
   [ChatClientEvent.TypingStopped]: { conversationId: string };
@@ -123,7 +121,6 @@ export interface ChatServerEventPayloads {
   [ChatServerEvent.ConversationJoined]: { conversationId: string };
   [ChatServerEvent.ConversationLeft]: { conversationId: string };
   [ChatServerEvent.MessageCreated]: ChatMessagePayload;
-  [ChatServerEvent.MessageUpdated]: ChatMessagePayload;
   [ChatServerEvent.MessageDeleted]: DeletedChatMessagePayload;
   [ChatServerEvent.TypingStarted]: ChatTypingPayload;
   [ChatServerEvent.TypingStopped]: ChatTypingPayload;
