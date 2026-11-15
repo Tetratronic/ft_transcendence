@@ -79,6 +79,13 @@ export type ViewerRole = "admin" | "member" | "visitor"
 
 // model TeamMember
 
+export type teamInvitations = {
+  id: string
+  status: RequestStatus
+  createdAt: string
+  senderId: string
+  sender?: { userName: string } // only if your backend includes the sender
+}
 
 // model TeamJoin
 export type JoinRequest = {

@@ -1,5 +1,6 @@
 import { API_URL } from "@/lib/api"
-import type { CurrentUser, JoinRequest } from "../settings/_lib/types"
+import type { CurrentUser, JoinRequest, teamInvitations } from "../settings/_lib/types"
+
 
 // Where your NestJS serves uploaded images
 export const IMAGE_BASE = "http://localhost:3001/avatar/"
@@ -8,6 +9,9 @@ export const IMAGE_BASE = "http://localhost:3001/avatar/"
 export const endpoints = {
   // GET: the logged in user
   me: "/auth/me",
+  CancelInvite: (teamId: string, invite: string) => `/team-invite/${teamId}/${invite}/cancel`,
+  deleteInvite: (teamId: string) => ``,
+  TeamRequests: (teamId: string) => `/team-invite/${teamId}/teamRequests`,
   // GET: all join requests of this team (TeamJoinController.findAll)
   joinRequests: (teamId: string) => `/team/${teamId}/team-join`,
   // PATCH: accept one join request
@@ -45,13 +49,20 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   const response = await request(endpoints.me)
   return response.json()
 }
-
+export async function getInvitations(teamId: string): Promise<teamInvitations[]> {
+  const response = await request(endpoints.TeamRequests(teamId))
+  return response.json()
+}
 // If your backend returns { requests: [...] } change this to: return data.requests
 export async function getJoinRequests(teamId: string): Promise<JoinRequest[]> {
   const response = await request(endpoints.joinRequests(teamId))
   return response.json()
 }
+export async function cancelInvitations(teamId: string, invited: string ): Promise<teamInvitations[]>{
 
+  const response = await request(endpoints.CancelInvite(teamId, invited), {method: "PATCH"})
+  return response.json();
+  } 
 export async function answerJoinRequest(
   teamId: string,
   requestId: string,

@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProfileDto } from './dto/create-profile.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { updateAvatar } from './dto/update-avatar.dto';
+import { Prisma } from '@prisma/client';
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -31,11 +32,19 @@ export class ProfileService {
 
   async remove(id: string) {
     
-    const user = await this.prisma.user.findUnique({where:{id: id}})
-    
-      return await this.prisma.userProfile.delete({
-        where: { id: id },
-      });}
+   try {
+    return await this.prisma.user.delete({ where: { id: id } })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') throw new NotFoundException('User not found')
+      if (error.code === 'P2003')
+        throw new ConflictException('Transfer or delete your teams first')
+    }
+    console.log(error);
+    throw error
+  }
+
+    }
 
 
   async search(name: string) {
@@ -123,11 +132,17 @@ export class ProfileService {
   }
   async deleteMyProfile(user_id:string){
 
-    try{
-      return await this.prisma.user.delete({where:{id: user_id}}  )
-
-    }catch(error){
-      return error;
+  try {
+    return await this.prisma.user.delete({ where: { id: user_id } })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') throw new NotFoundException('User not found')
+      if (error.code === 'P2003')
+        throw new ConflictException('Transfer or delete your teams first')
     }
+    console.log(error);
+    throw error
   }
+
+}
 }
