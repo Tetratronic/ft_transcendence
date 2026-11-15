@@ -28,24 +28,14 @@ export class ProfileController {
 
   @Get('all')
   findAll() {
-    try{
       return this.profileService.findAll();
-
-    }
-    catch(error){
-      return {message: "No users found"}
-    }
   }
   @UseGuards(JwtAuthGuard)
   @Delete('me')
   async deleteMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
-    try{
-
       return await  this.profileService.deleteMyProfile(request.user.sub);
-    }
-    catch(error){
-      return {message: "User not found"}
-    }
+    
+  
   }
   @Get("search")
   async search(@Query('name') name: string) {
@@ -59,15 +49,11 @@ export class ProfileController {
   @UseGuards(JwtAuthGuard) 
   @Patch('me/avatar')
   async updateAvatar(@Body() imageUrl: updateAvatar, @Req() request:Request & { user: AccessTokenPayload }) {
-    try {
-      
+    
    
       return await this.profileService.updateUrl(imageUrl, request.user.sub);
 
-    }
-    catch(error){
-      return {message: "User not found"}
-    }
+  
   }
   @UseGuards(JwtAuthGuard)  
   @Get('me')
@@ -90,37 +76,28 @@ async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() requ
 
 @Get(':id')
 async findOne(@Param('id') id: string) {
-  try{
 
     return await this.profileService.findOne(id);
 
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
+
+
 }
 
 @Patch(':id')
 async update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto) {
-  try{
-
     return await this.profileService.update(id, updateProfileDto);
 
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
 }
 
-@Delete(':id')
-async remove(@Param('id') id: string) {
-  try{
+// @Delete(':id')
+// async remove(@Param('id') id: string) {
+//   try{
     
-    return await this.profileService.remove(id);
+//     return await this.profileService.remove(id);
 
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
-}
+//   }
+//   catch(error){
+//     return {message: "User not found"}
+//   }
+// }
 }

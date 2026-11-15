@@ -37,8 +37,10 @@ export default function DangerZone({ Profile }: Props) {
   async function deleteTeam() {
     setError(null)
     try {
-      await fetch(`${API_URL}/Profile/${Profile.id}`,{
-        method: "delete"
+      await fetch(`${API_URL}/profile/me`,{
+        method: "delete",
+        credentials: "include" 
+
       }) ;
       router.push('/login')
     } catch (err) {
@@ -50,7 +52,7 @@ export default function DangerZone({ Profile }: Props) {
     <Card className="border-destructive/50">
       <CardHeader>
         <CardTitle className="text-destructive">Danger zone</CardTitle>
-        <CardDescription>Deleting the team cannot be undone.</CardDescription>
+        <CardDescription>Deleting the Profile cannot be undone.</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">

@@ -13,13 +13,13 @@ export default async function Page({
   const { teamId } = await params
   const id = decodeURIComponent(teamId)
 
-  console.log("id", id)
-  if (!id) alert("id is empty" )
+
+
   const res = await fetch(`http://localhost:3001/team/${id}`, {
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
   })
-  console.log("res",res);
+
   if (!res.ok) notFound()
 
   const data = await res.json()
