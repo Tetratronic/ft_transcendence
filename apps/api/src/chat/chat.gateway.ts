@@ -6,19 +6,8 @@ import { Server, Socket } from 'socket.io';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { ChatService } from './chat.service';
 import { ChatClientEvent, ChatServerEvent } from './chat.types';
-import type {
-  ChatMessagePayload,
-  ChatReadStatePayload,
-  ChatTypingPayload,
-  DeletedChatMessagePayload,
-} from './chat.types';
-import {
-  ConversationRoomDto,
-  DeleteChatMessageEventDto,
-  EditChatMessageEventDto,
-  ReadChatConversationEventDto,
-  SendChatMessageEventDto,
-} from './dto/chat-events.dto';
+import type { ChatMessagePayload, ChatReadStatePayload, ChatTypingPayload, DeletedChatMessagePayload } from './chat.types';
+import { ConversationRoomDto, DeleteChatMessageEventDto, ReadChatConversationEventDto, SendChatMessageEventDto } from './dto/chat-events.dto';
 
 type AuthenticatedSocket = Socket & {
   data: {
@@ -91,29 +80,15 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   ) {
     return this.runSocketAction(async () => {
       const { conversationId, ...messageDto } = payload;
-      const message = await this.chatService.sendMessage(
+      const result = await this.chatService.sendMessageWithDelivery(
         client.data.userId,
         conversationId,
         messageDto,
       );
-      this.publishMessage(conversationId, message);
-      return message;
-    });
-  }
-
-  @SubscribeMessage(ChatClientEvent.MessageEdit)
-  async handleEditMessage(
-    @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() payload: EditChatMessageEventDto,
-  ) {
-    return this.runSocketAction(async () => {
-      const message = await this.chatService.editMessage(
-        client.data.userId,
-        payload.messageId,
-        payload.content,
-      );
-      this.publishMessageUpdated(message.conversationId, message);
-      return message;
+      if (result.created) {
+        this.publishMessage(conversationId, result.message);
+      }
+      return result.message;
     });
   }
 
@@ -169,10 +144,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
 
   publishMessage(conversationId: string, message: ChatMessagePayload) {
     this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageCreated, message);
-  }
-
-  publishMessageUpdated(conversationId: string, message: ChatMessagePayload) {
-    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageUpdated, message);
   }
 
   publishMessageDeleted(conversationId: string, message: DeletedChatMessagePayload) {
