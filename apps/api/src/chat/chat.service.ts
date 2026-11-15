@@ -227,12 +227,32 @@ export class ChatService {
     await this.assertConversationParticipant(userId, conversationId);
 
     const pageSize = Math.min(Math.max(query.limit ?? 30, 1), 100);
+    const cursorMessage = query.cursor
+      ? await this.prisma.message.findFirst({
+          where: { id: query.cursor, conversationId },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+
+    if (query.cursor && !cursorMessage) {
+      throw new NotFoundException('Message cursor not found in this conversation.');
+    }
+
+    const where: Prisma.MessageWhereInput = { conversationId };
+    if (cursorMessage) {
+      where.OR = [
+        { createdAt: { lt: cursorMessage.createdAt } },
+        {
+          createdAt: cursorMessage.createdAt,
+          id: { lt: cursorMessage.id },
+        },
+      ];
+    }
+
     const messages = await this.prisma.message.findMany({
-      where: { conversationId },
+      where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: pageSize + 1,
-      skip: query.cursor ? 1 : 0,
-      cursor: query.cursor ? { id: query.cursor } : undefined,
       select: {
         id: true,
         conversationId: true,
@@ -574,47 +594,45 @@ export class ChatService {
   }
 
   private async getUnreadCounts(userId: string, conversationIds?: string[]) {
-    const participants = await this.prisma.conversationParticipant.findMany({
-      where: {
-        userId,
-        leftAt: null,
-        ...(conversationIds ? { conversationId: { in: conversationIds } } : {}),
-      },
-      select: {
-        conversationId: true,
-        joinedAt: true,
-        lastReadMessage: { select: { id: true, createdAt: true } },
-      },
-    });
+    if (conversationIds?.length === 0) {
+      return new Map<string, number>();
+    }
 
-    const counts = await Promise.all(
-      participants.map(async (p) => {
-        const positionFilter = p.lastReadMessage
-          ? {
-              OR: [
-                { createdAt: { gt: p.lastReadMessage.createdAt } },
-                {
-                  createdAt: p.lastReadMessage.createdAt,
-                  id: { gt: p.lastReadMessage.id },
-                },
-              ],
-            }
-          : { createdAt: { gt: p.joinedAt } };
+    const conversationFilter = conversationIds
+      ? Prisma.sql`AND participant."conversationId" IN (${Prisma.join(conversationIds)})`
+      : Prisma.empty;
+    const rows = await this.prisma.$queryRaw<
+      { conversationId: string; unreadCount: bigint }[]
+    >(Prisma.sql`
+      SELECT
+        participant."conversationId" AS "conversationId",
+        COUNT(message."id") AS "unreadCount"
+      FROM "ConversationParticipant" AS participant
+      LEFT JOIN "Message" AS last_read
+        ON last_read."id" = participant."lastReadMessageId"
+        AND last_read."conversationId" = participant."conversationId"
+      LEFT JOIN "Message" AS message
+        ON message."conversationId" = participant."conversationId"
+        AND message."senderId" <> participant."userId"
+        AND message."deletedAt" IS NULL
+        AND (
+          (
+            last_read."id" IS NULL
+            AND message."createdAt" > participant."joinedAt"
+          )
+          OR (
+            last_read."id" IS NOT NULL
+            AND (message."createdAt", message."id") >
+              (last_read."createdAt", last_read."id")
+          )
+        )
+      WHERE participant."userId" = ${userId}
+        AND participant."leftAt" IS NULL
+        ${conversationFilter}
+      GROUP BY participant."conversationId"
+    `);
 
-        const count = await this.prisma.message.count({
-          where: {
-            conversationId: p.conversationId,
-            senderId: { not: userId },
-            deletedAt: null,
-            ...positionFilter,
-          },
-        });
-
-        return [p.conversationId, count] as const;
-      }),
-    );
-
-    return new Map(counts);
+    return new Map(rows.map((row) => [row.conversationId, Number(row.unreadCount)]));
   }
 
   private async assertNotBlocked(userId: string, otherUserId: string): Promise<void> {
