@@ -141,7 +141,7 @@ model Message {
   readStates      MessageReadState[]
   lastReadBy      ConversationParticipant[]    @relation("LastReadMessage")
 
-  @@index([conversationId, createdAt])
+  @@index([conversationId, createdAt, id])
   @@index([senderId, createdAt])
   @@index([replyToMessageId])
 }
