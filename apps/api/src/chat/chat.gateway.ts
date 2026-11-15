@@ -5,6 +5,13 @@ import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { ChatService } from './chat.service';
+import { ChatClientEvent, ChatServerEvent } from './chat.types';
+import type {
+  ChatMessagePayload,
+  ChatReadStatePayload,
+  ChatTypingPayload,
+  DeletedChatMessagePayload,
+} from './chat.types';
 import {
   ConversationRoomDto,
   DeleteChatMessageEventDto,
@@ -19,16 +26,16 @@ type AuthenticatedSocket = Socket & {
   };
 };
 
-@Injectable()
+// Cross-Origin Resource Sharing (CORS) is a security feature implemented by web browsers that restricts web pages from making requests to a different domain
 @WebSocketGateway({
   cors: {
     origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
     credentials: true,
   },
 })
+// implements: like an interface
 export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
-  @WebSocketServer()
-  server!: Server;
+  @WebSocketServer() server!: Server;
 
   constructor(
     private readonly chatService: ChatService,
@@ -45,10 +52,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   handleConnection(client: AuthenticatedSocket) {
-    client.emit('chat.connected', { userId: client.data.userId });
+    client.emit(ChatServerEvent.Connected, { userId: client.data.userId });
   }
 
-  @SubscribeMessage('conversation.join')
+  @SubscribeMessage(ChatClientEvent.ConversationJoin)
   async handleJoinConversation(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: ConversationRoomDto,
@@ -61,23 +68,23 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
       await client.join(this.roomName(payload.conversationId));
 
       const result = { conversationId: payload.conversationId };
-      client.emit('conversation.joined', result);
+      client.emit(ChatServerEvent.ConversationJoined, result);
       return result;
     });
   }
 
-  @SubscribeMessage('conversation.leave')
+  @SubscribeMessage(ChatClientEvent.ConversationLeave)
   async handleLeaveConversation(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: ConversationRoomDto,
   ) {
     await client.leave(this.roomName(payload.conversationId));
     const result = { conversationId: payload.conversationId };
-    client.emit('conversation.left', result);
+    client.emit(ChatServerEvent.ConversationLeft, result);
     return result;
   }
 
-  @SubscribeMessage('message.send')
+  @SubscribeMessage(ChatClientEvent.MessageSend)
   async handleSendMessage(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: SendChatMessageEventDto,
@@ -94,7 +101,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  @SubscribeMessage('message.edit')
+  @SubscribeMessage(ChatClientEvent.MessageEdit)
   async handleEditMessage(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: EditChatMessageEventDto,
@@ -110,7 +117,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  @SubscribeMessage('message.delete')
+  @SubscribeMessage(ChatClientEvent.MessageDelete)
   async handleDeleteMessage(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: DeleteChatMessageEventDto,
@@ -125,7 +132,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  @SubscribeMessage('typing.started')
+  @SubscribeMessage(ChatClientEvent.TypingStarted)
   async handleTypingStarted(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: ConversationRoomDto,
@@ -133,7 +140,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     return this.broadcastTyping(client, payload.conversationId, 'typing.started');
   }
 
-  @SubscribeMessage('typing.stopped')
+  @SubscribeMessage(ChatClientEvent.TypingStopped)
   async handleTypingStopped(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: ConversationRoomDto,
@@ -141,7 +148,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     return this.broadcastTyping(client, payload.conversationId, 'typing.stopped');
   }
 
-  @SubscribeMessage('conversation.read')
+  @SubscribeMessage(ChatClientEvent.ConversationRead)
   async handleConversationRead(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: ReadChatConversationEventDto,
@@ -160,33 +167,37 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  publishMessage(conversationId: string, message: unknown) {
-    this.server.to(this.roomName(conversationId)).emit('message.created', message);
+  publishMessage(conversationId: string, message: ChatMessagePayload) {
+    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageCreated, message);
   }
 
-  publishMessageUpdated(conversationId: string, message: unknown) {
-    this.server.to(this.roomName(conversationId)).emit('message.updated', message);
+  publishMessageUpdated(conversationId: string, message: ChatMessagePayload) {
+    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageUpdated, message);
   }
 
-  publishMessageDeleted(conversationId: string, message: unknown) {
-    this.server.to(this.roomName(conversationId)).emit('message.deleted', message);
+  publishMessageDeleted(conversationId: string, message: DeletedChatMessagePayload) {
+    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageDeleted, message);
   }
 
-  publishReadState(conversationId: string, readState: unknown) {
-    this.server.to(this.roomName(conversationId)).emit('conversation.read', readState);
+  publishReadState(
+    conversationId: string,
+    readState: ChatReadStatePayload & { userId: string },
+  ) {
+    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.ConversationRead, readState);
   }
 
   private async broadcastTyping(
     client: AuthenticatedSocket,
     conversationId: string,
-    event: 'typing.started' | 'typing.stopped',
+    event: typeof ChatServerEvent.TypingStarted | typeof ChatServerEvent.TypingStopped,
   ) {
     return this.runSocketAction(async () => {
       await this.chatService.assertConversationParticipant(client.data.userId, conversationId);
-      client.to(this.roomName(conversationId)).emit(event, {
+      const payload: ChatTypingPayload = {
         conversationId,
         userId: client.data.userId,
-      });
+      };
+      client.to(this.roomName(conversationId)).emit(event, payload);
       return { conversationId };
     });
   }
