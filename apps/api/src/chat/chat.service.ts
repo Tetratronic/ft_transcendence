@@ -5,6 +5,19 @@ import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 import type { ChatConversationPage, ChatMessagePayload, ChatReadStatePayload, ChatUnreadSummary, DeletedChatMessagePayload } from './chat.types';
 
+const directConversationInclude = {
+  participants: {
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.ConversationInclude;
+
 @Injectable()
 export class ChatService {
   constructor(private readonly prisma: PrismaService) {}
@@ -70,36 +83,45 @@ export class ChatService {
           directUserHighId,
         },
       },
-      include: { participants: true },
+      include: directConversationInclude,
     });
 
     if (duplicate) {
       return duplicate;
     }
 
-    return this.prisma.conversation.create({
-      data: {
-        type: 'DIRECT',
-        createdById: userId,
-        directUserLowId,
-        directUserHighId,
-        participants: {
-          create: [{ userId }, { userId: otherUserId }],
-        },
-      },
-      include: {
-        participants: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                username: true,
-              },
-            },
+    try {
+      return await this.prisma.conversation.create({
+        data: {
+          type: 'DIRECT',
+          createdById: userId,
+          directUserLowId,
+          directUserHighId,
+          participants: {
+            create: [{ userId }, { userId: otherUserId }],
           },
         },
-      },
-    });
+        include: directConversationInclude,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const existingConversation = await this.prisma.conversation.findUnique({
+          where: {
+            directUserLowId_directUserHighId: {
+              directUserLowId,
+              directUserHighId,
+            },
+          },
+          include: directConversationInclude,
+        });
+
+        if (existingConversation) {
+          return existingConversation;
+        }
+      }
+
+      throw error;
+    }
   }
 
   async listConversations(userId: string, query: ChatListQueryDto): Promise<ChatConversationPage> {
