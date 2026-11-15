@@ -3,6 +3,7 @@ import { FriendshipStatus, MessageType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { SendMessageDto } from './dto/send-message.dto';
+import type { ChatConversationPage, ChatMessagePayload, ChatReadStatePayload, ChatUnreadSummary, DeletedChatMessagePayload } from './chat.types';
 
 @Injectable()
 export class ChatService {
@@ -61,13 +62,13 @@ export class ChatService {
 
     await this.assertNotBlocked(userId, otherUserId);
 
-    const duplicate = await this.prisma.conversation.findFirst({
+    const [directUserLowId, directUserHighId] = [userId, otherUserId].sort();
+    const duplicate = await this.prisma.conversation.findUnique({
       where: {
-        type: 'DIRECT',
-        AND: [
-          { participants: { some: { userId } } },
-          { participants: { some: { userId: otherUserId } } },
-        ],
+        directUserLowId_directUserHighId: {
+          directUserLowId,
+          directUserHighId,
+        },
       },
       include: { participants: true },
     });
@@ -80,6 +81,8 @@ export class ChatService {
       data: {
         type: 'DIRECT',
         createdById: userId,
+        directUserLowId,
+        directUserHighId,
         participants: {
           create: [{ userId }, { userId: otherUserId }],
         },
@@ -99,7 +102,7 @@ export class ChatService {
     });
   }
 
-  async listConversations(userId: string, query: ChatListQueryDto) {
+  async listConversations(userId: string, query: ChatListQueryDto): Promise<ChatConversationPage> {
     const pageSize = Math.min(Math.max(query.limit ?? 20, 1), 100);
     const participants = await this.prisma.conversationParticipant.findMany({
       where: { userId, leftAt: null },
@@ -265,7 +268,11 @@ export class ChatService {
     };
   }
 
-  async sendMessage(userId: string, conversationId: string, dto: SendMessageDto) {
+  async sendMessage(
+    userId: string,
+    conversationId: string,
+    dto: SendMessageDto,
+  ): Promise<ChatMessagePayload> {
     await this.assertConversationParticipant(userId, conversationId);
 
     const conversation = await this.prisma.conversation.findUnique({
@@ -341,7 +348,11 @@ export class ChatService {
     });
   }
 
-  async editMessage(userId: string, messageId: string, content: string) {
+  async editMessage(
+    userId: string,
+    messageId: string,
+    content: string,
+  ): Promise<ChatMessagePayload> {
     const message = await this.getMessageForMutation(userId, messageId);
 
     if (message.deletedAt) {
@@ -390,7 +401,7 @@ export class ChatService {
     });
   }
 
-  async deleteMessage(userId: string, messageId: string) {
+  async deleteMessage(userId: string, messageId: string): Promise<DeletedChatMessagePayload> {
     const message = await this.getMessageForMutation(userId, messageId);
 
     if (message.deletedAt) {
@@ -420,7 +431,11 @@ export class ChatService {
     };
   }
 
-  async markConversationAsRead(userId: string, conversationId: string, lastReadMessageId?: string) {
+  async markConversationAsRead(
+    userId: string,
+    conversationId: string,
+    lastReadMessageId?: string,
+  ): Promise<ChatReadStatePayload> {
     const participant = await this.prisma.conversationParticipant.findUnique({
       where: { conversationId_userId: { conversationId, userId } },
       select: {
@@ -523,7 +538,7 @@ export class ChatService {
     return { conversationId, readAt: now, readMessageId };
   }
 
-  async getUnreadCount(userId: string) {
+  async getUnreadCount(userId: string): Promise<ChatUnreadSummary> {
     const unreadCounts = await this.getUnreadCounts(userId);
     const conversations = [...unreadCounts].map(([conversationId, unreadCount]) => ({
       conversationId,
