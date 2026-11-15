@@ -18,6 +18,16 @@ const directConversationInclude = {
   },
 } satisfies Prisma.ConversationInclude;
 
+const messageSenderInclude = {
+  sender: {
+    select: {
+      id: true,
+      username: true,
+      profile: { select: { name: true, imageUrl: true } },
+    },
+  },
+} satisfies Prisma.MessageInclude;
+
 @Injectable()
 export class ChatService {
   constructor(private readonly prisma: PrismaService) {}
@@ -261,7 +271,6 @@ export class ChatService {
         type: true,
         createdAt: true,
         updatedAt: true,
-        editedAt: true,
         deletedAt: true,
         replyToMessageId: true,
         metadata: true,
@@ -315,6 +324,15 @@ export class ChatService {
     conversationId: string,
     dto: SendMessageDto,
   ): Promise<ChatMessagePayload> {
+    const result = await this.sendMessageWithDelivery(userId, conversationId, dto);
+    return result.message;
+  }
+
+  async sendMessageWithDelivery(
+    userId: string,
+    conversationId: string,
+    dto: SendMessageDto,
+  ): Promise<{ message: ChatMessagePayload; created: boolean }> {
     await this.assertConversationParticipant(userId, conversationId);
 
     const conversation = await this.prisma.conversation.findUnique({
@@ -349,6 +367,17 @@ export class ChatService {
     if (type === MessageType.TEXT && !content) {
       throw new BadRequestException('Message content cannot be empty.');
     }
+    if (content && content.length > 5000) {
+      throw new BadRequestException('Message content cannot exceed 5000 characters.');
+    }
+
+    const clientMessageId = dto.clientMessageId?.trim();
+    if (dto.clientMessageId !== undefined && !clientMessageId) {
+      throw new BadRequestException('Client message ID cannot be empty.');
+    }
+    if (clientMessageId && clientMessageId.length > 100) {
+      throw new BadRequestException('Client message ID cannot exceed 100 characters.');
+    }
 
     if (dto.replyToMessageId) {
       const replyTarget = await this.prisma.message.findFirst({
@@ -360,86 +389,75 @@ export class ChatService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const message = await tx.message.create({
-        data: {
-          conversationId,
-          senderId: userId,
-          content,
-          type,
-          replyToMessageId: dto.replyToMessageId ?? null,
-          metadata: (dto.metadata as Prisma.InputJsonValue | undefined) ?? undefined,
-        },
-        include: {
-          sender: {
-            select: {
-              id: true,
-              username: true,
-              profile: { select: { name: true, imageUrl: true } },
-            },
+    if (clientMessageId) {
+      const existingMessage = await this.findMessageByClientId(
+        conversationId,
+        userId,
+        clientMessageId,
+      );
+      if (existingMessage) {
+        return { message: existingMessage, created: false };
+      }
+    }
+
+    try {
+      const message = await this.prisma.$transaction(async (tx) => {
+        const createdMessage = await tx.message.create({
+          data: {
+            conversationId,
+            senderId: userId,
+            content,
+            type,
+            replyToMessageId: dto.replyToMessageId ?? null,
+            clientMessageId,
+            metadata: (dto.metadata as Prisma.InputJsonValue | undefined) ?? undefined,
           },
-        },
+          include: messageSenderInclude,
+        });
+
+        await tx.conversation.update({
+          where: { id: conversationId },
+          data: { lastMessageAt: createdMessage.createdAt },
+        });
+
+        return createdMessage;
       });
 
-      await tx.conversation.update({
-        where: { id: conversationId },
-        data: { lastMessageAt: message.createdAt },
-      });
+      return { message, created: true };
+    } catch (error) {
+      if (
+        clientMessageId &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const existingMessage = await this.findMessageByClientId(
+          conversationId,
+          userId,
+          clientMessageId,
+        );
+        if (existingMessage) {
+          return { message: existingMessage, created: false };
+        }
+      }
 
-      return message;
-    });
+      throw error;
+    }
   }
 
-  async editMessage(
-    userId: string,
-    messageId: string,
-    content: string,
-  ): Promise<ChatMessagePayload> {
-    const message = await this.getMessageForMutation(userId, messageId);
-
-    if (message.deletedAt) {
-      throw new ConflictException('Deleted messages cannot be edited.');
-    }
-
-    if (message.type !== MessageType.TEXT) {
-      throw new BadRequestException('Only text messages can be edited.');
-    }
-
-    const normalizedContent = content.trim();
-    if (!normalizedContent) {
-      throw new BadRequestException('Message content cannot be empty.');
-    }
-    if (normalizedContent.length > 5000) {
-      throw new BadRequestException('Message content cannot exceed 5000 characters.');
-    }
-
-    const editedAt = new Date();
-    const result = await this.prisma.message.updateMany({
+  private findMessageByClientId(
+    conversationId: string,
+    senderId: string,
+    clientMessageId: string,
+  ): Promise<ChatMessagePayload | null> {
+    return this.prisma.message.findUnique({
       where: {
-        id: messageId,
-        conversationId: message.conversationId,
-        senderId: userId,
-        type: MessageType.TEXT,
-        deletedAt: null,
-      },
-      data: { content: normalizedContent, editedAt },
-    });
-
-    if (result.count !== 1) {
-      throw new ConflictException('Message changed while it was being edited.');
-    }
-
-    return this.prisma.message.findUniqueOrThrow({
-      where: { id: messageId },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            username: true,
-            profile: { select: { name: true, imageUrl: true } },
-          },
+        conversationId_senderId_clientMessageId: {
+          conversationId,
+          senderId,
+          clientMessageId,
         },
       },
+      include: messageSenderInclude,
     });
   }
 
