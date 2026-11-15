@@ -341,6 +341,84 @@ export class ChatService {
     });
   }
 
+  async editMessage(userId: string, messageId: string, content: string) {
+    const message = await this.getMessageForMutation(userId, messageId);
+
+    if (message.deletedAt) {
+      throw new ConflictException('Deleted messages cannot be edited.');
+    }
+
+    if (message.type !== MessageType.TEXT) {
+      throw new BadRequestException('Only text messages can be edited.');
+    }
+
+    const normalizedContent = content.trim();
+    if (!normalizedContent) {
+      throw new BadRequestException('Message content cannot be empty.');
+    }
+    if (normalizedContent.length > 5000) {
+      throw new BadRequestException('Message content cannot exceed 5000 characters.');
+    }
+
+    const editedAt = new Date();
+    const result = await this.prisma.message.updateMany({
+      where: {
+        id: messageId,
+        conversationId: message.conversationId,
+        senderId: userId,
+        type: MessageType.TEXT,
+        deletedAt: null,
+      },
+      data: { content: normalizedContent, editedAt },
+    });
+
+    if (result.count !== 1) {
+      throw new ConflictException('Message changed while it was being edited.');
+    }
+
+    return this.prisma.message.findUniqueOrThrow({
+      where: { id: messageId },
+      include: {
+        sender: {
+          select: {
+            id: true,
+            username: true,
+            profile: { select: { name: true, imageUrl: true } },
+          },
+        },
+      },
+    });
+  }
+
+  async deleteMessage(userId: string, messageId: string) {
+    const message = await this.getMessageForMutation(userId, messageId);
+
+    if (message.deletedAt) {
+      throw new ConflictException('Message has already been deleted.');
+    }
+
+    const deletedAt = new Date();
+    const result = await this.prisma.message.updateMany({
+      where: {
+        id: messageId,
+        conversationId: message.conversationId,
+        senderId: userId,
+        deletedAt: null,
+      },
+      data: { deletedAt },
+    });
+
+    if (result.count !== 1) {
+      throw new ConflictException('Message changed while it was being deleted.');
+    }
+
+    return {
+      id: message.id,
+      conversationId: message.conversationId,
+      senderId: message.senderId,
+      deletedAt,
+    };
+  }
 
   async markConversationAsRead(userId: string, conversationId: string, lastReadMessageId?: string) {
     const participant = await this.prisma.conversationParticipant.findUnique({
