@@ -18,6 +18,12 @@ export class SendMessageDto {
   replyToMessageId?: string;
 
   @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  clientMessageId?: string;
+
+  @IsOptional()
   @ValidateNested()
   @Type(() => Object)
   metadata?: Record<string, unknown>;
