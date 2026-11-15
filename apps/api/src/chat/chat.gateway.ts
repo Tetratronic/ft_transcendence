@@ -1,13 +1,4 @@
-import {
-  ConnectedSocket,
-  MessageBody,
-  OnGatewayConnection,
-  OnGatewayInit,
-  SubscribeMessage,
-  WebSocketGateway,
-  WebSocketServer,
-  WsException,
-} from '@nestjs/websockets';
+import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer, WsException } from '@nestjs/websockets';
 import { HttpException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -16,6 +7,8 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { ChatService } from './chat.service';
 import {
   ConversationRoomDto,
+  DeleteChatMessageEventDto,
+  EditChatMessageEventDto,
   ReadChatConversationEventDto,
   SendChatMessageEventDto,
 } from './dto/chat-events.dto';
@@ -101,6 +94,37 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
+  @SubscribeMessage('message.edit')
+  async handleEditMessage(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() payload: EditChatMessageEventDto,
+  ) {
+    return this.runSocketAction(async () => {
+      const message = await this.chatService.editMessage(
+        client.data.userId,
+        payload.messageId,
+        payload.content,
+      );
+      this.publishMessageUpdated(message.conversationId, message);
+      return message;
+    });
+  }
+
+  @SubscribeMessage('message.delete')
+  async handleDeleteMessage(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() payload: DeleteChatMessageEventDto,
+  ) {
+    return this.runSocketAction(async () => {
+      const message = await this.chatService.deleteMessage(
+        client.data.userId,
+        payload.messageId,
+      );
+      this.publishMessageDeleted(message.conversationId, message);
+      return message;
+    });
+  }
+
   @SubscribeMessage('typing.started')
   async handleTypingStarted(
     @ConnectedSocket() client: AuthenticatedSocket,
@@ -138,6 +162,14 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
 
   publishMessage(conversationId: string, message: unknown) {
     this.server.to(this.roomName(conversationId)).emit('message.created', message);
+  }
+
+  publishMessageUpdated(conversationId: string, message: unknown) {
+    this.server.to(this.roomName(conversationId)).emit('message.updated', message);
+  }
+
+  publishMessageDeleted(conversationId: string, message: unknown) {
+    this.server.to(this.roomName(conversationId)).emit('message.deleted', message);
   }
 
   publishReadState(conversationId: string, readState: unknown) {
