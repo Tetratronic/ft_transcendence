@@ -18,6 +18,13 @@ export class PostsService{
         const category = await this.prisma.category.findUnique({
             where: { id: dto.categoryId },
         });
+        if(dto.teamId) {
+            const membership = await this.prisma.teamMember.findUnique({
+                where: {User_id_team_id: {User_id: userId, team_id: dto.teamId}}
+            })
+            if (!membership)
+                throw new ForbiddenException('You are not a member of this team')
+        }
         if (!category){
             throw new NotFoundException('Category not found');
         }
@@ -37,6 +44,7 @@ export class PostsService{
                 imageUrl: dto.imageUrl ?? null,
                 authorId: userId,
                 categoryId: dto.categoryId,
+                teamId: dto.teamId ?? null,
             },
             include: {
                 author: {
@@ -44,6 +52,7 @@ export class PostsService{
                         id: true,
                         username: true,
                         profile: { select: {
+                            id: true,
                             name: true,
                             lastName: true,
                             imageUrl: true,
@@ -51,6 +60,12 @@ export class PostsService{
                     },
                 },
                 category: true,
+                team: {select: {
+                    id: true,
+                    name: true,
+                    slug: true,
+                    imageUrl: true,
+                }}
             },
         });
     }
@@ -64,6 +79,7 @@ export class PostsService{
                         id: true,
                         username: true,
                         profile: { select: {
+                            id: true,
                             name: true,
                             lastName: true,
                             imageUrl: true,
@@ -79,6 +95,12 @@ export class PostsService{
                     select: {id: true},
                     take: 1,
                 },
+                team: {select: {
+                    id: true,
+                    name: true,
+                    slug: true,
+                    imageUrl: true,
+                }}
             },
         });
         if(!post) {
@@ -89,7 +111,7 @@ export class PostsService{
 
     async findByAuthor(authorId: string, userId?: string) {
         const author = await this.prisma.user.findUnique({
-            where: { id: authorId },
+            where: { id: authorId },    
             select: { id: true },
         });
         if (!author) {
@@ -104,6 +126,7 @@ export class PostsService{
                         id: true,
                         username: true,
                         profile: { select: {
+                            id: true,
                             name: true,
                             lastName: true,
                             imageUrl: true,
@@ -118,6 +141,12 @@ export class PostsService{
                     select: {id: true},
                     take: 1,
                 },
+                team: {select: {
+                    id: true,
+                    name: true,
+                    slug: true,
+                    imageUrl: true,
+                }}
             },
         });
         return attachCounts(posts)
