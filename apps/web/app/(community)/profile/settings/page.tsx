@@ -15,11 +15,6 @@ import { BIO_MAX, LEVELS, LINKS, type Level } from './config'
 import { Field, TagInput, TextField } from './form-parts'
 import { useProfileForm } from './use-profile-form'
 
-// List of IANA timezones supported by the browser (not in every TypeScript version, hence the cast).
-function getTimezones(): string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
-  return intl.supportedValuesOf?.('timeZone') ?? []
-}
 
 export default function SettingsPage() {
   const {
@@ -30,7 +25,6 @@ export default function SettingsPage() {
   } = useProfileForm()
 
   const fileInput = useRef<HTMLInputElement>(null)
-  const timezones = getTimezones()
 
   /* ---------- Event handlers ---------- */
   function handleSubmit(e: React.FormEvent) {
@@ -42,10 +36,6 @@ export default function SettingsPage() {
     const file = e.target.files?.[0]
     e.target.value = '' // lets the user pick the same file again later
     if (file) uploadPhoto(file)
-  }
-
-  function detectTimezone() {
-    set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone)
   }
 
   /* ---------- Loading state ---------- */
@@ -156,24 +146,6 @@ export default function SettingsPage() {
                 id="country" label="Country" autoComplete="country-name" placeholder="Morocco"
                 value={form.country} onChange={(v) => set('country', v)} error={errors.country}
               />
-
-              <Field id="timezone" label="Timezone" error={errors.timezone}>
-                <div className="flex gap-2">
-                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v)}>
-                    <SelectTrigger id="timezone" className="w-full" aria-invalid={!!errors.timezone}>
-                      <SelectValue placeholder="Select a timezone" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {timezones.map((tz) => (
-                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button type="button" variant="outline" onClick={detectTimezone}>
-                    Detect
-                  </Button>
-                </div>
-              </Field>
             </div>
           </CardContent>
         </Card>

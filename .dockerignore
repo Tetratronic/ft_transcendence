@@ -1,11 +1,13 @@
 # Keep build contexts small and secrets out of images
 .git
 **/node_modules
+**/.pnpm-store
 **/dist
 **/.next
 **/coverage
 **/.turbo
 **/upload
+**/uploads
 **/package-lock.json
 .env
 **/.env

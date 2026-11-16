@@ -32,6 +32,11 @@ server {
   proxy_set_header Upgrade           $http_upgrade;
   proxy_set_header Connection        $connection_upgrade;
 
+  # Metrics are scraped over the internal network, not the public proxy.
+  location ^~ /api/metrics {
+    return 404;
+  }
+
   # NestJS API: /api/* -> api:3001/* (prefix stripped)
   location /api/ {
     proxy_pass http://api:3001/;
