@@ -8,7 +8,9 @@
     "fclean": "pnpm run clean && rm -rf node_modules apps/api/node_modules apps/web/node_modules",
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "pnpm run test:infra && pnpm --filter api run db:generate && pnpm --filter api test --runInBand && pnpm --filter api run test:db && pnpm --filter web test",
+    "test:infra": "node --test tests/infra.test.mjs",
+    "build": "pnpm --filter api run db:generate && pnpm -r run build",
     "prepare": "husky"
   },
   "keywords": [],
@@ -40,6 +42,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
-    "husky": "^9.1.7"
+    "husky": "^9.1.7",
+    "yaml": "^2.8.1"
   }
 }

@@ -7,3 +7,5 @@ dist
 upload
 uploads
 TODO
+*.spec
+*.spec.*
