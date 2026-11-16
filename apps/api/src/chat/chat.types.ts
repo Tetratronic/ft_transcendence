@@ -4,7 +4,6 @@ export const ChatClientEvent = {
   ConversationJoin: 'conversation.join',
   ConversationLeave: 'conversation.leave',
   MessageSend: 'message.send',
-  MessageDelete: 'message.delete',
   TypingStarted: 'typing.started',
   TypingStopped: 'typing.stopped',
   ConversationRead: 'conversation.read',
@@ -15,7 +14,6 @@ export const ChatServerEvent = {
   ConversationJoined: 'conversation.joined',
   ConversationLeft: 'conversation.left',
   MessageCreated: 'message.created',
-  MessageDeleted: 'message.deleted',
   TypingStarted: 'typing.started',
   TypingStopped: 'typing.stopped',
   ConversationRead: 'conversation.read',
@@ -78,13 +76,6 @@ export type ChatMessagePayload = Prisma.MessageGetPayload<{
   };
 }>;
 
-export interface DeletedChatMessagePayload {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  deletedAt: Date;
-}
-
 export interface ChatReadStatePayload {
   conversationId: string;
   readAt: Date;
@@ -107,7 +98,6 @@ export interface ChatClientEventPayloads {
     clientMessageId?: string;
     metadata?: Record<string, unknown>;
   };
-  [ChatClientEvent.MessageDelete]: { messageId: string };
   [ChatClientEvent.TypingStarted]: { conversationId: string };
   [ChatClientEvent.TypingStopped]: { conversationId: string };
   [ChatClientEvent.ConversationRead]: {
@@ -121,7 +111,6 @@ export interface ChatServerEventPayloads {
   [ChatServerEvent.ConversationJoined]: { conversationId: string };
   [ChatServerEvent.ConversationLeft]: { conversationId: string };
   [ChatServerEvent.MessageCreated]: ChatMessagePayload;
-  [ChatServerEvent.MessageDeleted]: DeletedChatMessagePayload;
   [ChatServerEvent.TypingStarted]: ChatTypingPayload;
   [ChatServerEvent.TypingStopped]: ChatTypingPayload;
   [ChatServerEvent.ConversationRead]: ChatReadStatePayload & { userId: string };
