@@ -118,7 +118,7 @@ export class PostsService{
             throw new NotFoundException('Author not found');
         }
         const posts = await this.prisma.post.findMany({
-            where: {authorId},
+            where: {authorId, teamId: null},
             orderBy: {createdAt: 'desc'},
             include: {
                 author: 
