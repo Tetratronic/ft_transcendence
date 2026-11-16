@@ -8,15 +8,18 @@ export class MailService {
     private readonly transporter: Transporter;
 
     constructor(private readonly configService: ConfigService) {
+        const port = Number(this.configService.getOrThrow<string>('SMTP_PORT'));
+        const user = this.configService.get<string>('SMTP_USER');
+        const pass = this.configService.get<string>('SMTP_PASSWORD');
+        if (Boolean(user) !== Boolean(pass)) {
+            throw new Error('Set both SMTP_USER and SMTP_PASSWORD, or leave both empty');
+        }
         this.transporter = nodemailer.createTransport({
             host: this.configService.getOrThrow<string>('SMTP_HOST'),
-            port: Number(this.configService.getOrThrow<string>('SMTP_PORT')),
-            secure: false,
-            requireTLS: true,
-            auth: {
-                user: this.configService.getOrThrow<string>('SMTP_USER'),
-                pass: this.configService.getOrThrow<string>('SMTP_PASSWORD'),
-            }
+            port,
+            secure: port === 465 || this.configService.get<string>('SMTP_SECURE') === 'true',
+            requireTLS: this.configService.get<string>('SMTP_REQUIRE_TLS') !== 'false',
+            ...(user && pass ? { auth: { user, pass } } : {}),
         });
     }
 
