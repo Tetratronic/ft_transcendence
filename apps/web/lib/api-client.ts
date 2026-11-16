@@ -6,6 +6,13 @@ let refreshVersion = 0;
 let refreshing = false;
 let loggingOut = false;
 
+function apiUrl(path: string): string {
+  return new URL(
+    `${API_URL}${path}`,
+    typeof window === "undefined" ? undefined : window.location.origin,
+  ).href;
+}
+
 function refreshSession(requestVersion: number): Promise<boolean> {
   // A late 401 may belong to a request sent before the last refresh finished.
   if (refreshAttempt && (refreshing || requestVersion !== refreshVersion)) {
@@ -14,7 +21,7 @@ function refreshSession(requestVersion: number): Promise<boolean> {
 
   refreshing = true;
   refreshAttempt = (async () => {
-    const response = await fetch(`${API_URL}/auth/refresh`, {
+    const response = await fetch(apiUrl("/auth/refresh"), {
       method: "POST",
       credentials: "include",
       cache: "no-store",
@@ -34,7 +41,7 @@ function refreshSession(requestVersion: number): Promise<boolean> {
 /** Make a browser API request and retry once after an expired session. */
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const version = refreshVersion;
-  const request = new Request(`${API_URL}${path}`, {
+  const request = new Request(apiUrl(path), {
     ...options,
     credentials: "include",
     cache: "no-store",
@@ -56,7 +63,7 @@ export async function logoutSession(): Promise<void> {
   loggingOut = true;
   try {
     if (refreshing && refreshAttempt) await refreshAttempt.catch(() => undefined);
-    const response = await fetch(`${API_URL}/auth/logout`, {
+    const response = await fetch(apiUrl("/auth/logout"), {
       method: "POST",
       credentials: "include",
       cache: "no-store",
