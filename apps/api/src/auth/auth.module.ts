@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GitHubStrategy } from './github.strategy';
+import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
 import { JwtStrategy } from './jwt.strategy';
 import { UsersModule } from '../users/users.module';
 import { MailModule } from '../mail/mail.module';
@@ -16,6 +17,8 @@ import { RolesGuard } from './roles.guard';
     AuthService,
     JwtStrategy,
     GitHubStrategy,
+    GitHubLoginGuard,
+    GitHubCallbackGuard,
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
