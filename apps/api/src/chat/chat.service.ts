@@ -1,9 +1,9 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FriendshipStatus, MessageType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { SendMessageDto } from './dto/send-message.dto';
-import type { ChatConversationPage, ChatMessagePayload, ChatReadStatePayload, ChatUnreadSummary, DeletedChatMessagePayload } from './chat.types';
+import type { ChatConversationPage, ChatMessagePayload, ChatReadStatePayload, ChatUnreadSummary } from './chat.types';
 
 const directConversationInclude = {
   participants: {
@@ -364,7 +364,10 @@ export class ChatService {
     const type = dto.type ?? MessageType.TEXT;
     const content = dto.content?.trim() || null;
 
-    if (type === MessageType.TEXT && !content) {
+    if (type !== MessageType.TEXT) {
+      throw new BadRequestException('Only text messages are supported.');
+    }
+    if (!content) {
       throw new BadRequestException('Message content cannot be empty.');
     }
     if (content && content.length > 5000) {
@@ -415,8 +418,14 @@ export class ChatService {
           include: messageSenderInclude,
         });
 
-        await tx.conversation.update({
-          where: { id: conversationId },
+        await tx.conversation.updateMany({
+          where: {
+            id: conversationId,
+            OR: [
+              { lastMessageAt: null },
+              { lastMessageAt: { lt: createdMessage.createdAt } },
+            ],
+          },
           data: { lastMessageAt: createdMessage.createdAt },
         });
 
@@ -459,36 +468,6 @@ export class ChatService {
       },
       include: messageSenderInclude,
     });
-  }
-
-  async deleteMessage(userId: string, messageId: string): Promise<DeletedChatMessagePayload> {
-    const message = await this.getMessageForMutation(userId, messageId);
-
-    if (message.deletedAt) {
-      throw new ConflictException('Message has already been deleted.');
-    }
-
-    const deletedAt = new Date();
-    const result = await this.prisma.message.updateMany({
-      where: {
-        id: messageId,
-        conversationId: message.conversationId,
-        senderId: userId,
-        deletedAt: null,
-      },
-      data: { deletedAt },
-    });
-
-    if (result.count !== 1) {
-      throw new ConflictException('Message changed while it was being deleted.');
-    }
-
-    return {
-      id: message.id,
-      conversationId: message.conversationId,
-      senderId: message.senderId,
-      deletedAt,
-    };
   }
 
   async markConversationAsRead(
@@ -552,20 +531,44 @@ export class ChatService {
     }
 
     const readMessageId = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.conversationParticipant.updateMany({
-        where: {
-          id: participant.id,
-          lastReadMessageId: participant.lastReadMessageId,
-        },
-        data: { lastSeenAt: now, lastReadMessageId: targetMessage.id },
-      });
+      let expectedLastReadMessageId = participant.lastReadMessageId;
+      while (true) {
+        const updated = await tx.conversationParticipant.updateMany({
+          where: {
+            id: participant.id,
+            leftAt: null,
+            lastReadMessageId: expectedLastReadMessageId,
+          },
+          data: { lastSeenAt: now, lastReadMessageId: targetMessage.id },
+        });
 
-      if (updated.count !== 1) {
+        if (updated.count === 1) {
+          break;
+        }
+
         const current = await tx.conversationParticipant.findUnique({
           where: { id: participant.id },
-          select: { lastReadMessageId: true },
+          select: {
+            leftAt: true,
+            lastReadMessageId: true,
+            lastReadMessage: { select: { id: true, createdAt: true } },
+          },
         });
-        return current?.lastReadMessageId ?? null;
+
+        if (!current || current.leftAt) {
+          throw new ForbiddenException('You are not a participant in this conversation.');
+        }
+
+        if (
+          current.lastReadMessage &&
+          (current.lastReadMessage.createdAt > targetMessage.createdAt ||
+            (current.lastReadMessage.createdAt.getTime() === targetMessage.createdAt.getTime() &&
+              current.lastReadMessage.id >= targetMessage.id))
+        ) {
+          return current.lastReadMessageId;
+        }
+
+        expectedLastReadMessageId = current.lastReadMessageId;
       }
 
       const toMark = await tx.message.findMany({
@@ -669,28 +672,4 @@ export class ChatService {
     }
   }
 
-  private async getMessageForMutation(userId: string, messageId: string) {
-    const message = await this.prisma.message.findUnique({
-      where: { id: messageId },
-      select: {
-        id: true,
-        conversationId: true,
-        senderId: true,
-        type: true,
-        deletedAt: true,
-      },
-    });
-
-    if (!message) {
-      throw new NotFoundException('Message not found.');
-    }
-
-    await this.assertConversationParticipant(userId, message.conversationId);
-
-    if (message.senderId !== userId) {
-      throw new ForbiddenException('You can only modify your own messages.');
-    }
-
-    return message;
-  }
 }
