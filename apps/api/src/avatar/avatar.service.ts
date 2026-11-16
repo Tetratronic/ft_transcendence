@@ -1,77 +1,108 @@
-import { Injectable } from '@nestjs/common';
-
-import type { Response  } from 'express';
-import { unlink } from 'fs';
-import { fileURLToPath } from 'url';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Response } from 'express';
+import { access, unlink } from 'fs/promises';
+import { join, basename } from 'path';
 import { PrismaService } from '../prisma/prisma.service';
-// import { unlink } from 'fs/promises'
-import { join, basename } from 'path'
+
+const UPLOAD_DIR = join(process.cwd(), '/uploads');
+
 @Injectable()
 export class AvatarService {
-  
-  constructor(private readonly prisma: PrismaService){
+  constructor(private readonly prisma: PrismaService) {}
 
+  // returns true if the file existed and was deleted, false if it was missing
+  private async removeFile(name: string): Promise<boolean> {
+    const filePath = join(UPLOAD_DIR, basename(name)); // basename blocks ../ tricks
+
+    try {
+      await access(filePath);          // throws if the file doesn't exist
+    } catch {
+      return false;                    // not found, nothing to delete
+    }
+
+    try {
+      await unlink(filePath);
+      return true;
+    } catch (err: any) {
+      if (err.code === 'ENOENT') return false; // deleted by someone else in between
+      console.error('Could not delete image', err);
+      throw err;
+    }
   }
 
-  
-  async create(file: Express.Multer.File, userId: string) {
-    console.log("image")
-    if (!file){
+  async timeAvatarUpload(file: Express.Multer.File, teamId: string) {
+    if (!file) return { message: 'no file submitted' };
 
-      return {message: "no file submitted "}
-    }
-    console.log("user");
-      const current = await this.prisma.userProfile.findUnique({
-      where: { id_user: userId},
+    const current = await this.prisma.teams.findUnique({
+      where: { id: teamId },
       select: { imageUrl: true },
-    })
+    });
 
-    // 2. save the new filename in the user's info
+    if (!current) {
+      await this.removeFile(file.filename); // team doesn't exist, drop the upload
+      throw new NotFoundException('team not found');
+    }
+
+    try {
+      await this.prisma.teams.update({
+        where: { id: teamId },
+        data: { imageUrl: file.filename },
+      });
+    } catch (err) {
+      await this.removeFile(file.filename);
+      throw err;
+    }
+
+    // delete the old team image after the DB update succeeded
+    if (current.imageUrl && current.imageUrl !== file.filename) {
+      await this.removeFile(current.imageUrl);
+    }
+
+    return { imageUrl: file.filename };
+  }
+
+  async create(file: Express.Multer.File, userId: string) {
+    if (!file) return { message: 'no file submitted' };
+
+    const current = await this.prisma.userProfile.findUnique({
+      where: { id_user: userId },
+      select: { imageUrl: true },
+    });
+
     try {
       await this.prisma.userProfile.update({
-        where: {id_user: userId },
+        where: { id_user: userId },
         data: { imageUrl: file.filename },
-      })
+      });
     } catch (err) {
-      await this.removeFile(file.filename) // DB failed, don't leave an orphan file
-      throw err
+      await this.removeFile(file.filename);
+      throw err;
     }
 
-    // 3. only after the DB update succeeds, delete the old image
     if (current?.imageUrl && current.imageUrl !== file.filename) {
-      await this.removeFile(current.imageUrl)
+      await this.removeFile(current.imageUrl);
     }
-    return {imageUrl: file.filename} ;
+
+    return { imageUrl: file.filename };
   }
-  private  removeFile(name: string) {
-    const UPLOAD_DIR = join(process.cwd(), 'upload')
-    try {
-      unlink(join( UPLOAD_DIR, basename(name)), (err)=>{
-        // if (err) throw err;
-        console.log("deleted Uploaded")
-      }) // basename prevents path tricks
-    } catch(err: any) {
-      // file already missing: ignore
-         if (err.code !== 'ENOENT') console.error('Could not delete image', err)
-    }
+  uploadAvatar(file: Express.Multer.File){
+
+    if (!file) return { message: 'no file submitted' };
+    return { url: file.filename };
   }
+
   findAll() {
     return `This action returns all avatar`;
   }
 
-  findOne(image: string, res :Response) {
-    return res.sendFile(image, { root: "./upload", })
+  findOne(image: string, res: Response) {
+    return res.sendFile(basename(image), { root: UPLOAD_DIR });
   }
-  remove(image: string) {
-    try{
-      unlink(image, ()=>{
-        
-      })
-      return {message: "image deleted secessfully "}; 
-    }
-    catch(error){
-      return {message: "Error in deleting image", error}
 
-    }
+  // the controller now passes just the file name: this.avatarService.remove(image)
+  async remove(image: string) {
+    const deleted = await this.removeFile(image);
+    if (!deleted) throw new NotFoundException('image not found');
+    return { message: 'image deleted successfully' };
   }
 }
