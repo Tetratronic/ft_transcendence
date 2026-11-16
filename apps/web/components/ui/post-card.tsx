@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { API_URL } from "@/lib/api";
 
 export type PostCardProps = {
   className?: string;
@@ -13,7 +14,7 @@ export type PostCardProps = {
   time: string;
   content: string;
   category: string;
-  team?: { name: string; slug: string } | null;
+  team?: { name: string; slug: string; imageUrl?: string | null } | null;
   avatarUrl?: string;
   imageUrl?: string;
   likeCount: number;
@@ -129,11 +130,18 @@ export function PostCard({
   onEdit,
   onDelete,
 }: PostCardProps) {
-  const initials = username.slice(0, 2).toUpperCase();
+  const displayAvatarUrl = team
+  ? team.imageUrl
+    ? `${API_URL}/avatar/${encodeURIComponent(team.imageUrl)}`
+    : undefined
+  : avatarUrl;
+  const displayName = team?.name ?? authorName;
+  const displayHandle = team?.slug ?? username;
+  const displayInitials = (team?.name ?? username).slice(0, 2).toUpperCase();
   const [menuOpen, setMenuOpen] = useState(false);
-  const hasMenu = Boolean(
-    onViewProfile || onOpen || (isOwner && (onEdit || onDelete)),
-  );
+  const hasMenu = team
+  ? Boolean(onOpenTeam || onOpen)
+  : Boolean(onViewProfile || onOpen || (isOwner && (onEdit || onDelete)));
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!onOpen || event.target !== event.currentTarget) return;
@@ -169,18 +177,32 @@ export function PostCard({
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar size="lg" className="shrink-0">
-            {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
+            {displayAvatarUrl ? <AvatarImage src={displayAvatarUrl} alt="" /> : null}
             <AvatarFallback className="bg-post-blue text-sm font-bold text-post-white">
-              {initials}
+              {displayInitials}
             </AvatarFallback>
           </Avatar>
 
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-bold text-post-text">
-              {authorName}
-            </p>
+            {team && onOpenTeam ? (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenTeam();
+                }}
+                className="block max-w-full truncate text-left text-[15px] font-bold text-post-text hover:underline"
+              >
+                {displayName}
+              </button>
+            ) : (
+              <p className="truncate text-[15px] font-bold text-post-text">
+                {displayName}
+              </p>
+            )}
+
             <p className="flex items-center gap-1 text-[15px] text-post-dim">
-              <span className="truncate">@{username}</span>
+              <span className="truncate">@{displayHandle}</span>
               <span aria-hidden="true">·</span>
               <span className="shrink-0">{time}</span>
             </p>
@@ -203,49 +225,77 @@ export function PostCard({
                 onClick={(event) => event.stopPropagation()}
                 className="w-48 gap-0.5 bg-post-card p-1 text-post-text ring-post-border"
               >
-                {onViewProfile && (
-                  <MenuItem
-                    icon={User}
-                    label="View profile"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onViewProfile();
-                    }}
-                  />
-                )}
+                {team ? (
+                  <>
+                    {onOpenTeam && (
+                      <MenuItem
+                        icon={Users}
+                        label="View team"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onOpenTeam();
+                        }}
+                      />
+                    )}
 
-                {onOpen && (
-                  <MenuItem
-                    icon={Eye}
-                    label="View post"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onOpen();
-                    }}
-                  />
-                )}
+                    {onOpen && (
+                      <MenuItem
+                        icon={Eye}
+                        label="View post"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onOpen();
+                        }}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {onViewProfile && (
+                      <MenuItem
+                        icon={User}
+                        label="View profile"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onViewProfile();
+                        }}
+                      />
+                    )}
 
-                {isOwner && onEdit && (
-                  <MenuItem
-                    icon={Pencil}
-                    label="Edit post"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onEdit();
-                    }}
-                  />
-                )}
+                    {onOpen && (
+                      <MenuItem
+                        icon={Eye}
+                        label="View post"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onOpen();
+                        }}
+                      />
+                    )}
 
-                {isOwner && onDelete && (
-                  <MenuItem
-                    icon={Trash2}
-                    label="Delete post"
-                    danger
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onDelete();
-                    }}
-                  />
+                    {isOwner && onEdit && (
+                      <MenuItem
+                        icon={Pencil}
+                        label="Edit post"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onEdit();
+                        }}
+                      />
+                    )}
+
+                    {isOwner && onDelete && (
+                      <MenuItem
+                        icon={Trash2}
+                        label="Delete post"
+                        danger
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onDelete();
+                        }}
+                      />
+                    )}
+                  </>
                 )}
               </PopoverContent>
             </Popover>
@@ -264,20 +314,6 @@ export function PostCard({
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
-          {team && (
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpenTeam?.();
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-post-border px-3 py-0.5 text-xs font-semibold text-post-blue transition-colors hover:bg-post-blue/10"
-            >
-              <Users className="size-3" aria-hidden="true" />
-              {team.name}
-            </button>
-          )}
-
           <span className="w-fit rounded-full border border-post-border px-3 py-0.5 text-xs font-semibold text-post-blue">
             {category}
           </span>
