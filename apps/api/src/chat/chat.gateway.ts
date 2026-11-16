@@ -6,8 +6,8 @@ import { Server, Socket } from 'socket.io';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { ChatService } from './chat.service';
 import { ChatClientEvent, ChatServerEvent } from './chat.types';
-import type { ChatMessagePayload, ChatReadStatePayload, ChatTypingPayload, DeletedChatMessagePayload } from './chat.types';
-import { ConversationRoomDto, DeleteChatMessageEventDto, ReadChatConversationEventDto, SendChatMessageEventDto } from './dto/chat-events.dto';
+import type { ChatMessagePayload, ChatReadStatePayload, ChatTypingPayload } from './chat.types';
+import { ConversationRoomDto, ReadChatConversationEventDto, SendChatMessageEventDto } from './dto/chat-events.dto';
 
 type AuthenticatedSocket = Socket & {
   data: {
@@ -92,21 +92,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  @SubscribeMessage(ChatClientEvent.MessageDelete)
-  async handleDeleteMessage(
-    @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() payload: DeleteChatMessageEventDto,
-  ) {
-    return this.runSocketAction(async () => {
-      const message = await this.chatService.deleteMessage(
-        client.data.userId,
-        payload.messageId,
-      );
-      this.publishMessageDeleted(message.conversationId, message);
-      return message;
-    });
-  }
-
   @SubscribeMessage(ChatClientEvent.TypingStarted)
   async handleTypingStarted(
     @ConnectedSocket() client: AuthenticatedSocket,
@@ -144,10 +129,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
 
   publishMessage(conversationId: string, message: ChatMessagePayload) {
     this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageCreated, message);
-  }
-
-  publishMessageDeleted(conversationId: string, message: DeletedChatMessagePayload) {
-    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageDeleted, message);
   }
 
   publishReadState(
