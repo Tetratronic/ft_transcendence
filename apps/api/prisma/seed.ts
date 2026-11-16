@@ -1,5 +1,6 @@
 import { GlobalRole, PrismaClient, HackerLevel } from "@prisma/client";
 import * as bcrypt from "bcrypt";
+import { getSeedOptions } from "../src/prisma/seed-options";
 
 const prisma = new PrismaClient();
 
@@ -116,20 +117,6 @@ const USERS = [
   },
 ];
 
-// The schema gained these columns without a matching migration, so apply them
-// here to keep `prisma migrate deploy && db:seed` working on a fresh database.
-async function ensureSchema() {
-  await prisma.$executeRawUnsafe(
-    'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordResetTokenHash" TEXT',
-  );
-  await prisma.$executeRawUnsafe(
-    'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordResetExpiresAt" TIMESTAMP(3)',
-  );
-  await prisma.$executeRawUnsafe(
-    'CREATE UNIQUE INDEX IF NOT EXISTS "User_passwordResetTokenHash_key" ON "User"("passwordResetTokenHash")',
-  );
-}
-
 async function seedCategories() {
   for (const category of CATEGORIES) {
     await prisma.category.upsert({
@@ -182,9 +169,9 @@ async function seedUsers() {
 }
 
 async function main() {
-  await ensureSchema();
+  const options = getSeedOptions(process.env);
   await seedCategories();
-  await seedUsers();
+  if (options.demoUsers) await seedUsers();
 }
 
 main()

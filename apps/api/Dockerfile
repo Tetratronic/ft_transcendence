@@ -17,9 +17,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 
-# TODO: switch to --frozen-lockfile once pnpm-lock.yaml is regenerated and committed
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --no-frozen-lockfile
+    HUSKY=0 pnpm install --frozen-lockfile
 
 COPY apps/api apps/api
 
@@ -29,5 +28,5 @@ RUN pnpm exec prisma generate && pnpm run build
 ENV NODE_ENV=production
 EXPOSE 3001
 
-# Apply pending migrations, then start the server
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && exec node dist/src/main.js"]
+# Apply schema migrations and idempotent application data, never demo accounts.
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && pnpm run db:seed && exec node dist/src/main.js"]

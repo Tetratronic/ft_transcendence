@@ -14,14 +14,14 @@ import {
   Header,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuthGuard } from '@nestjs/passport';
-import { response, type Request, type Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuthService, type AuthSession } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
 import type { AccessTokenPayload } from './jwt.strategy';
 import { Throttle } from '@nestjs/throttler';
 
@@ -97,11 +97,11 @@ export class AuthController {
     return user;
   }
 
-  @UseGuards(AuthGuard('github'))
+  @UseGuards(GitHubLoginGuard)
   @Get('github')
   githubLogin() {}
 
-  @UseGuards(AuthGuard('github'))
+  @UseGuards(GitHubCallbackGuard)
   @Get('github/callback')
   async githubCallback(
     @Req() request: Request & { user: { id: string; username: string } },

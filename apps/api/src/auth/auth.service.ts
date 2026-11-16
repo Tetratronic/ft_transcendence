@@ -235,10 +235,22 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: session.id },
+    // Compare-and-set in the database: only one request can consume a session,
+    // even if multiple requests read and verify the same token concurrently.
+    const consumed = await this.prisma.refreshToken.updateMany({
+      where: {
+        id: session.id,
+        userId: payload.sub,
+        tokenHash: session.tokenHash,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { bannedAt: null },
+      },
       data: { revokedAt: new Date() },
     });
+    if (consumed.count !== 1) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
     return this.createSession(session.user.id, session.user.username);
   }
 
@@ -258,7 +270,7 @@ export class AuthService {
     }
   }
 
-  getCurrentUser(id: string) {
+  getCurrentUser(id: string): ReturnType<UsersService['findSafeById']> {
     return this.usersService.findSafeById(id);
 
   }
