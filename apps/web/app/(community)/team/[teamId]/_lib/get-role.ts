@@ -14,7 +14,7 @@ export function getRole(
 
   // look for the user in the member list
   const me = members.find((member) => member.User_id === user.id)
-  console.log("user role", me);
+
   if (!me) return "visitor"
   if (me.role === "OWNER" || me.role === "ADMIN") return "admin"
   return "member"

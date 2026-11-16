@@ -33,7 +33,7 @@ export default function DangerZone({ Profile }: Props) {
   const router = useRouter()
   const [confirmName, setConfirmName] = useState('')
   const [error, setError] = useState<string | null>(null)
-  console.log(Profile);
+ 
   async function deleteTeam() {
     setError(null)
     try {

@@ -42,7 +42,7 @@ export class ProfileController {
   
      
     const resut =  await this.profileService.search(name)
-    console.log(resut);
+
     return resut;
  
   }
@@ -89,15 +89,15 @@ async update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto
 
 }
 
-// @Delete(':id')
-// async remove(@Param('id') id: string) {
-//   try{
+@Delete(':id')
+async remove(@Param('id') id: string) {
+  try{
     
-//     return await this.profileService.remove(id);
+    return await this.profileService.remove(id);
 
-//   }
-//   catch(error){
-//     return {message: "User not found"}
-//   }
-// }
+  }
+  catch(error){
+    return {message: "User not found"}
+  }
+}
 }

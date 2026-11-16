@@ -1,3 +1,5 @@
+import { string } from "zod";
+
 export type Role = 'OWNER' | 'ADMIN' | 'USER'
 
 export type Me = { id: string; userName: string; email: string }
@@ -60,7 +62,8 @@ export type SearchUser = {
   imageUrl: string | null
   name: string | null
   lastName: string | null
-}
+  id_user: string 
+ }
 
 // An invitation the logged-in user received.
 

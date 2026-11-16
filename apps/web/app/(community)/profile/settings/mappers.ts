@@ -10,7 +10,7 @@ import { Empty } from '@/components/ui/empty'
  */
 export function formApiUser(data: Record<string, unknown>): User {
   const user: Record<string, unknown> = { ...userEmpty }
-  console.log(data)
+ 
   for (const key of Object.keys(userEmpty)) {
     const value = data[key]
     const defaultValue = (userEmpty as Record<string, unknown>)[key]
