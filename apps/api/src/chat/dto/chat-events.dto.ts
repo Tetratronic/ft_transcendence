@@ -18,9 +18,3 @@ export class ReadChatConversationEventDto extends ConversationRoomDto {
   @IsString()
   lastReadMessageId?: string;
 }
-
-export class DeleteChatMessageEventDto {
-  @IsString()
-  @IsNotEmpty()
-  messageId!: string;
-}
