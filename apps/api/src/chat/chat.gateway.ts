@@ -6,7 +6,7 @@ import { Server, Socket } from 'socket.io';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { ChatService } from './chat.service';
 import { ChatClientEvent, ChatServerEvent } from './chat.types';
-import type { ChatMessagePayload, ChatReadStatePayload, ChatTypingPayload } from './chat.types';
+import type { ChatMessagePayload, ChatReadStatePayload } from './chat.types';
 import { ConversationRoomDto, ReadChatConversationEventDto, SendChatMessageEventDto } from './dto/chat-events.dto';
 
 type AuthenticatedSocket = Socket & {
@@ -92,22 +92,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  @SubscribeMessage(ChatClientEvent.TypingStarted)
-  async handleTypingStarted(
-    @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() payload: ConversationRoomDto,
-  ) {
-    return this.broadcastTyping(client, payload.conversationId, 'typing.started');
-  }
-
-  @SubscribeMessage(ChatClientEvent.TypingStopped)
-  async handleTypingStopped(
-    @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() payload: ConversationRoomDto,
-  ) {
-    return this.broadcastTyping(client, payload.conversationId, 'typing.stopped');
-  }
-
   @SubscribeMessage(ChatClientEvent.ConversationRead)
   async handleConversationRead(
     @ConnectedSocket() client: AuthenticatedSocket,
@@ -136,22 +120,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     readState: ChatReadStatePayload & { userId: string },
   ) {
     this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.ConversationRead, readState);
-  }
-
-  private async broadcastTyping(
-    client: AuthenticatedSocket,
-    conversationId: string,
-    event: typeof ChatServerEvent.TypingStarted | typeof ChatServerEvent.TypingStopped,
-  ) {
-    return this.runSocketAction(async () => {
-      await this.chatService.assertConversationParticipant(client.data.userId, conversationId);
-      const payload: ChatTypingPayload = {
-        conversationId,
-        userId: client.data.userId,
-      };
-      client.to(this.roomName(conversationId)).emit(event, payload);
-      return { conversationId };
-    });
   }
 
   private async authenticate(client: Socket) {
