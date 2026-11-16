@@ -4,8 +4,6 @@ export const ChatClientEvent = {
   ConversationJoin: 'conversation.join',
   ConversationLeave: 'conversation.leave',
   MessageSend: 'message.send',
-  TypingStarted: 'typing.started',
-  TypingStopped: 'typing.stopped',
   ConversationRead: 'conversation.read',
 } as const;
 
@@ -14,8 +12,6 @@ export const ChatServerEvent = {
   ConversationJoined: 'conversation.joined',
   ConversationLeft: 'conversation.left',
   MessageCreated: 'message.created',
-  TypingStarted: 'typing.started',
-  TypingStopped: 'typing.stopped',
   ConversationRead: 'conversation.read',
 } as const;
 
@@ -82,11 +78,6 @@ export interface ChatReadStatePayload {
   readMessageId: string | null;
 }
 
-export interface ChatTypingPayload {
-  conversationId: string;
-  userId: string;
-}
-
 export interface ChatClientEventPayloads {
   [ChatClientEvent.ConversationJoin]: { conversationId: string };
   [ChatClientEvent.ConversationLeave]: { conversationId: string };
@@ -98,8 +89,6 @@ export interface ChatClientEventPayloads {
     clientMessageId?: string;
     metadata?: Record<string, unknown>;
   };
-  [ChatClientEvent.TypingStarted]: { conversationId: string };
-  [ChatClientEvent.TypingStopped]: { conversationId: string };
   [ChatClientEvent.ConversationRead]: {
     conversationId: string;
     lastReadMessageId?: string;
@@ -111,7 +100,5 @@ export interface ChatServerEventPayloads {
   [ChatServerEvent.ConversationJoined]: { conversationId: string };
   [ChatServerEvent.ConversationLeft]: { conversationId: string };
   [ChatServerEvent.MessageCreated]: ChatMessagePayload;
-  [ChatServerEvent.TypingStarted]: ChatTypingPayload;
-  [ChatServerEvent.TypingStopped]: ChatTypingPayload;
   [ChatServerEvent.ConversationRead]: ChatReadStatePayload & { userId: string };
 }
