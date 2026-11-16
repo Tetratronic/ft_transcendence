@@ -40,7 +40,7 @@ export class ProfileService {
       if (error.code === 'P2003')
         throw new ConflictException('Transfer or delete your teams first')
     }
-    console.log(error);
+
     throw error
   }
 
@@ -67,6 +67,7 @@ export class ProfileService {
       headline: true,
       country: true,
       level: true,
+      id_user: true,
       // do not select email here, this list is public
     },
     orderBy: { name: 'asc' },
@@ -140,7 +141,7 @@ export class ProfileService {
       if (error.code === 'P2003')
         throw new ConflictException('Transfer or delete your teams first')
     }
-    console.log(error);
+
     throw error
   }
 

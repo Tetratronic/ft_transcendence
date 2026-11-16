@@ -19,7 +19,7 @@ import { UseInterceptors } from '@nestjs/common';
 	@Post('create')
 	create(@Body() createTeamDto: CreateTeamDto, @Req() request: Request &{user: AccessTokenPayload}) {
 		try{
-			console.log("ffuckdieea")
+		
 			return this.teamService.create(createTeamDto, request.user?.sub);
 
 		}

@@ -18,7 +18,7 @@ import DangerZone from './DrangerZone'
 
 // List of IANA timezones supported by the browser (not in every TypeScript version, hence the cast).
 function getTimezones(): string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+  const intl = Intl as unknown as { supportedValuesOf?: (key: string | null) => string[] }
   return intl.supportedValuesOf?.('timeZone') ?? []
 }
 
