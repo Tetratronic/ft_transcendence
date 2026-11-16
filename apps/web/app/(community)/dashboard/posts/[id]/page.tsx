@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, LoaderCircle, Trash2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Comments } from "@/components/ui/comments";
 import { PostCard } from "@/components/ui/post-card";
+import { PostActions } from "@/components/moderation/post-actions";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
-import { ApiError, deletePost, getPost, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { ApiError, getPost, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function PostDetailPage() {
   const router = useRouter();
@@ -21,7 +22,6 @@ export default function PostDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -99,20 +99,6 @@ export default function PostDetailPage() {
     }
   }
 
-  async function handleDeletePost() {
-    if (!post || deleting) return;
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
-
-    setDeleting(true);
-    try {
-      await deletePost(post.id);
-      router.push("/dashboard");
-      router.refresh();
-    } catch (err: unknown) {
-      setDeleting(false);
-    }
-  }
-
   const authorProfile = post?.author.profile;
   const authorName = post
     ? [authorProfile?.name, authorProfile?.lastName].filter(Boolean).join(" ") ||
@@ -121,11 +107,11 @@ export default function PostDetailPage() {
   const avatarUrl = authorProfile?.imageUrl
     ? `${API_URL}/avatar/${encodeURIComponent(authorProfile.imageUrl)}`
     : undefined;
-  const isOwner = Boolean(post && currentUser && post.authorId === currentUser.id);
   const commentUser = currentUser
     ? {
         id: currentUser.id,
         username: currentUser.username,
+        role: currentUser.role,
         avatarUrl: currentUser.profile?.imageUrl
           ? `${API_URL}/avatar/${encodeURIComponent(currentUser.profile.imageUrl)}`
           : undefined,
@@ -145,22 +131,6 @@ export default function PostDetailPage() {
         </button>
         <h1 className="text-xl font-bold text-post-text">Post</h1>
         <div className="flex-1" />
-        {isOwner && (
-          <button
-            type="button"
-            onClick={() => void handleDeletePost()}
-            disabled={deleting}
-            aria-label="Delete post"
-            className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold text-post-like transition-colors hover:bg-post-like/10 disabled:opacity-50"
-          >
-            {deleting ? (
-              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Trash2 className="size-4" aria-hidden="true" />
-            )}
-            {deleting ? "Deleting..." : "Delete"}
-          </button>
-        )}
       </div>
 
       <div className="p-4">
@@ -192,6 +162,7 @@ export default function PostDetailPage() {
           <div className="flex flex-col gap-3">
             {likeError && <p className="text-sm text-red-500">{likeError}</p>}
             <PostCard
+              actions={<PostActions post={post} user={currentUser} onDeleted={() => { router.replace("/dashboard"); router.refresh(); }} />}
               authorName={authorName}
               username={post.author.username}
               avatarUrl={avatarUrl}
