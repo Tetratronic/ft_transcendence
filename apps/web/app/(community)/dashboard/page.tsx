@@ -171,7 +171,7 @@ export default function DashboardPage() {
                 time={relativeTime(post.createdAt)}
                 content={post.content}
                 category={post.category.name}
-                team={team ? { name: team.name, slug: team.slug } : null}
+                team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
                 onOpenTeam={
                   team
                     ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
