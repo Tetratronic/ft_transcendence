@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { Request as ExpressRequest } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
@@ -61,16 +61,6 @@ export class ChatController {
       this.chatGateway.publishMessage(conversationId, result.message);
     }
     return result.message;
-  }
-
-  @Delete('messages/:messageId')
-  async deleteMessage(
-    @Request() req: AuthenticatedRequest,
-    @Param('messageId') messageId: string,
-  ) {
-    const message = await this.chatService.deleteMessage(req.user.sub, messageId);
-    this.chatGateway.publishMessageDeleted(message.conversationId, message);
-    return message;
   }
 
   @Post('conversations/:conversationId/read')
