@@ -75,7 +75,11 @@ export function CreatePost({
     getCategories(controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        setCategories([...data].sort((a, b) => categoryRank(a.slug) - categoryRank(b.slug)));
+        setCategories(
+          [...data]
+            .filter((category) => category.slug !== "team")
+            .sort((a, b) => categoryRank(a.slug) - categoryRank(b.slug))
+        );
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
