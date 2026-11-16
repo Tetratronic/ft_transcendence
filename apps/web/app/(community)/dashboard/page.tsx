@@ -159,6 +159,8 @@ export default function DashboardPage() {
             const profile = post.author.profile;
             const authorName = [profile?.name, profile?.lastName].filter(Boolean).join(" ") || post.author.username;
             const avatarUrl = profile?.imageUrl ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}` : undefined;
+            const profileId = profile?.id;
+            const team = post.team;
 
             return (
               <PostCard
@@ -169,6 +171,12 @@ export default function DashboardPage() {
                 time={relativeTime(post.createdAt)}
                 content={post.content}
                 category={post.category.name}
+                team={team ? { name: team.name, slug: team.slug } : null}
+                onOpenTeam={
+                  team
+                    ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
+                    : undefined
+                }
                 imageUrl={
                   post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
                 }
@@ -180,6 +188,11 @@ export default function DashboardPage() {
                   router.push(`/dashboard/posts/${post.id}`)
                 }
                 onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
+                onViewProfile={
+                  profileId
+                    ? () => router.push(`/profile/${profileId}`)
+                    : undefined
+                }
                 onShare={() => handleShare(post)}
                 isOwner={currentUser?.id === post.authorId}
                 onEdit={() => setEditingPost(post)}

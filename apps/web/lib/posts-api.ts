@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 
-export type AuthorProfile = { name: string | null; lastName: string | null; imageUrl: string | null};
+export type AuthorProfile = { id?: string | null; name: string | null; lastName: string | null; imageUrl: string | null};
 
 export type PostAuthor = { id: string; username: string; profile?: AuthorProfile | null };
 
@@ -26,6 +26,7 @@ export type Post = {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
+  team?: PostTeam | null;
 };
 
 export type CommentAuthor = {
@@ -66,6 +67,7 @@ export type CreatePostInput = {
   content: string;
   categoryId: string;
   imageUrl?: string;
+  teamId?: string;
 };
 
 export type UpdatePostInput = {
@@ -73,6 +75,14 @@ export type UpdatePostInput = {
   categoryId?: string;
   imageUrl?: string | null;
 };
+
+export type PostTeam = {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl: string | null;
+};
+
 
 export class ApiError extends Error {
   constructor(
@@ -163,6 +173,10 @@ export function deleteComment(postId: string, commentId: string): Promise<Delete
 
 export function updatePost(id: string, input: UpdatePostInput): Promise<Post> {
   return request<Post>(`/posts/${id}`, json("PATCH", input));
+}
+
+export function getPostsByAuthor(authorId: string, signal?: AbortSignal ): Promise<Post[]> {
+  return request<Post[]>(`/posts/author/${encodeURIComponent(authorId)}`, {signal});
 }
 
 export function relativeTime(iso: string, now = Date.now()): string {

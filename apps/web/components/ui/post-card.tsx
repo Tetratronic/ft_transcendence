@@ -1,23 +1,10 @@
 "use client";
 
-import {
-  Eye,
-  Heart,
-  MessageCircle,
-  MoreVertical,
-  Pencil,
-  Send,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { Eye, Heart, MessageCircle, MoreVertical, Pencil, Send, Trash2, User, Users, type LucideIcon} from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export type PostCardProps = {
   className?: string;
@@ -26,6 +13,7 @@ export type PostCardProps = {
   time: string;
   content: string;
   category: string;
+  team?: { name: string; slug: string } | null;
   avatarUrl?: string;
   imageUrl?: string;
   likeCount: number;
@@ -39,10 +27,14 @@ export type PostCardProps = {
   onShare?: () => void;
   /** Opens the post detail page. Also powers the "View post" menu item. */
   onOpen?: () => void;
+  /** Opens the author's profile. Also powers the "View profile" menu item. */
+  onViewProfile?: () => void;
   /** Only rendered when `isOwner` is true. */
   onEdit?: () => void;
   /** Only rendered when `isOwner` is true. */
   onDelete?: () => void;
+  /** Opens the team page. Also powers the team badge. */
+  onOpenTeam?: () => void;
 };
 
 type ActionButtonProps = {
@@ -120,6 +112,7 @@ export function PostCard({
   time,
   content,
   category,
+  team,
   avatarUrl,
   imageUrl,
   likeCount,
@@ -131,12 +124,16 @@ export function PostCard({
   onComment,
   onShare,
   onOpen,
+  onViewProfile,
+  onOpenTeam,
   onEdit,
   onDelete,
 }: PostCardProps) {
   const initials = username.slice(0, 2).toUpperCase();
   const [menuOpen, setMenuOpen] = useState(false);
-  const hasMenu = Boolean(onOpen || (isOwner && (onEdit || onDelete)));
+  const hasMenu = Boolean(
+    onViewProfile || onOpen || (isOwner && (onEdit || onDelete)),
+  );
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!onOpen || event.target !== event.currentTarget) return;
@@ -206,6 +203,17 @@ export function PostCard({
                 onClick={(event) => event.stopPropagation()}
                 className="w-48 gap-0.5 bg-post-card p-1 text-post-text ring-post-border"
               >
+                {onViewProfile && (
+                  <MenuItem
+                    icon={User}
+                    label="View profile"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onViewProfile();
+                    }}
+                  />
+                )}
+
                 {onOpen && (
                   <MenuItem
                     icon={Eye}
@@ -255,9 +263,25 @@ export function PostCard({
           {content}
         </p>
 
-        <span className="w-fit rounded-full border border-post-border px-3 py-0.5 text-xs font-semibold text-post-blue">
-          {category}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {team && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenTeam?.();
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-post-border px-3 py-0.5 text-xs font-semibold text-post-blue transition-colors hover:bg-post-blue/10"
+            >
+              <Users className="size-3" aria-hidden="true" />
+              {team.name}
+            </button>
+          )}
+
+          <span className="w-fit rounded-full border border-post-border px-3 py-0.5 text-xs font-semibold text-post-blue">
+            {category}
+          </span>
+        </div>
 
         {imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
