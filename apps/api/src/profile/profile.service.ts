@@ -39,9 +39,8 @@ export class ProfileService {
 
 
   async search(name: string) {
-    console.log(name)
   const term = name?.trim()
-    console.log("search users ", term);
+   
   return this.prisma.userProfile.findMany({
     where: term
       ? {
