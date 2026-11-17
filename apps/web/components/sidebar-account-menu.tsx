@@ -2,16 +2,18 @@
 
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
-import { LogOut, MoreHorizontal, UserRound } from "lucide-react";
+import { LogOut, MoreHorizontal, ShieldCheck, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { API_URL } from "@/lib/api";
 import { logoutSession } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { canAccessAdmin, type GlobalRole } from "@/lib/moderation-permissions";
 
-type Account = { username: string };
+type Account = { username: string; role: GlobalRole };
 type Profile = { name: string | null; lastName: string | null; imageUrl: string | null };
 
 export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
@@ -46,7 +48,7 @@ export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
   }
 
   return (
-    <Menu.Root>
+    <Menu.Root onOpenChange={(open) => { if (open) account.reload(); }}>
       <Menu.Trigger
         aria-label={`Open account menu for ${name}`}
         className="flex w-full min-w-0 items-center gap-3 rounded-full p-2 text-left transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-ring data-open:bg-white/10"
@@ -68,6 +70,7 @@ export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
               <p className="truncate text-sm font-semibold">{name}</p>
               {account.data && <p className="truncate text-xs text-muted-foreground">@{account.data.username}</p>}
             </div>
+            {canAccessAdmin(account.data?.role) && <Menu.Item render={<Link href="/admin" prefetch={false} />} onClick={() => setOpenMobile(false)} className="mt-1 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-highlighted:bg-white/10"><ShieldCheck aria-hidden="true" className="size-4" />Administration</Menu.Item>}
             <Menu.Item
               disabled={signingOut}
               closeOnClick={false}

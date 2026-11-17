@@ -1,5 +1,40 @@
 "use client"
 
+import { ChevronLeft, Image as ImageIcon, Globe, Link } from "lucide-react"
+import { AppShell } from "@/components/app-shell"
+import { API_URL } from "@/lib/api"
+import { useRouter } from "next/router";
+import { useEffect, useState } from "react";
+ 
+type Team = {
+    id: string;
+    name: string;
+    imageUrl?: string;
+    country?: string;
+    category: string[];
+    bio: string;
+    ranking?: string;
+    requirement?: string;
+    status: boolean;
+    members?: unknown[];
+    Owner_id: string;
+}
+ 
+type TeamMember = {
+    id: string;
+    role: string; // change to your enum if your API returns it as a string
+    userId: string;
+}
+ 
+type User = {
+    userName: string;
+    id: string;
+    email: string;
+}
+ 
+// path where your NestJS serves uploaded images
+const IMAGE_BASE = "http://localhost:3001/avatar/"
+ 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"

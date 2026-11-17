@@ -31,7 +31,6 @@ export default function SettingsPage() {
   } = useProfileForm()
 
   const fileInput = useRef<HTMLInputElement>(null)
-  const timezones = getTimezones()
 
   /* ---------- Event handlers ---------- */
   function handleSubmit(e: React.FormEvent) {
@@ -43,10 +42,6 @@ export default function SettingsPage() {
     const file = e.target.files?.[0]
     e.target.value = '' // lets the user pick the same file again later
     if (file) uploadPhoto(file)
-  }
-
-  function detectTimezone() {
-    set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone)
   }
 
   /* ---------- Loading state ---------- */
