@@ -160,7 +160,7 @@ export default function SettingsPage() {
 
               <Field id="timezone" label="Timezone" error={errors.timezone}>
                 <div className="flex gap-2">
-                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v)}>
+                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v ?? '')}>
                     <SelectTrigger id="timezone" className="w-full" aria-invalid={!!errors.timezone}>
                       <SelectValue placeholder="Select a timezone" />
                     </SelectTrigger>
