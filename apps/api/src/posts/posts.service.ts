@@ -151,7 +151,49 @@ export class PostsService{
         });
         return attachCounts(posts)
     }
+    async teamPosts(teamId: string, userId?: string, page = 1, pageSize = 10) {
+            const team = await this.prisma.teams.findUnique({ where: { id: teamId }, select: { id: true } });
+            if (!team) throw new NotFoundException('Team not found');
 
+            const safePage = Math.max(1, Math.floor(page) || 1);
+            const take = Math.min(Math.max(1, Math.floor(pageSize) || 10), 50);
+
+            const where = { teamId };
+            const [total, posts] = await Promise.all([
+                this.prisma.post.count({ where }),
+                this.prisma.post.findMany({
+                where,
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], // stable order across pages
+                skip: (safePage - 1) * take,
+                take,
+                include: {
+                    author: {
+                    select: {
+                        id: true,
+                        username: true,
+                        profile: { select: { id: true, name: true, lastName: true, imageUrl: true } },
+                    },
+                    },
+                    category: true,
+                    _count: { select: { likes: true, comments: true } },
+                    likes: {
+                    where: { userId: { in: userId ? [userId] : [] } },
+                    select: { id: true },
+                    take: 1,
+                    },
+                    team: { select: { id: true, name: true, slug: true, imageUrl: true } },
+                },
+                }),
+            ]);
+
+            return {
+                items: attachCounts(posts),
+                page: safePage,
+                pageSize: take,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / take)),
+            };
+    }
     async remove(userId: string, postId: string) {
         const post = await this.prisma.post.findUnique( {
             where: { id: postId},
