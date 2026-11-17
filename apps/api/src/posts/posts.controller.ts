@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, UploadedFile, UseGuards, UseInterceptors, BadRequestException, Patch } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, UploadedFile, UseGuards, UseInterceptors, Query, BadRequestException, Patch } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { randomBytes } from 'crypto';
 import multer from 'multer';
@@ -30,6 +30,15 @@ export class PostsController {
     @Get('author/:authorId')
     findByAuthor(@Req() req: any, @Param('authorId') authorId: string) {
         return this.postsService.findByAuthor(authorId, req.user?.sub);
+    }
+  @Get('team/:teamId')
+    teamPosts(
+    @Param('teamId') teamId: string,
+    @Query('page') page = '1',
+    @Query('pageSize') pageSize = '10',
+    @Req() req: any,
+    ) {
+    return this.postsService.teamPosts(teamId, req.user?.id, Number(page), Number(pageSize));
     }
 
     @UseGuards(JwtAuthGuard)
