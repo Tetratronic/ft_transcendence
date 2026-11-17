@@ -1,5 +1,6 @@
-import { PrismaClient, HackerLevel } from "@prisma/client";
+import { GlobalRole, PrismaClient, HackerLevel } from "@prisma/client";
 import * as bcrypt from "bcrypt";
+import { getSeedOptions } from "../src/prisma/seed-options";
 
 const prisma = new PrismaClient();
 
@@ -20,6 +21,7 @@ const USERS = [
     password: "Ali12345",
     imageUrl: "hackerBlue.webp",
     level: HackerLevel.BEGINNER,
+    role: GlobalRole.USER,
   },
   {
     email: "sara@example.com",
@@ -30,6 +32,7 @@ const USERS = [
     password: "Sara12345",
     imageUrl: "a-hacker-woman-in-a-black-hoodie-hacking-at-a-computer-photo.webp",
     level: HackerLevel.INTERMEDIATE,
+    role: GlobalRole.USER,
   },
   {
     email: "omar@example.com",
@@ -41,6 +44,7 @@ const USERS = [
     password: "Omar12345",
     imageUrl: "hackerShine.webp",
     level: HackerLevel.ADVANCED,
+    role: GlobalRole.USER,
   },
   {
     email: "zakaria@example.com",
@@ -51,22 +55,72 @@ const USERS = [
      country: "morocco",
     imageUrl: "hackerBend.webp",
     level: HackerLevel.EXPERT,
+    role: GlobalRole.USER,
+  },
+  {
+    email: "abenkaro@example.com",
+    username: "abenkaro",
+    name: "Abenkaro",
+    lastName: "Admin",
+    password: "Abenkaro12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "hfalati@example.com",
+    username: "hfalati",
+    name: "Hfalati",
+    lastName: "Admin",
+    password: "Hfalati12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "mhoussas@example.com",
+    username: "mhoussas",
+    name: "Mhoussas",
+    lastName: "Admin",
+    password: "Mhoussas12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "zelyama@example.com",
+    username: "zelyama",
+    name: "Zelyama",
+    lastName: "Admin",
+    password: "Zelyama12345",
+    level: HackerLevel.EXPERT,
+    role: GlobalRole.SUPERADMIN,
+  },
+  {
+    email: "moderator@example.com",
+    username: "moderator",
+    name: "Mina",
+    lastName: "Moderator",
+    password: "Moderator12345",
+    level: HackerLevel.ADVANCED,
+    role: GlobalRole.MODERATOR,
+  },
+  {
+    email: "admin@example.com",
+    username: "admin",
+    name: "Admin",
+    lastName: "User",
+    password: "Admin12345",
+    level: HackerLevel.ADVANCED,
+    role: GlobalRole.ADMIN,
+  },
+  {
+    email: "community@example.com",
+    username: "community",
+    name: "Community",
+    lastName: "Member",
+    password: "Community12345",
+    level: HackerLevel.INTERMEDIATE,
+    role: GlobalRole.USER,
   },
 ];
-
-// The schema gained these columns without a matching migration, so apply them
-// here to keep `prisma migrate deploy && db:seed` working on a fresh database.
-async function ensureSchema() {
-  await prisma.$executeRawUnsafe(
-    'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordResetTokenHash" TEXT',
-  );
-  await prisma.$executeRawUnsafe(
-    'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordResetExpiresAt" TIMESTAMP(3)',
-  );
-  await prisma.$executeRawUnsafe(
-    'CREATE UNIQUE INDEX IF NOT EXISTS "User_passwordResetTokenHash_key" ON "User"("passwordResetTokenHash")',
-  );
-}
 
 async function seedCategories() {
   for (const category of CATEGORIES) {
@@ -100,6 +154,7 @@ async function seedUsers() {
       update: {
         username: user.username,
         passwordHash,
+        role: user.role,
         emailVerified: true,
         profile: {
           upsert: { create: profileData, update: profileData },
@@ -109,6 +164,7 @@ async function seedUsers() {
         email: user.email,
         username: user.username,
         passwordHash,
+        role: user.role,
         emailVerified: true,
         profile: { create: profileData },
       },
@@ -118,9 +174,9 @@ async function seedUsers() {
 }
 
 async function main() {
-  await ensureSchema();
+  const options = getSeedOptions(process.env);
   await seedCategories();
-  await seedUsers();
+  if (options.demoUsers) await seedUsers();
 }
 
 main()

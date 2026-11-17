@@ -6,11 +6,12 @@ import {
   Send,
   type LucideIcon,
 } from "lucide-react";
-import { type KeyboardEvent } from "react";
+import { type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export type PostCardProps = {
   className?: string;
+  actions?: ReactNode;
   authorName: string;
   username: string;
   time: string;
@@ -71,6 +72,7 @@ function ActionButton({
 
 export function PostCard({
   className,
+  actions,
   authorName,
   username,
   time,
@@ -120,7 +122,7 @@ export function PostCard({
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {avatarUrl ? (
             // Arbitrary remote/local avatars are not in next.config remotePatterns.
@@ -149,6 +151,7 @@ export function PostCard({
             </p>
           </div>
         </div>
+        {actions}
       </div>
 
       <div className="mt-3 flex flex-col gap-3">

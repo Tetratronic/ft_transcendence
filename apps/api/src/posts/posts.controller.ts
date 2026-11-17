@@ -33,7 +33,7 @@ export class PostsController {
     @UseGuards(JwtAuthGuard)
     @Delete(':id')
     remove(@Req() req: any, @Param('id') id: string) {
-        return this.postsService.remove(req.user.sub, id);
+        return this.postsService.remove(req.user.sub, id, req.user.role);
     }
 
     @UseGuards(JwtAuthGuard)

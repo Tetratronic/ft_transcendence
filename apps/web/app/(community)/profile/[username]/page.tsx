@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { API_URL } from '@/lib/api'
+import { useCurrentUser } from '@/hooks/use-current-user'
+import { BanUserButton } from '@/components/moderation/ban-user-button'
 
 /* ------------------------------------------------------------------ */
 /* 1. PUT YOUR ENDPOINT HERE                                           */
@@ -25,6 +27,7 @@ type Level = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT'
 type LinkKey = 'github' | 'twitter' | 'linkedin' | 'website' | 'blog' | 'discord' | 'hackthebox' | 'tryhackme' | 'ctftime'
 
 type Profile = {
+  userId: string | null
   imageUrl: string | null
   name: string | null
   lastName: string | null
@@ -69,6 +72,7 @@ const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => ty
 function normalize(data: Record<string, unknown>): Profile {
   const level = str(data.level)
   return {
+    userId: str(data.id_user),
     imageUrl: str(data.imageUrl),
     name: str(data.name),
     lastName: str(data.lastName),
@@ -167,6 +171,7 @@ function Message({ title, description }: { title: string; description: string })
 /* 5. Page: /profile/[username]                                        */
 /* ------------------------------------------------------------------ */
 export default function ProfilePage() {
+  const { user: currentUser } = useCurrentUser()
   // No props: the username comes from the URL segment [username]
   const params = useParams<{ username: string }>()
   const raw = params.username
@@ -236,6 +241,7 @@ export default function ProfilePage() {
                 {profile.level && <Badge>{LEVEL_LABELS[profile.level]}</Badge>}
               </div>
               <p className="text-sm text-muted-foreground">@{username}</p>
+              {profile.userId && <BanUserButton userId={profile.userId} actor={currentUser} />}
               {profile.headline && <p className="text-muted-foreground">{profile.headline}</p>}
             </div>
 
