@@ -61,7 +61,17 @@ export interface ChatUnreadSummary {
 }
 
 export type ChatMessagePayload = Prisma.MessageGetPayload<{
-  include: {
+  select: {
+    id: true;
+    conversationId: true;
+    senderId: true;
+    content: true;
+    type: true;
+    createdAt: true;
+    updatedAt: true;
+    deletedAt: true;
+    replyToMessageId: true;
+    clientMessageId: true;
     sender: {
       select: {
         id: true;
@@ -84,10 +94,8 @@ export interface ChatClientEventPayloads {
   [ChatClientEvent.MessageSend]: {
     conversationId: string;
     content?: string;
-    type?: MessageType;
     replyToMessageId?: string;
     clientMessageId?: string;
-    metadata?: Record<string, unknown>;
   };
   [ChatClientEvent.ConversationRead]: {
     conversationId: string;
