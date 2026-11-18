@@ -44,7 +44,7 @@ export default function TeamProfile({
   // 2) what can this person see?
   const canPost = role === "admin" || role === "member"
   const canSeeRequests = role === "admin" && team.status // status true = team is open
-
+  // const statusUser: 
   return (
     <div className="mx-auto w-[90%] max-w-5xl space-y-4 py-10">
       <Link
@@ -93,7 +93,7 @@ export default function TeamProfile({
       </div>
         {canPost && (
              
-                <TeamPosts teamId={team.id}/>
+                <TeamPosts teamId={team.id} viewerRole={role}/>
               
             )}
     </div>

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-// adjust these imports to your project
-import { PostCard } from "@/components/ui/post-card";
+import { PostCard } from "@/components/ui/teamPostCard";
 import { API_URL } from "@/lib/api";
 import { relativeTime } from "@/lib/posts-api";
+import type { ViewerRole } from "../_lib/types";
 
 const PAGE_SIZE = 10;
 
@@ -28,12 +28,20 @@ type TeamPost = {
 
 type Page = { items: TeamPost[]; page: number; total: number; totalPages: number };
 
-export default function TeamPosts({ teamId }: { teamId: string }) {
+type Props = {
+  teamId: string;
+  viewerRole: ViewerRole; // "admin" (owner/admin) | "member" | "visitor"
+};
+
+export default function TeamPosts({ teamId, viewerRole }: Props) {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Only team admins/owner can edit or delete any post in the team.
+  const canManage = viewerRole === "admin";
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,7 +52,13 @@ export default function TeamPosts({ teamId }: { teamId: string }) {
         { credentials: "include" },
       );
       if (!res.ok) throw new Error(`Failed to load posts (${res.status})`);
-      setData(await res.json());
+      const json: Page = await res.json();
+      // If we deleted the last post on this page, step back one page.
+      if (json.items.length === 0 && page > 1) {
+        setPage((n) => n - 1);
+        return;
+      }
+      setData(json);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -54,6 +68,26 @@ export default function TeamPosts({ teamId }: { teamId: string }) {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setPage(1); }, [teamId]);
+
+  async function handleDelete(postId: string) {
+    if (!canManage) return;
+    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    try {
+      const res = await fetch(`${API_URL}/posts/${encodeURIComponent(postId)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error(`Failed to delete post (${res.status})`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete post");
+    }
+  }
+
+  function handleEdit(postId: string) {
+    if (!canManage) return;
+    router.push(`/dashboard/posts/${encodeURIComponent(postId)}/edit`); // adjust to your edit route
+  }
 
   if (error) return <p className="text-red-500">{error}</p>;
   if (!data && loading) return <p>Loading posts…</p>;
@@ -83,9 +117,12 @@ export default function TeamPosts({ teamId }: { teamId: string }) {
               commentCount={post.commentCount}
               liked={post.likedByMe}
               clampContent
-              isOwner={false}
-              onLike={() => router.push(`/post/${post.id}`)}      // replace with your like handler
-              onComment={() => router.push(`/post/${post.id}#comments`)}
+              canManage={canManage}
+              onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
+              onEdit={canManage ? () => handleEdit(post.id) : undefined}
+              onDelete={canManage ? () => void handleDelete(post.id) : undefined}
+              onLike={() => router.push(`/dashboard/posts/${post.id}`)} // replace with your like handler
+              onComment={() => router.push(`/dashboard/posts/${post.id}#comments`)}
               onViewProfile={p ? () => router.push(`/profile/${p.id}`) : undefined}
             />
           </div>
