@@ -1,223 +1,420 @@
-'use client'
+"use client";
 
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import { Loader2, MapPin, Search, Trophy, Users } from 'lucide-react'
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, LoaderCircle, Search } from "lucide-react";
+import { PostCard } from "@/components/ui/post-card";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { API_URL } from "@/lib/api";
+import {
+  deletePost,
+  getCategories,
+  likePost,
+  relativeTime,
+  unlikePost,
+  type Category,
+  type Post,
+} from "@/lib/posts-api";
+import {
+  searchPosts,
+  type SearchResponse,
+  type SearchSort,
+  type SearchSource,
+} from "@/lib/search-api";
 
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
-import { API_URL } from '@/lib/api'
-import { findAll } from '@/lib/users'
+const SORTS: { label: string; value: SearchSort }[] = [
+  { label: "Newest", value: "newest" },
+  { label: "Oldest", value: "oldest" },
+  { label: "Most liked", value: "liked" },
+  { label: "Most commented", value: "commented" },
+];
 
-/* ------------------------------------------------------------------ */
-/* 1. PUT YOUR ENDPOINT HERE                                           */
-/* ------------------------------------------------------------------ */
-// GET {USERS_URL}          -> all users
-// GET {USERS_URL}?q=zel    -> users matching "zel"
-// Returns an array of users (or { users: [...] } / { data: [...] }).
-const USERS_URL = `${API_URL}/profile/search`
-const FINDALL = `${API_URL}/profile/all`
-const DEBOUNCE_MS = 300
+const SOURCES: { label: string; value: SearchSource }[] = [
+  { label: "All posts", value: "all" },
+  { label: "From people", value: "user" },
+  { label: "From teams", value: "team" },
+];
 
-/* ------------------------------------------------------------------ */
-/* 2. Types                                                            */
-/* ------------------------------------------------------------------ */
-type User = {
-  id: string
-  email?: string
-  name: string
-  lastName?: string | null
-  displayName?: string | null
-  imageUrl?: string | null
-  headline?: string | null
-  team?: string | null
-  country?: string | null
-  rank?: number | null
-}
-
-function toUsers(json: unknown): User[] {
-  if (Array.isArray(json)) return json as User[]
-  if (json && typeof json === 'object') {
-    const obj = json as { users?: unknown; data?: unknown }
-    if (Array.isArray(obj.users)) return obj.users as User[]
-    if (Array.isArray(obj.data)) return obj.data as User[]
-  }
-  return []
-}
-
-const fullName = (u: User) =>
-  u.displayName || [u.name, u.lastName].filter(Boolean).join(' ') || 'Unnamed member'
-
-const initialsOf = (u: User) =>
-  `${u.name?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase() || '?'
-
-/* ------------------------------------------------------------------ */
-/* 3. Pieces                                                           */
-/* ------------------------------------------------------------------ */
-function UserCard({ user }: { user: User }) {
-  return (
-    <Link href={`/profile/${encodeURIComponent(user.id)}`} className="group block focus-visible:outline-none">
-      <Card className="h-full transition-colors group-hover:bg-accent group-focus-visible:ring-2 group-focus-visible:ring-ring">
-        <CardHeader className="flex-row items-center gap-4 space-y-0">
-          <Avatar className="size-12">
-            <AvatarImage
-              src={user.imageUrl ? `${API_URL}/avatar/${user.imageUrl}` : undefined}
-              alt=""
-            />
-            <AvatarFallback>{initialsOf(user)}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <CardTitle className="truncate text-base">{fullName(user)}</CardTitle>
-            <CardDescription className="truncate">@{user.name}</CardDescription>
-          </div>
-        </CardHeader>
-
-        {(user.headline || user.team || user.country || user.rank != null) && (
-          <CardContent className="space-y-3">
-            {user.headline && <p className="line-clamp-2 text-sm text-muted-foreground">{user.headline}</p>}
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {user.team && (
-                <Badge variant="secondary" className="gap-1">
-                  <Users className="size-3" />
-                  {user.team}
-                </Badge>
-              )}
-              {user.country && (
-                <Badge variant="outline" className="gap-1">
-                  <MapPin className="size-3" />
-                  {user.country}
-                </Badge>
-              )}
-              {user.rank != null && (
-                <Badge variant="outline" className="gap-1">
-                  <Trophy className="size-3" />
-                  Rank #{user.rank}
-                </Badge>
-              )}
-            </div>
-          </CardContent>
-        )}
-      </Card>
-    </Link>
-  )
-}
-
-function GridSkeleton() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Skeleton key={i} className="h-28 w-full" />
-      ))}
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* 4. Page                                                             */
-/* ------------------------------------------------------------------ */
 export default function SearchPage() {
-  const [query, setQuery] = useState('')
-  const [users, setUsers] = useState<User[]>([])
-  const [loading, setLoading] = useState(true)
-  const [failed, setFailed] = useState(false)
+  const router = useRouter();
+  const { user: currentUser } = useCurrentUser();
 
-  // Fetch whenever the search text changes (debounced).
-  // Empty search -> no ?q= -> the backend returns every user.
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [source, setSource] = useState<SearchSource>("all");
+  const [sort, setSort] = useState<SearchSort>("newest");
+  const [hasImage, setHasImage] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [result, setResult] = useState<SearchResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [likeError, setLikeError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   useEffect(() => {
-    const controller = new AbortController()
-    const q = query.trim()
+    const controller = new AbortController();
 
-    const timer = setTimeout(async () => {
-      setLoading(true)
-      setFailed(false)
-      try {
-        const url = q ? `${USERS_URL}?name=${encodeURIComponent(q)}` : FINDALL
-      
-        const res = await fetch(url, { credentials: 'include', signal: controller.signal })
-       
-        if (!res.ok) throw new Error()
-        setUsers(toUsers(await res.json()))
-        setLoading(false)
-      } catch (err) {
-        if ((err as Error).name === 'AbortError') return // a newer request replaced this one
-        setFailed(true)
-        setUsers([])
-        setLoading(false)
-      }
-    }, q ? DEBOUNCE_MS : 0)
+    getCategories(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setCategories(data);
+      })
+      .catch(() => undefined);
 
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+      setPage(1);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    setLikeError(null);
+
+    searchPosts({
+      q: debouncedQuery,
+      page,
+      category,
+      source,
+      sort,
+      hasImage,
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!controller.signal.aborted) setResult(response);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setResult(null);
+        setError(err instanceof Error ? err.message : "Could not search posts.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [debouncedQuery, category, source, sort, hasImage, page, attempt]);
+
+  async function handleLike(post: Post) {
+    const wasLiked = post.likedByMe;
+    setLikeError(null);
+    setResult((current) =>
+      current
+        ? {
+            ...current,
+            data: current.data.map((item) =>
+              item.id === post.id
+                ? {
+                    ...item,
+                    likedByMe: !wasLiked,
+                    likeCount: item.likeCount + (wasLiked ? -1 : 1),
+                  }
+                : item,
+            ),
+          }
+        : current,
+    );
+
+    try {
+      const response = wasLiked
+        ? await unlikePost(post.id)
+        : await likePost(post.id);
+
+      setResult((current) =>
+        current
+          ? {
+              ...current,
+              data: current.data.map((item) =>
+                item.id === post.id
+                  ? {
+                      ...item,
+                      likedByMe: response.liked,
+                      likeCount: response.likeCount,
+                    }
+                  : item,
+              ),
+            }
+          : current,
+      );
+    } catch (err: unknown) {
+      setResult((current) =>
+        current
+          ? {
+              ...current,
+              data: current.data.map((item) =>
+                item.id === post.id
+                  ? { ...item, likedByMe: wasLiked, likeCount: post.likeCount }
+                  : item,
+              ),
+            }
+          : current,
+      );
+      setLikeError(
+        err instanceof Error ? err.message : "Could not update like.",
+      );
     }
-  }, [query])
+  }
 
-  const q = query.trim()
+  function handleShare(post: Post) {
+    const url = `${window.location.origin}/dashboard/posts/${post.id}`;
+    if (navigator.clipboard) void navigator.clipboard.writeText(url);
+  }
+
+  async function handleDelete(post: Post) {
+    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+
+    setActionError(null);
+    try {
+      await deletePost(post.id);
+      setResult((current) =>
+        current
+          ? {
+              ...current,
+              data: current.data.filter((item) => item.id !== post.id),
+              total: Math.max(0, current.total - 1),
+            }
+          : current,
+      );
+      if (result && result.data.length === 1 && page > 1) setPage(page - 1);
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not delete this post.",
+      );
+    }
+  }
+
+  const posts = result?.data ?? [];
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-10">
-      <header className="mb-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Find members</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Search by display name or handle.</p>
-      </header>
+    <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
+      <div className="sticky top-16 z-20 border-b border-post-border bg-post-bg/85 px-4 py-3 backdrop-blur-md">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-post-dim"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            role="searchbox"
+            aria-label="Search posts"
+            placeholder="Search posts, people or teams"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-10 w-full rounded-full border border-post-border bg-post-card pl-9 pr-10 text-[15px] text-post-text outline-none placeholder:text-post-dim focus:border-post-blue"
+          />
+          {loading && (
+            <LoaderCircle
+              className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-post-dim"
+              aria-hidden="true"
+            />
+          )}
+        </div>
 
-      <div className="relative mb-8">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          role="searchbox"
-          aria-label="Search members"
-          placeholder="Search for a name or handle"
-          autoComplete="off"
-          autoFocus
-          className="pl-9 pr-9"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {loading && users.length > 0 && (
-          <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <select
+            value={category}
+            onChange={(event) => {
+              setCategory(event.target.value);
+              setPage(1);
+            }}
+            aria-label="Category"
+            className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
+          >
+            <option value="">All categories</option>
+            {categories.map((item) => (
+              <option key={item.id} value={item.slug}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={source}
+            onChange={(event) => {
+              setSource(event.target.value as SearchSource);
+              setPage(1);
+            }}
+            aria-label="Source"
+            className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
+          >
+            {SOURCES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value as SearchSort);
+              setPage(1);
+            }}
+            aria-label="Sort by"
+            className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
+          >
+            {SORTS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+
+          <label className="inline-flex h-9 items-center gap-2 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text">
+            <input
+              type="checkbox"
+              checked={hasImage}
+              onChange={(event) => {
+                setHasImage(event.target.checked);
+                setPage(1);
+              }}
+              className="size-4 accent-post-blue"
+            />
+            With image
+          </label>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between border-b border-post-border px-4 py-3">
+        <h1 className="text-[15px] font-bold text-post-text">Search results</h1>
+        {result && !loading && (
+          <p className="text-sm text-post-dim">
+            {result.total} {result.total === 1 ? "post" : "posts"}
+          </p>
         )}
       </div>
 
-      {loading && users.length === 0 && <GridSkeleton />}
-
-      {failed && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Could not load members</CardTitle>
-            <CardDescription>Check your connection and try typing again.</CardDescription>
-          </CardHeader>
-        </Card>
+      {(likeError || actionError) && (
+        <p className="border-b border-post-border px-4 py-2 text-sm text-red-500">
+          {likeError ?? actionError}
+        </p>
       )}
 
-      {!loading && !failed && users.length === 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{q ? `No members found for “${q}”` : 'No members yet'}</CardTitle>
-            <CardDescription>
-              {q ? 'Check the spelling, or try a shorter part of the name.' : 'Members will show up here once they join.'}
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      )}
+      {loading ? (
+        <div className="flex flex-col gap-3 p-4">
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className="h-44 animate-pulse rounded-3xl bg-post-card"
+            />
+          ))}
+        </div>
+      ) : error ? (
+        <div className="flex flex-col items-center gap-3 p-10 text-center">
+          <p className="text-sm text-post-dim">{error}</p>
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="rounded-full bg-post-blue px-4 py-1.5 text-sm font-bold text-post-white"
+          >
+            Retry
+          </button>
+        </div>
+      ) : posts.length === 0 ? (
+        <p className="p-10 text-center text-sm text-post-dim">
+          {debouncedQuery
+            ? `No posts found for "${debouncedQuery}".`
+            : "No posts match these filters."}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 p-4">
+            {posts.map((post) => {
+              const profile = post.author.profile;
+              const authorName =
+                [profile?.name, profile?.lastName].filter(Boolean).join(" ") ||
+                post.author.username;
+              const avatarUrl = profile?.imageUrl
+                ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
+                : undefined;
+              const profileId = profile?.id;
+              const team = post.team;
 
-      {!failed && users.length > 0 && (
-        <section aria-label="Search results">
-          <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">
-            {users.length} {users.length === 1 ? 'member' : 'members'} {q ? 'found' : 'in total'}
-          </p>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {users.map((user) => (
-              <li key={user.id ?? user.email ?? user.name}>
-                <UserCard user={user} />
-              </li>
-            ))}
-          </ul>
-        </section>
+              return (
+                <PostCard
+                  key={post.id}
+                  authorName={authorName}
+                  username={post.author.username}
+                  avatarUrl={avatarUrl}
+                  time={relativeTime(post.createdAt)}
+                  content={post.content}
+                  category={post.category.name}
+                  team={
+                    team
+                      ? {
+                          name: team.name,
+                          slug: team.slug,
+                          imageUrl: team.imageUrl,
+                        }
+                      : null
+                  }
+                  onOpenTeam={
+                    team
+                      ? () =>
+                          router.push(`/team/${encodeURIComponent(team.slug)}`)
+                      : undefined
+                  }
+                  imageUrl={
+                    post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
+                  }
+                  likeCount={post.likeCount}
+                  commentCount={post.commentCount}
+                  liked={post.likedByMe}
+                  onLike={() => void handleLike(post)}
+                  onComment={() => router.push(`/dashboard/posts/${post.id}`)}
+                  onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
+                  onViewProfile={
+                    profileId
+                      ? () => router.push(`/profile/${profileId}`)
+                      : undefined
+                  }
+                  onShare={() => handleShare(post)}
+                  isOwner={currentUser?.id === post.authorId}
+                  onDelete={() => void handleDelete(post)}
+                />
+              );
+            })}
+          </div>
+
+          {result && result.totalPages > 1 && (
+            <div className="flex items-center justify-center gap-3 border-t border-post-border px-4 py-4">
+              <button
+                type="button"
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+                disabled={page <= 1}
+                className="inline-flex items-center gap-1 rounded-full border border-post-border px-3 py-1.5 text-sm font-bold text-post-text transition-colors hover:bg-post-hover disabled:opacity-40"
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+                Previous
+              </button>
+              <span className="text-sm text-post-dim">
+                Page {result.page} of {result.totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((value) => value + 1)}
+                disabled={!result.hasMore}
+                className="inline-flex items-center gap-1 rounded-full border border-post-border px-3 py-1.5 text-sm font-bold text-post-text transition-colors hover:bg-post-hover disabled:opacity-40"
+              >
+                Next
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </>
       )}
-    </main>
-  )
+    </div>
+  );
 }
