@@ -80,4 +80,74 @@ export function ConversationList({
     );
   }
 
+
+  return (
+    <div className="pb-3">
+      {refreshError && (
+        <Alert variant="destructive" className="mx-3 my-2">
+          <AlertDescription>{refreshError}</AlertDescription>
+        </Alert>
+      )}
+      <ul className="space-y-1 px-2">
+        {conversations.map((conversation) => {
+          const participant = conversation.participant;
+          const name = userName(participant);
+          const preview = conversation.lastMessage?.content ?? (
+            conversation.lastMessage ? "Message deleted" : "No messages yet"
+          );
+          const selected = conversation.conversationId === selectedId;
+
+          return (
+            <li key={conversation.conversationId}>
+              <button
+                type="button"
+                disabled={isSending}
+                aria-current={selected ? "true" : undefined}
+                onClick={() => onSelect(conversation)}
+                className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-current:bg-muted"
+              >
+                <Avatar className="size-11">
+                  {participant?.profile?.imageUrl && (
+                    <AvatarImage src={participant.profile.imageUrl} alt="" />
+                  )}
+                  <AvatarFallback>{initials(name)}</AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-medium">{name}</span>
+                    <time className="shrink-0 text-[11px] text-muted-foreground">
+                      {formatTime(conversation.lastMessageAt)}
+                    </time>
+                  </span>
+                  <span className="mt-1 flex items-center justify-between gap-2">
+                    <span className="truncate text-xs text-muted-foreground">{preview}</span>
+                    {conversation.unreadCount > 0 && (
+                      <Badge variant="default" className="min-w-5 justify-center px-1.5">
+                        {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
+                      </Badge>
+                    )}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {hasMore && nextCursor && (
+        <div className="px-3 pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full"
+            disabled={loadingMore || isSending}
+            onClick={onLoadMore}
+          >
+            {loadingMore && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+            Load more conversations
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 }
