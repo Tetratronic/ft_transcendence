@@ -67,7 +67,7 @@ export default function CountrySelect({
       <Label htmlFor={id}>{label}</Label>
 
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+        <PopoverTrigger >
           <Button
             id={id}
             type="button"

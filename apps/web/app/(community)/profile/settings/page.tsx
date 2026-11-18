@@ -14,14 +14,20 @@ import { API_URL } from '@/lib/api'
 import { BIO_MAX, LEVELS, LINKS, type Level } from './config'
 import { Field, TagInput, TextField } from './form-parts'
 import { useProfileForm } from './use-profile-form'
+import DangerZone from './DrangerZone'
 
+// List of IANA timezones supported by the browser (not in every TypeScript version, hence the cast).
+function getTimezones(): string[] {
+  const intl = Intl as unknown as { supportedValuesOf?: (key: string | null) => string[] }
+  return intl.supportedValuesOf?.('timeZone') ?? []
+}
 
 export default function SettingsPage() {
   const {
     form, set, discard,
     errors, errorCount, hasErrors,
     dirty, loading, saving, uploading,
-    save, uploadPhoto,
+    save, uploadPhoto, user
   } = useProfileForm()
 
   const fileInput = useRef<HTMLInputElement>(null)
@@ -146,6 +152,24 @@ export default function SettingsPage() {
                 id="country" label="Country" autoComplete="country-name" placeholder="Morocco"
                 value={form.country} onChange={(v) => set('country', v)} error={errors.country}
               />
+
+              <Field id="timezone" label="Timezone" error={errors.timezone}>
+                <div className="flex gap-2">
+                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v ?? '')}>
+                    <SelectTrigger id="timezone" className="w-full" aria-invalid={!!errors.timezone}>
+                      <SelectValue placeholder="Select a timezone" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {timezones.map((tz) => (
+                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" onClick={detectTimezone}>
+                    Detect
+                  </Button>
+                </div>
+              </Field>
             </div>
           </CardContent>
         </Card>
@@ -230,6 +254,9 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
+          <div>
+            <DangerZone Profile={user}/>
+          </div>
       </form>
     </main>
   )

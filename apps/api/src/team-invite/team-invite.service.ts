@@ -24,7 +24,7 @@ export class TeamInviteService {
   }
 
   async create(teamId: string, userId: string, actorId: string) {
-    console.log(teamId, userId, actorId);
+   
     const team = await this.prisma.teams.findUnique({ where: { id: teamId } });
     if (!team) throw new NotFoundException('Team not found');
 
