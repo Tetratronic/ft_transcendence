@@ -13,6 +13,7 @@ import { PostsModule } from './posts/posts.module';
 import { FeedModule } from './feed/feed.module';
 import { AvatarModule } from './avatar/avatar.module';
 import { CtfModule } from './ctf/ctf.module';
+import { SearchModule } from './search/search.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { LikeModule } from './likes/likes.module';
@@ -22,6 +23,7 @@ import { TeamInviteModule } from './team-invite/team-invite.module';
 import { TeamJoinModule } from './team-join/team-join.module';
 import { MailService } from './mail/mail.service';
 import { MailModule } from './mail/mail.module';
+import { ChatModule } from './chat/chat.module';
 
 
 @Module({
@@ -39,11 +41,13 @@ import { MailModule } from './mail/mail.module';
     FeedModule,
     AvatarModule,
     CtfModule,
+    SearchModule,
     LikeModule,
     CommentsModule,
     MetricsModule,
     TeamInviteModule,
     TeamJoinModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [

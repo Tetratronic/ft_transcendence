@@ -15,4 +15,8 @@ export class CreatePostDto {
 
     @IsString() @IsNotEmpty()
     categoryId!: string;
+
+    @IsOptional()
+    @IsString()
+    teamId?: string;
 }

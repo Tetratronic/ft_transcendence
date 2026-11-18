@@ -9,6 +9,7 @@ const CATEGORIES = [
   { name: "News", slug: "news", description: "Cybersecurity news, vulnerabilities, and advisories" },
   { name: "Learning", slug: "learning", description: "Courses, books, videos, repos, and tools" },
   { name: "General", slug: "general", description: "Everything that doesn't fit elsewhere" },
+  { name: "Team", slug: "team", description: "Posts published by a CTF team" },
 ];
 
 const USERS = [
