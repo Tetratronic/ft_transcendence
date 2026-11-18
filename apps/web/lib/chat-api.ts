@@ -84,3 +84,74 @@ async function getErrorMessage(response: Response): Promise<string> {
 
   return `Chat request failed (${response.status})`;
 }
+
+async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await apiFetch(path, options);
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response));
+  }
+  return response.json() as Promise<T>;
+}
+
+function listQuery(limit: number, cursor?: string | null) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (cursor) params.set("cursor", cursor);
+  return params.toString();
+}
+
+export function listChatConversations(
+  cursor?: string | null,
+  signal?: AbortSignal,
+): Promise<ChatConversationPage> {
+  return requestJson(`/chat/conversations?${listQuery(30, cursor)}`, { signal });
+}
+
+export function createDirectConversation(
+  otherUserId: string,
+): Promise<{ id: string }> {
+  return requestJson("/chat/conversations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ otherUserId }),
+  });
+}
+
+export function getChatMessages(
+  conversationId: string,
+  cursor?: string | null,
+  signal?: AbortSignal,
+): Promise<ChatMessagePage> {
+  return requestJson(
+    `/chat/conversations/${encodeURIComponent(conversationId)}/messages?${listQuery(30, cursor)}`,
+    { signal },
+  );
+}
+
+export function sendChatMessage(
+  conversationId: string,
+  content: string,
+  clientMessageId: string,
+  signal?: AbortSignal,
+): Promise<ChatMessage> {
+  return requestJson(`/chat/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content, clientMessageId }),
+    signal,
+  });
+}
+
+export function markChatConversationRead(
+  conversationId: string,
+  lastReadMessageId?: string,
+  signal?: AbortSignal,
+): Promise<ChatReadState> {
+  return requestJson(`/chat/conversations/${encodeURIComponent(conversationId)}/read`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(
+      lastReadMessageId ? { lastReadMessageId } : {},
+    ),
+    signal,
+  });
+}
