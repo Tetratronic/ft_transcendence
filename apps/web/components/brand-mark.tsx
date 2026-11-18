@@ -9,7 +9,7 @@ export function BrandMark({
   return (
     <Link
       href="/"
-      aria-label="Transcendence home"
+      aria-label="Ring Zero home"
       className="group inline-flex shrink-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
       <span
@@ -22,7 +22,7 @@ export function BrandMark({
       {!compact && (
         <span className="flex flex-col">
           <span className="text-lg leading-tight font-bold tracking-tight">
-            transcendence<span className="text-primary">.</span>
+            Ring Zero<span className="text-primary">.</span>
           </span>
           <span className="mt-1 text-xs font-medium tracking-wide text-muted-foreground">
             Security community

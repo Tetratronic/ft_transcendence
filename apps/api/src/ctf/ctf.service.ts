@@ -85,7 +85,7 @@ export class CtfService {
     });
 
     const response = await fetch(`${CTFTIME_EVENTS_URL}?${params}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'CyberHub/1.0 (ft_transcendence)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'RingZero/1.0 (Ring Zero)' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) throw new Error(`CTFtime responded with HTTP ${response.status}`);

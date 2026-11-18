@@ -11,7 +11,6 @@ import {
 
 import Image from "next/image";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {BorderBeam} from "@/components/ui/border-beam";
@@ -24,7 +23,7 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-const BRAND = "ft_transcendence";
+const BRAND = "Ring Zero";
 
 const ROUTES = {
   login: "/login",
@@ -34,24 +33,6 @@ const ROUTES = {
 };
 
 const CATEGORIES = ["web", "pwn", "crypto", "rev", "forensics", "osint"];
-
-const FEED_PREVIEW = [
-  {
-    handle: "null_byte",
-    tag: "pwn",
-    text: "Finally landed ret2libc on heap-house. Writeup drops tonight.",
-  },
-  {
-    handle: "r0gue",
-    tag: "team",
-    text: "Need a crypto player for this weekend's CTF. DMs open.",
-  },
-  {
-    handle: "ghost",
-    tag: "web",
-    text: "PSA: never trust the alg field in a JWT header.",
-  },
-];
 
 type Feature = {
   icon: LucideIcon;
@@ -108,7 +89,7 @@ export default function LandingPage() {
       {/* Keep the decoration behind the content and out of hit testing. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
         <Image
-          src="/images/m.jpg"
+          src="/images/photo-1649061658110-b239d2cd1a51.avif"
           alt=""
           fill
           priority
@@ -171,8 +152,8 @@ function SiteHeader() {
 
 function Hero() {
   return (
-    <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-2">
-      <div className="space-y-8">
+    <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 md:py-28">
+      <div className="space-y-8 rounded-2xl border border-border/40 bg-background/70 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
         <Badge
           variant="outline"
           className="gap-2 border-primary/40 bg-background/40 font-mono text-xs backdrop-blur"
@@ -205,7 +186,7 @@ function Hero() {
               duration={6}
               size={50}
               borderWidth={3}
-              className="from-transparent via-green-800 to-transparent"
+              className="from-transparent via-primary to-transparent"
             />
           </Link>
           <Link
@@ -231,63 +212,7 @@ function Hero() {
           ))}
         </div>
       </div>
-
-      <TerminalFeed />
     </section>
-  );
-}
-
-function TerminalFeed() {
-  return (
-    <div className="relative">
-      <div
-        aria-hidden
-        className="absolute -inset-4 rounded-2xl bg-primary/10 blur-2xl"
-      />
-      <Card className="relative gap-0 overflow-hidden border-border/60 bg-card/70 py-0 shadow-2xl backdrop-blur-md transition-transform duration-300 lg:rotate-1 lg:hover:rotate-0">
-        <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3">
-          <span className="size-2.5 rounded-full bg-red-500/80" />
-          <span className="size-2.5 rounded-full bg-yellow-500/80" />
-          <span className="size-2.5 rounded-full bg-green-500/80" />
-          <span className="ml-2 font-mono text-xs text-muted-foreground">
-            ~/feed — live
-          </span>
-        </div>
-
-        <CardContent className="space-y-5 p-4 font-mono text-sm sm:p-6">
-          <p className="text-muted-foreground">
-            <span className="text-primary">$</span> feed --follow --live
-          </p>
-
-          {FEED_PREVIEW.map((post) => (
-            <div key={post.handle} className="flex gap-3">
-              <Avatar className="size-8">
-                <AvatarFallback className="text-xs">
-                  {post.handle.slice(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-semibold">@{post.handle}</span>
-                  <Badge
-                    variant="outline"
-                    className="px-1.5 py-0 text-[10px] font-normal"
-                  >
-                    {post.tag}
-                  </Badge>
-                </div>
-                <p className="font-sans text-muted-foreground">{post.text}</p>
-              </div>
-            </div>
-          ))}
-
-          <p className="text-muted-foreground">
-            <span className="text-primary">$</span>{" "}
-            <span className="inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-primary" />
-          </p>
-        </CardContent>
-      </Card>
-    </div>
   );
 }
 
@@ -301,7 +226,7 @@ function SectionHeading({
   description: string;
 }) {
   return (
-    <div className="max-w-2xl space-y-3">
+    <div className="max-w-2xl space-y-3 rounded-2xl border border-border/40 bg-background/70 p-5 shadow-xl backdrop-blur-xl sm:p-6">
       <p className="font-mono text-sm text-primary">{eyebrow}</p>
       <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
       <p className="text-muted-foreground">{description}</p>
@@ -356,7 +281,7 @@ function HowItWorks() {
         description="Three steps, no gatekeeping."
       />
 
-      <ol className="mt-10 grid gap-8 md:grid-cols-3">
+      <ol className="mt-10 grid gap-8 rounded-2xl border border-border/40 bg-background/70 p-6 shadow-xl backdrop-blur-xl sm:p-8 md:grid-cols-3">
         {STEPS.map((step, index) => (
           <li
             key={step.title}
