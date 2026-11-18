@@ -22,6 +22,7 @@ import { TeamInviteModule } from './team-invite/team-invite.module';
 import { TeamJoinModule } from './team-join/team-join.module';
 import { MailService } from './mail/mail.service';
 import { MailModule } from './mail/mail.module';
+import { ChatModule } from './chat/chat.module';
 
 
 @Module({
@@ -44,6 +45,7 @@ import { MailModule } from './mail/mail.module';
     MetricsModule,
     TeamInviteModule,
     TeamJoinModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [
