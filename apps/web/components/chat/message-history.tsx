@@ -70,5 +70,88 @@ export function MessageHistory({
     );
   }
 
+  return (
+    <MessageScrollerProvider autoScroll>
+      <MessageScroller className="flex-1">
+        <MessageScrollerViewport
+          role="log"
+          aria-label="Conversation messages"
+          aria-live="polite"
+          className="px-4"
+        >
+          <MessageScrollerContent className="gap-4 py-6">
+            {hasMore && (
+              <div className="flex justify-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={loadingOlder}
+                  onClick={onLoadOlder}
+                >
+                  {loadingOlder && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+                  Load older messages
+                </Button>
+              </div>
+            )}
+            {olderError && (
+              <Alert variant="destructive">
+                <AlertDescription>{olderError}</AlertDescription>
+              </Alert>
+            )}
+            <MessageGroup className="gap-4">
+              {messages.map((message) => {
+                const isMine = message.senderId === currentUserId;
+                const senderName = isMine ? "You" : userName(message.sender);
 
+                return (
+                  <MessageScrollerItem
+                    key={message.id}
+                    messageId={message.id}
+                    scrollAnchor={isMine}
+                  >
+                    <Message align={isMine ? "end" : "start"} className="gap-2">
+                      {!isMine && (
+                        <MessageAvatar>
+                          <Avatar className="size-8">
+                            {message.sender.profile?.imageUrl && (
+                              <AvatarImage src={message.sender.profile.imageUrl} alt="" />
+                            )}
+                            <AvatarFallback>{initials(senderName)}</AvatarFallback>
+                          </Avatar>
+                        </MessageAvatar>
+                      )}
+                      <MessageContent className="max-w-[min(82%,34rem)] gap-1">
+                        <MessageHeader className="gap-2">
+                          <span>{senderName}</span>
+                          <time dateTime={message.createdAt} className="font-normal">
+                            {formatTime(message.createdAt)}
+                          </time>
+                        </MessageHeader>
+                        <Bubble
+                          align={isMine ? "end" : "start"}
+                          variant={isMine ? "default" : "muted"}
+                        >
+                          <BubbleContent>
+                            {message.replyTo && (
+                              <p className="mb-1 border-s-2 border-current/30 ps-2 text-xs opacity-80">
+                                Replying to: {message.replyTo.content ?? "Deleted message"}
+                              </p>
+                            )}
+                            {message.content ?? (
+                              <span className="italic opacity-75">This message was deleted</span>
+                            )}
+                          </BubbleContent>
+                        </Bubble>
+                      </MessageContent>
+                    </Message>
+                  </MessageScrollerItem>
+                );
+              })}
+            </MessageGroup>
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        <MessageScrollerButton />
+      </MessageScroller>
+    </MessageScrollerProvider>
+  );
 }
