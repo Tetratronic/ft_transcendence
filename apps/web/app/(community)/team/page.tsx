@@ -115,12 +115,15 @@ export default function TeamProfile() {
               </p>
             </div>
 
-    <Button  variant="outline" size="lg" className="w-full gap-2 sm:w-auto">
-    <Link href="/team/create">
-      <Plus className="size-4" />
-      Create team
-    </Link>
-  </Button>
+            <Button
+              render={<Link href="/team/create" />}
+              nativeButton={false}
+              size="lg"
+              className="w-full gap-2 sm:w-auto"
+            >
+              <Plus className="size-4" />
+              Create team
+            </Button>
           </div>
         </section>
 
@@ -188,8 +191,12 @@ export default function TeamProfile() {
                   Try another search or create a new team and start building
                   your own cybersecurity community.
                 </p>
-                <Button  variant="outline">
-                  <Link href="/team/create">Create a team</Link>
+                <Button
+                  variant="outline"
+                  render={<Link href="/team/create" />}
+                  nativeButton={false}
+                >
+                  Create a team
                 </Button>
               </CardContent>
             </Card>
