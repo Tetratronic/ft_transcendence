@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { FriendshipStatus, MessageType, Prisma } from '@prisma/client';
+import { FriendshipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { SendMessageDto } from './dto/send-message.dto';
@@ -18,7 +18,17 @@ const directConversationInclude = {
   },
 } satisfies Prisma.ConversationInclude;
 
-const messageSenderInclude = {
+const messageSenderSelect = {
+  id: true,
+  conversationId: true,
+  senderId: true,
+  content: true,
+  type: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+  replyToMessageId: true,
+  clientMessageId: true,
   sender: {
     select: {
       id: true,
@@ -26,7 +36,7 @@ const messageSenderInclude = {
       profile: { select: { name: true, imageUrl: true } },
     },
   },
-} satisfies Prisma.MessageInclude;
+} satisfies Prisma.MessageSelect;
 
 @Injectable()
 export class ChatService {
@@ -273,7 +283,6 @@ export class ChatService {
         updatedAt: true,
         deletedAt: true,
         replyToMessageId: true,
-        metadata: true,
         sender: {
           select: {
             id: true,
@@ -306,7 +315,6 @@ export class ChatService {
       messages: nextMessages.reverse().map((message) => ({
         ...message,
         content: message.deletedAt ? null : message.content,
-        metadata: message.deletedAt ? null : message.metadata,
         replyTo: message.replyTo
           ? {
               ...message.replyTo,
@@ -344,29 +352,26 @@ export class ChatService {
       throw new NotFoundException('Conversation not found.');
     }
 
-    if (conversation.type === 'DIRECT') {
-      const otherParticipant = await this.prisma.conversationParticipant.findFirst({
-        where: {
-          conversationId,
-          userId: { not: userId },
-          leftAt: null,
-        },
-        select: { userId: true },
-      });
-
-      if (!otherParticipant) {
-        throw new ForbiddenException('The other participant is no longer in this conversation.');
-      }
-
-      await this.assertNotBlocked(userId, otherParticipant.userId);
+    if (conversation.type !== 'DIRECT') {
+      throw new ForbiddenException('Only one-to-one conversations are supported.');
     }
 
-    const type = dto.type ?? MessageType.TEXT;
+    const otherParticipant = await this.prisma.conversationParticipant.findFirst({
+      where: {
+        conversationId,
+        userId: { not: userId },
+        leftAt: null,
+      },
+      select: { userId: true },
+    });
+
+    if (!otherParticipant) {
+      throw new ForbiddenException('The other participant is no longer in this conversation.');
+    }
+    await this.assertNotBlocked(userId, otherParticipant.userId);
+
     const content = dto.content?.trim() || null;
 
-    if (type !== MessageType.TEXT) {
-      throw new BadRequestException('Only text messages are supported.');
-    }
     if (!content) {
       throw new BadRequestException('Message content cannot be empty.');
     }
@@ -410,12 +415,10 @@ export class ChatService {
             conversationId,
             senderId: userId,
             content,
-            type,
             replyToMessageId: dto.replyToMessageId ?? null,
             clientMessageId,
-            metadata: (dto.metadata as Prisma.InputJsonValue | undefined) ?? undefined,
           },
-          include: messageSenderInclude,
+          select: messageSenderSelect,
         });
 
         await tx.conversation.updateMany({
@@ -466,7 +469,7 @@ export class ChatService {
           clientMessageId,
         },
       },
-      include: messageSenderInclude,
+      select: messageSenderSelect,
     });
   }
 
