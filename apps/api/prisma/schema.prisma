@@ -13,7 +13,6 @@ enum OAuthProvider {
 
 enum ConversationType {
   DIRECT
-  GROUP
 }
 
 enum ConversationParticipantRole {
@@ -24,9 +23,6 @@ enum ConversationParticipantRole {
 
 enum MessageType {
   TEXT
-  IMAGE
-  FILE
-  SYSTEM
 }
 
 //gender 
