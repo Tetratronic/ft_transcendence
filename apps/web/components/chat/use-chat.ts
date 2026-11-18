@@ -168,4 +168,137 @@ export function useChat(initialConversationState: ConversationListState = "loadi
     clientMessageId.current = null;
     retryContent.current = null;
   }
+
+  async function startConversation(friendship: Friendship) {
+    const conversation = await createDirectConversation(friendship.friend.id);
+    setSelectedFriend(friendship.friend);
+    setMessages([]);
+    setMessageState("loading");
+    setDraft("");
+    setSendError(null);
+    clientMessageId.current = null;
+    retryContent.current = null;
+    setActiveConversationId(conversation.id);
+    void loadConversations({ quiet: true });
+  }
+
+  async function loadOlderMessages() {
+    if (!activeConversationId || !nextMessageCursor || loadingOlder) return;
+    const requestId = ++olderRequestId.current;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const page = await getChatMessages(activeConversationId, nextMessageCursor);
+      if (
+        activeConversationRef.current !== activeConversationId ||
+        requestId !== olderRequestId.current
+      ) return;
+      setMessages((current) => {
+        const existingIds = new Set(current.map((message) => message.id));
+        return [
+          ...page.messages.filter((message) => !existingIds.has(message.id)),
+          ...current,
+        ];
+      });
+      setNextMessageCursor(page.nextCursor);
+      setHasOlderMessages(page.hasMore);
+    } catch (error) {
+      if (
+        activeConversationRef.current === activeConversationId &&
+        requestId === olderRequestId.current
+      ) {
+        setOlderError(getErrorMessage(error));
+      }
+    } finally {
+      if (requestId === olderRequestId.current) setLoadingOlder(false);
+    }
+  }
+
+  async function sendMessage() {
+    if (!activeConversationId || sending) return;
+    const content = draft.trim();
+    if (!content || content.length > 5000) return;
+
+    const conversationId = activeConversationId;
+    if (clientMessageId.current && retryContent.current !== content) {
+      clientMessageId.current = null;
+    }
+    const requestId = clientMessageId.current ?? crypto.randomUUID();
+    clientMessageId.current = requestId;
+    retryContent.current = content;
+    setSending(true);
+    setSendError(null);
+
+    try {
+      const message = await sendChatMessage(conversationId, content, requestId);
+      if (activeConversationRef.current === conversationId) {
+        setMessages((current) => current.some((existing) => existing.id === message.id)
+          ? current
+          : [...current, message]);
+        setDraft("");
+        clientMessageId.current = null;
+        retryContent.current = null;
+      }
+      setConversations((current) => current.map((conversation) =>
+        conversation.conversationId === conversationId
+          ? {
+              ...conversation,
+              lastMessageAt: message.createdAt,
+              updatedAt: message.updatedAt,
+              lastMessage: {
+                id: message.id,
+                content: message.content,
+                type: message.type,
+                createdAt: message.createdAt,
+                senderId: message.senderId,
+                sender: { id: message.sender.id, username: message.sender.username },
+              },
+            }
+          : conversation,
+      ));
+      void loadConversations({ quiet: true });
+    } catch (error) {
+      setSendError(getErrorMessage(error));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function updateDraft(value: string) {
+    if (clientMessageId.current && value.trim() !== retryContent.current) {
+      clientMessageId.current = null;
+      retryContent.current = null;
+    }
+    setDraft(value);
+  }
+
+  return {
+    conversations,
+    listState,
+    listError,
+    refreshError,
+    nextConversationCursor,
+    hasMoreConversations,
+    loadingMoreConversations,
+    activeConversationId,
+    threadParticipant,
+    messages,
+    messageState,
+    messageError,
+    readError,
+    hasOlderMessages,
+    loadingOlder,
+    olderError,
+    draft,
+    sendError,
+    sending,
+    loadConversations,
+    loadMessages,
+    selectConversation,
+    closeConversation,
+    startConversation,
+    loadOlderMessages,
+    sendMessage,
+    updateDraft,
+  };
 }
