@@ -77,5 +77,91 @@ export function NewChatSheet({
     }
   }
 
-
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="dark app-theme w-96! max-w-[calc(100vw-1rem)] gap-0 p-0">
+        <SheetHeader className="border-b border-border/60">
+          <SheetTitle>Start a conversation</SheetTitle>
+          <SheetDescription>Choose a friend to open a direct chat.</SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <Input
+            type="search"
+            aria-label="Search friends"
+            placeholder="Search friends"
+            className="mb-4"
+            value={friendSearch}
+            onChange={(event) => setFriendSearch(event.currentTarget.value)}
+          />
+          {createError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{createError}</AlertDescription>
+            </Alert>
+          )}
+          {friendsState === "loading" && (
+            <div role="status" aria-label="Loading friends" className="space-y-4">
+              {[0, 1, 2].map((item) => (
+                <div key={item} className="flex items-center gap-3">
+                  <Skeleton className="size-10 rounded-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                </div>
+              ))}
+            </div>
+          )}
+          {friendsState === "error" && (
+            <Alert variant="destructive">
+              <AlertDescription>{friendsError}</AlertDescription>
+            </Alert>
+          )}
+          {friendsState === "ready" && filteredFriends.length === 0 && (
+            <Empty className="min-h-48 border-0">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><MessagesSquare aria-hidden="true" /></EmptyMedia>
+                <EmptyTitle>{friends.length ? "No friends match" : "No friends yet"}</EmptyTitle>
+                <EmptyDescription>
+                  {friends.length
+                    ? "Try another name."
+                    : "Add friends before starting a conversation."}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+          {friendsState === "ready" && filteredFriends.length > 0 && (
+            <ul className="space-y-1">
+              {filteredFriends.map((friendship) => {
+                const name = friendDisplayName(friendship.friend);
+                const creating = creatingFriendId === friendship.friend.id;
+                return (
+                  <li key={friendship.friendshipId}>
+                    <button
+                      type="button"
+                      disabled={creatingFriendId !== null}
+                      onClick={() => void startConversation(friendship)}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                    >
+                      <Avatar className="size-10">
+                        {friendship.friend.profile?.imageUrl && (
+                          <AvatarImage src={friendship.friend.profile.imageUrl} alt="" />
+                        )}
+                        <AvatarFallback>{initials(name)}</AvatarFallback>
+                      </Avatar>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          @{friendship.friend.username}
+                        </span>
+                      </span>
+                      {creating && (
+                        <LoaderCircle className="size-4 animate-spin" aria-label="Opening conversation" />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
 }
