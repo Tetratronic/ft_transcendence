@@ -14,6 +14,7 @@ import TeamInfo from "./_components/team-info"
 import TeamInvitations from "./_components/invite-request"
 import { getRole } from "./_lib/get-role"
 import { getCurrentUser } from "./_lib/team-api"
+import TeamPosts from "./_components/TeamPosts"
 import type { CurrentUser, Team, TeamMember } from "./settings/_lib/types"
 
 // This file only DECIDES what to show. The real UI is in _components.
@@ -43,8 +44,7 @@ export default function TeamProfile({
 
   // 2) what can this person see?
   const canPost = role === "admin" || role === "member"
-  const canSeeRequests = role === "admin"  // status true = team is open
-
+  const canSeeRequests = role === "admin" && team.status // status true = team is open
   return (
     <div className="mx-auto w-[90%] max-w-5xl space-y-4 py-10">
       <Link
@@ -88,7 +88,7 @@ export default function TeamProfile({
                 <JoinRequests teamId={team.id} />
               </TabsContent>
             )}
-             {canSeeRequests  && (
+            {canSeeRequests  && (
               <TabsContent value="invitations">
                 <TeamInvitations teamId={team.id} />
               </TabsContent>
@@ -96,7 +96,8 @@ export default function TeamProfile({
           </Tabs>
         </div>
       </div>
-          <TeamInfo team={team || null} memberCount={members.length} />
+      <TeamInfo team={team || null} memberCount={members.length} />
+      {canPost && <TeamPosts teamId={team.id} viewerRole={role} />}
     </div>
   )
 }

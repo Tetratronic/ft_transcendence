@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, UploadedFile, UseGuards, UseInterceptors, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, UploadedFile, UseGuards, UseInterceptors, Query, BadRequestException, Patch } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { randomBytes } from 'crypto';
 import multer from 'multer';
@@ -7,6 +7,8 @@ import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UPLOAD_DIR, ALLOWED_IMAGE_TYPES } from './posts.constants';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
+import { Dot } from 'lucide-react';
+import { UpdatePostDto } from './dto/update-post.dto';
 
 @Controller('posts')
 export class PostsController {
@@ -28,6 +30,15 @@ export class PostsController {
     @Get('author/:authorId')
     findByAuthor(@Req() req: any, @Param('authorId') authorId: string) {
         return this.postsService.findByAuthor(authorId, req.user?.sub);
+    }
+  @Get('team/:teamId')
+    teamPosts(
+    @Param('teamId') teamId: string,
+    @Query('page') page = '1',
+    @Query('pageSize') pageSize = '10',
+    @Req() req: any,
+    ) {
+    return this.postsService.teamPosts(teamId, req.user?.id, Number(page), Number(pageSize));
     }
 
     @UseGuards(JwtAuthGuard)
@@ -59,5 +70,11 @@ export class PostsController {
         if (!file)
             throw new BadRequestException('No file was uploaded (field name must be "file")');
         return this.postsService.saveImageUrl(file);
+    }
+
+    @UseGuards(JwtAuthGuard)
+    @Patch(':id')
+    update(@Req() req: any, @Param('id') id: string, @Body() dto: UpdatePostDto ) {
+        return this.postsService.update(req.user.sub, id, dto);
     }
 }

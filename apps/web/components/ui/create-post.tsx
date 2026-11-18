@@ -16,8 +16,10 @@ import { API_URL } from "@/lib/api";
 import {
   createPost,
   getCategories,
+  updatePost,
   uploadPostImage,
   type Category,
+  type Post,
 } from "@/lib/posts-api";
 
 // TODO(auth): pass the logged-in user's username/avatar from the auth context.
@@ -26,8 +28,11 @@ export type CreatePostProps = {
   className?: string;
   username?: string;
   avatarUrl?: string;
+  /** When present the composer edits this post instead of creating a new one. */
+  post?: Post;
   onClose?: () => void;
   onCreated?: (id: string) => void;
+  onUpdated?: (post: Post) => void;
 };
 
 const CATEGORY_ORDER = ["ctf", "news", "learning", "general"];
@@ -41,20 +46,23 @@ export function CreatePost({
   className,
   username,
   avatarUrl,
+  post,
   onClose,
   onCreated,
+  onUpdated,
 }: CreatePostProps) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  const editing = Boolean(post);
 
-  const [content, setContent] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [content, setContent] = useState(post?.content ?? "");
+  const [categoryId, setCategoryId] = useState(post?.categoryId ?? "");
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoryAttempt, setCategoryAttempt] = useState(0);
   const [categoryError, setCategoryError] = useState<string | null>(null);
 
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(post?.imageUrl ?? null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +75,11 @@ export function CreatePost({
     getCategories(controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        setCategories([...data].sort((a, b) => categoryRank(a.slug) - categoryRank(b.slug)));
+        setCategories(
+          [...data]
+            .filter((category) => category.slug !== "team")
+            .sort((a, b) => categoryRank(a.slug) - categoryRank(b.slug))
+        );
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -137,18 +149,34 @@ export function CreatePost({
     setSubmitting(true);
     setError(null);
     try {
-      const post = await createPost({
+      if (post) {
+        const updated = await updatePost(post.id, {
+          content: content.trim(),
+          categoryId,
+          imageUrl,
+        });
+        onUpdated?.(updated);
+        return;
+      }
+
+      const created = await createPost({
         content: content.trim(),
         categoryId,
         imageUrl: imageUrl ?? undefined,
       });
       if (onCreated) {
-        onCreated(post.id);
+        onCreated(created.id);
       } else {
-        router.push(`/dashboard/posts/${post.id}`);
+        router.push(`/dashboard/posts/${created.id}`);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not publish your post.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : post
+            ? "Could not save your changes."
+            : "Could not publish your post.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -171,7 +199,7 @@ export function CreatePost({
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Create post"
+        aria-label={editing ? "Edit post" : "Create post"}
         className="relative w-full max-w-[600px] rounded-2xl bg-post-card p-4 text-post-text shadow-2xl"
       >
         <div className="flex items-center justify-between">
@@ -183,7 +211,9 @@ export function CreatePost({
           >
             <X className="size-5" aria-hidden="true" />
           </button>
-          <span className="text-[15px] font-bold text-post-blue">Drafts</span>
+          <span className="text-[15px] font-bold text-post-blue">
+            {editing ? "Edit post" : "Drafts"}
+          </span>
         </div>
 
         <div className="mt-3 flex gap-3">
@@ -342,7 +372,13 @@ export function CreatePost({
             {submitting && (
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             )}
-            {submitting ? "Posting..." : "Post"}
+            {submitting
+              ? editing
+                ? "Saving..."
+                : "Posting..."
+              : editing
+                ? "Save"
+                : "Post"}
           </button>
         </div>
       </form>
