@@ -135,9 +135,9 @@ export default function SearchPage() {
       setFailed(false)
       try {
         const url = q ? `${USERS_URL}?name=${encodeURIComponent(q)}` : FINDALL
-        console.log(url);
+      
         const res = await fetch(url, { credentials: 'include', signal: controller.signal })
-        console.log(res);
+       
         if (!res.ok) throw new Error()
         setUsers(toUsers(await res.json()))
         setLoading(false)

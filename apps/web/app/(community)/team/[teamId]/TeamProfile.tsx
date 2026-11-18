@@ -46,9 +46,10 @@ import PostForm from "./_components/post-form"
 import TeamActions from "./_components/team-actions"
 import TeamHeader from "./_components/team-header"
 import TeamInfo from "./_components/team-info"
+import TeamInvitations from "./_components/invite-request"
 import { getRole } from "./_lib/get-role"
 import { getCurrentUser } from "./_lib/team-api"
-import type { CurrentUser, Team, TeamMember } from "./_lib/types"
+import type { CurrentUser, Team, TeamMember } from "./settings/_lib/types"
 
 // This file only DECIDES what to show. The real UI is in _components.
 export default function TeamProfile({
@@ -77,7 +78,7 @@ export default function TeamProfile({
 
   // 2) what can this person see?
   const canPost = role === "admin" || role === "member"
-  const canSeeRequests = role === "admin" && team.status // status true = team is open
+  const canSeeRequests = role === "admin"  // status true = team is open
 
   return (
     <div className="mx-auto w-[90%] max-w-5xl space-y-4 py-10">
@@ -93,9 +94,9 @@ export default function TeamProfile({
 
       <TeamActions team={team} role={role} />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-3">
         {/* left: info (everyone) */}
-        <TeamInfo team={team || null} memberCount={members.length} />
+      
 
         {/* right: tabs */}
         <div className="md:col-span-2">
@@ -104,6 +105,7 @@ export default function TeamProfile({
               {canPost && <TabsTrigger value="posts">Posts</TabsTrigger>}
               <TabsTrigger value="members">Members</TabsTrigger>
               {canSeeRequests && <TabsTrigger value="requests">Requests</TabsTrigger>}
+              {canSeeRequests && <TabsTrigger value="invitations" >Invitations </TabsTrigger>}
             </TabsList>
 
             {canPost && (
@@ -111,7 +113,7 @@ export default function TeamProfile({
                 <PostForm teamId={team.id} />
               </TabsContent>
             )}
-
+           
             <TabsContent value="members">
               <MemberList members={members} />
             </TabsContent>
@@ -121,9 +123,15 @@ export default function TeamProfile({
                 <JoinRequests teamId={team.id} />
               </TabsContent>
             )}
+             {canSeeRequests  && (
+              <TabsContent value="invitations">
+                <TeamInvitations teamId={team.id} />
+              </TabsContent>
+            )}
           </Tabs>
         </div>
       </div>
+          <TeamInfo team={team || null} memberCount={members.length} />
     </div>
   )
 }

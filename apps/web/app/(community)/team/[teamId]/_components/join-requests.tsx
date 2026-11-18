@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { answerJoinRequest, getJoinRequests } from "../_lib/team-api"
-import type { JoinRequest } from "../_lib/types"
+import type { JoinRequest } from "../settings/_lib/types"
 
 // Incoming join requests. Shown to admins only, and only when the team is open.
 export default function JoinRequests({ teamId }: { teamId: string }) {

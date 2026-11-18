@@ -1,10 +1,29 @@
-import { EMPTY, type Form } from './config'
+import { User } from '@/lib/users'
+import {  EMPTY, type Form } from './config'
+import { userEmpty } from './config';
+import { Empty } from '@/components/ui/empty'
 
 /**
  * Server -> form.
  * Start from EMPTY, then copy over only the values that have the right type.
  * Anything missing or null from the database stays as '' (or []).
  */
+export function formApiUser(data: Record<string, unknown>): User {
+  const user: Record<string, unknown> = { ...userEmpty }
+ 
+  for (const key of Object.keys(userEmpty)) {
+    const value = data[key]
+    const defaultValue = (userEmpty as Record<string, unknown>)[key]
+
+    if (Array.isArray(defaultValue)) {
+      user[key] = Array.isArray(value) ? value : []
+    } else if (typeof value === typeof defaultValue) {
+      user[key] = value
+    }
+  }
+
+  return user as User
+}
 export function fromApi(data: Record<string, unknown>): Form {
   const form: Record<string, unknown> = { ...EMPTY }
 

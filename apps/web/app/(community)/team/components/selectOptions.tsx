@@ -21,7 +21,7 @@ export default function SelectOption({ status, func, onChange, label = 'Status',
   // Controlled when the parent passes `status`, otherwise uses its own state
   const isOpen = status ?? internal
 
-  const handleChange = (next: string) => {
+  const handleChange = (next: string | null) => {
     const open = next === 'opened'
     if (status === undefined) setInternal(open)
     func?.('status', open)

@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProfileDto } from './dto/create-profile.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { updateAvatar } from './dto/update-avatar.dto';
+import { Prisma } from '@prisma/client';
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -31,11 +32,19 @@ export class ProfileService {
 
   async remove(id: string) {
     
-    const user = await this.prisma.user.findUnique({where:{id: id}})
-    
-      return await this.prisma.userProfile.delete({
-        where: { id: id },
-      });}
+   try {
+    return await this.prisma.user.delete({ where: { id: id } })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') throw new NotFoundException('User not found')
+      if (error.code === 'P2003')
+        throw new ConflictException('Transfer or delete your teams first')
+    }
+
+    throw error
+  }
+
+    }
 
 
   async search(name: string) {
@@ -58,10 +67,11 @@ export class ProfileService {
       headline: true,
       country: true,
       level: true,
+      id_user: true,
       // do not select email here, this list is public
     },
     orderBy: { name: 'asc' },
-    take: 50,
+    take: 10,
   })
   } 
   async updateUrl(Url: updateAvatar, userID: string) {
@@ -123,7 +133,17 @@ export class ProfileService {
   }
   async deleteMyProfile(user_id:string){
 
-    return await this.prisma.user.delete({where:{id: user_id},
-    include:{profile:{}}})
+  try {
+    return await this.prisma.user.delete({ where: { id: user_id } })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') throw new NotFoundException('User not found')
+      if (error.code === 'P2003')
+        throw new ConflictException('Transfer or delete your teams first')
+    }
+
+    throw error
   }
+
+}
 }

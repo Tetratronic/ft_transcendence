@@ -303,7 +303,7 @@ export class AuthService {
       id_user: user.id,
       name: user.username,
     }})
-    console.log("users", users);
+ 
     return user;
   }
 

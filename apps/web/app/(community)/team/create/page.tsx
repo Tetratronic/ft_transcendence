@@ -286,7 +286,7 @@ export default function CreateTeamPage() {
   async function uploadImage(file: File) {
     setImageError(null)
 
-    console.log("image url ", file);
+  
     // Check the file before uploading it.
     if (!file.type.startsWith('image/')) {
       setImageStatus('error')
@@ -308,7 +308,7 @@ export default function CreateTeamPage() {
       if (!response.ok) throw new Error('Upload failed')
 
       const json = await response.json()
-      console.log("mu \n", json.url);
+    
       setField('imageUrl', json.url ?? '')
       setImageStatus('done')
     } catch {
@@ -423,7 +423,7 @@ export default function CreateTeamPage() {
               </Field>
 
               <div className="space-y-2">
-                <Label>Country</Label>
+           
                 <CountrySelect func={setField} country={values.country} />
                 {errors.country && (
                   <p className="text-sm text-destructive">{errors.country}</p>

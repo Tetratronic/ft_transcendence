@@ -1,4 +1,4 @@
-import type { CurrentUser, Team, TeamMember, ViewerRole } from "./types"
+import type { CurrentUser, Team, TeamMember, ViewerRole } from "../settings/_lib/types"
 
 // Answers one question: "who is looking at this page?"
 //   "admin"   -> owner or admin of the team
@@ -14,7 +14,7 @@ export function getRole(
 
   // look for the user in the member list
   const me = members.find((member) => member.User_id === user.id)
-  console.log("user role", me);
+
   if (!me) return "visitor"
   if (me.role === "OWNER" || me.role === "ADMIN") return "admin"
   return "member"

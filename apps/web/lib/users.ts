@@ -6,34 +6,23 @@ import { API_URL } from "./api";
 
 export type User = {
   name: string;       // unique handle, used in the URL: /u/zel-yama
-  displayName: string;    // public name
-  imageUrl: string;         // image path
-  bio: string;
-  country: string;
-  team: string;
-  email: string;
-  showEmail: boolean;     // comes from the "Expose email address" toggle
-  visibility: "public" | "friends"; // comes from "Profile visibility"
-  joinedAt: string;       // ISO date
-  points: number;
-  rank: number;
-  skills: string;
+  lastName:  string | null;
+  imageUrl: string | null;         // image path
+  country     :string | null;
   id:string;
 };
 
-
-// Find one user by exact username (used by the profile page).
 export async function getUserByUsername(username: string): Promise<User | null> {
   try{
     username = encodeURIComponent(username)
     const response =  await fetch(`${API_URL}/profile/user?user=${username}`)
     if (!response.ok){
-      console.log("error in get users by name ");
+    
       throw new Error("error in getting user by name ")
     }
     return  await response.json() as User;
   }catch(error){
-    console.log(error);
+    
   }
   return null;
   // return USERS.find((u) => u.username.toLowerCase() === username.toLowerCase()) ?? null;
@@ -45,14 +34,14 @@ export async function searchUsers(query: string): Promise<User[]> {
     query = encodeURIComponent(query)
     const response =  await fetch(`${API_URL}/profile/search?name=${query}`)
     if (!response.ok){
-      console.log("error in get users by name ");
+     
       throw new Error("error in getting user by name ")
     }
     return  await response.json() as User[];
 
 
   }catch(error){
-    console.log(error);
+   
   }
   const users: User[] = []
   return users;
@@ -64,14 +53,14 @@ export async function  findAll(): Promise<User[]> {
   
     const response =  await fetch(`${API_URL}/profile/all`)
     if (!response.ok){
-      console.log("error in get users by name ");
+     
       throw new Error("error in getting user by name ")
     }
     return  await response.json() as User[];
 
 
   }catch(error){
-    console.log(error);
+    
   }
   const users: User[] = []
   return users;

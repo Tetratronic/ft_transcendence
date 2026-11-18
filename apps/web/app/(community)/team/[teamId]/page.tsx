@@ -3,7 +3,7 @@
 
 import { notFound } from "next/navigation"
 import TeamProfile from "./TeamProfile"
-import type { Team, TeamMember } from "./_lib/types"
+import type { Team, TeamMember } from "./settings/_lib/types"
 import { AlertTitle } from "@/components/ui/alert"
 
 export default async function Page({
@@ -14,13 +14,13 @@ export default async function Page({
   const { teamId } = await params
   const id = decodeURIComponent(teamId)
 
-  console.log("id", id)
-  if (!id) alert("id is empty" )
+
+
   const res = await fetch(`http://localhost:3001/team/${id}`, {
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
   })
-  console.log(res);
+
   if (!res.ok) notFound()
 
   const data = await res.json()

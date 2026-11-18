@@ -82,14 +82,17 @@ export class TeamService {
 
  async  findOne(id: string) {
     const team = await this.prisma.teams.findUnique({where: {id: id}});
+   
     if (!team){
+       
       const slug  = await this.prisma.teams.findUnique({where: {slug: id}})
-      if (!slug)
-        return new NotFoundException("team not found")
 
+      if (!slug)
+         throw new NotFoundException("team not found")
+      
       return slug;
     }
-   
+    
     return team; 
   }
 
@@ -203,7 +206,7 @@ async changeOwnerShipOfTheTeam(teamId: string, actorId: string, userId: string, 
   }
   }
   async removeMember(userId: string, teamId: string, actorId: string){
-    console.log(teamId, actorId, userId, ": info");
+   
     await this.checkIsTheOwner(teamId, actorId);
     if (userId == actorId)  return new ForbiddenException("the you don't have access  to delete owner  ")
     const user = this.prisma.teamMember.findUnique({where:{User_id_team_id: {User_id: userId, team_id: teamId}}})
@@ -224,7 +227,7 @@ async changeOwnerShipOfTheTeam(teamId: string, actorId: string, userId: string, 
 
   }
   async leaveTeam(teamId:string, userId: string){
-    console.log("team leave");
+   
       const user = await this.prisma.teamMember.findUnique({
         where:{User_id_team_id:{team_id:teamId, User_id: userId}}
       })

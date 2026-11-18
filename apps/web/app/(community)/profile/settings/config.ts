@@ -1,4 +1,5 @@
 import { API_URL } from '@/lib/api'
+import { User } from '@/lib/users'
 
 /* ---------- Endpoints ---------- */
 export const API = {
@@ -56,6 +57,10 @@ export const LINKS: { key: LinkKey; label: string; placeholder: string }[] = [
 ]
 
 /* ---------- Defaults and limits ---------- */
+export const userEmpty : User = {
+  imageUrl: '', name: '', lastName: '', id: '' , country: '' 
+
+}
 export const EMPTY: Form = {
   imageUrl: '', name: '', lastName: '', email: '', headline: '', bio: '', country: '', timezone: '',
   skills: [], interests: [], tools: [], level: 'BEGINNER',
