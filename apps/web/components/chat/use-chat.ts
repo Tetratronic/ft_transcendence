@@ -80,4 +80,92 @@ export function useChat(initialConversationState: ConversationListState = "loadi
     }
   }, []);
 
+  const loadMessages = useCallback(async (conversationId: string, signal?: AbortSignal) => {
+    setMessageState("loading");
+    setMessageError(null);
+    setReadError(null);
+
+    try {
+      const page = await getChatMessages(conversationId, null, signal);
+      if (signal?.aborted || activeConversationRef.current !== conversationId) return;
+      setMessages(page.messages);
+      setNextMessageCursor(page.nextCursor);
+      setHasOlderMessages(page.hasMore);
+      setMessageState("ready");
+
+      const lastMessage = page.messages.at(-1);
+      void markChatConversationRead(conversationId, lastMessage?.id, signal)
+        .then(() => {
+          if (signal?.aborted || activeConversationRef.current !== conversationId) return;
+          setConversations((current) => current.map((conversation) =>
+            conversation.conversationId === conversationId
+              ? { ...conversation, unreadCount: 0 }
+              : conversation,
+          ));
+        })
+        .catch((error: unknown) => {
+          if (!signal?.aborted && activeConversationRef.current === conversationId) {
+            setReadError(getErrorMessage(error));
+          }
+        });
+    } catch (error) {
+      if (signal?.aborted || activeConversationRef.current !== conversationId) return;
+      setMessageError(getErrorMessage(error));
+      setMessageState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadConversations({ signal: controller.signal });
+    return () => controller.abort();
+  }, [loadConversations]);
+
+  useEffect(() => {
+    olderRequestId.current += 1;
+    setLoadingOlder(false);
+
+    if (!activeConversationId) {
+      setMessages([]);
+      setMessageState("idle");
+      setMessageError(null);
+      setReadError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setMessages([]);
+    setOlderError(null);
+    setNextMessageCursor(null);
+    setHasOlderMessages(false);
+    void loadMessages(activeConversationId, controller.signal);
+    return () => controller.abort();
+  }, [activeConversationId, loadMessages]);
+
+  const selectedConversation = conversations.find(
+    (conversation) => conversation.conversationId === activeConversationId,
+  );
+  const threadParticipant = selectedConversation?.participant ?? selectedFriend;
+
+  function selectConversation(conversation: ChatConversation) {
+    if (sending) return;
+    setSelectedFriend(conversation.participant);
+    setMessages([]);
+    setMessageState("loading");
+    setDraft("");
+    setSendError(null);
+    clientMessageId.current = null;
+    retryContent.current = null;
+    setActiveConversationId(conversation.conversationId);
+  }
+
+  function closeConversation() {
+    if (sending) return;
+    setActiveConversationId(null);
+    setSelectedFriend(null);
+    setDraft("");
+    setSendError(null);
+    clientMessageId.current = null;
+    retryContent.current = null;
+  }
 }
