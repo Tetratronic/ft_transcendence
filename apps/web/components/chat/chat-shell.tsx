@@ -75,7 +75,116 @@ export function ChatShell({
           </div>
         </section>
 
+        <section
+          aria-label={chat.activeConversationId
+            ? `Conversation with ${threadTitle}`
+            : "Selected conversation"}
+          className={`min-h-0 min-w-0 flex-1 flex-col ${
+            chat.activeConversationId ? "flex" : "hidden md:flex"
+          }`}
+        >
+          {chat.activeConversationId ? (
+            <>
+              <header className="flex min-h-16 items-center gap-3 border-b border-border/60 px-4 sm:px-5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden"
+                  aria-label="Back to conversations"
+                  disabled={chat.sending}
+                  onClick={chat.closeConversation}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                </Button>
+                <Avatar className="size-10">
+                  {chat.threadParticipant?.profile?.imageUrl && (
+                    <AvatarImage src={chat.threadParticipant.profile.imageUrl} alt="" />
+                  )}
+                  <AvatarFallback>{initials(threadTitle)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-semibold">{threadTitle}</h2>
+                  <p className="text-xs text-muted-foreground">Direct conversation</p>
+                </div>
+              </header>
 
+              {chat.readError && (
+                <Alert variant="destructive" className="mx-4 mt-3">
+                  <AlertDescription>{chat.readError}</AlertDescription>
+                </Alert>
+              )}
+              <div className="flex min-h-0 flex-1 flex-col">
+                <MessageHistory
+                  state={chat.messageState}
+                  error={chat.messageError}
+                  messages={chat.messages}
+                  currentUserId={user?.id ?? null}
+                  hasMore={chat.hasOlderMessages}
+                  loadingOlder={chat.loadingOlder}
+                  olderError={chat.olderError}
+                  onLoadOlder={() => void chat.loadOlderMessages()}
+                  onRetry={() => {
+                    if (chat.activeConversationId) {
+                      void chat.loadMessages(chat.activeConversationId);
+                    }
+                  }}
+                />
+              </div>
+
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void chat.sendMessage();
+                }}
+                className="border-t border-border/60 p-3 sm:p-4"
+              >
+                {chat.sendError && (
+                  <Alert variant="destructive" className="mb-3">
+                    <AlertDescription>{chat.sendError}</AlertDescription>
+                  </Alert>
+                )}
+                <InputGroup className="min-h-20">
+                  <InputGroupTextarea
+                    aria-label="Write a message"
+                    placeholder="Write a message…"
+                    value={chat.draft}
+                    maxLength={5000}
+                    rows={2}
+                    disabled={chat.sending}
+                    onKeyDown={handleComposerKeyDown}
+                    onChange={(event) => chat.updateDraft(event.currentTarget.value)}
+                  />
+                  <InputGroupAddon align="block-end" className="justify-between border-t border-border/60">
+                    <InputGroupText>{chat.draft.length}/5000</InputGroupText>
+                    <InputGroupButton
+                      type="submit"
+                      size="icon-sm"
+                      aria-label="Send message"
+                      disabled={chat.sending || !chat.draft.trim() || chat.draft.trim().length > 5000}
+                    >
+                      {chat.sending
+                        ? <LoaderCircle className="animate-spin" aria-hidden="true" />
+                        : <Send aria-hidden="true" />}
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+                <p className="mt-2 px-1 text-[11px] text-muted-foreground">
+                  Enter to send · Shift+Enter for a new line
+                </p>
+              </form>
+            </>
+          ) : (
+            <Empty className="m-4 flex-1 border border-dashed border-border/70 bg-card/30">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><MessageCircle aria-hidden="true" /></EmptyMedia>
+                <EmptyTitle>Select a conversation</EmptyTitle>
+                <EmptyDescription>
+                  Choose a direct conversation from your inbox to see messages here.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </section>
       </main>
 
       <NewChatSheet
