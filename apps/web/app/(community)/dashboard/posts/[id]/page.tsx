@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Comments } from "@/components/ui/comments";
+import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
-import { PostActions } from "@/components/moderation/post-actions";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
-import { ApiError, getPost, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { ApiError, deletePost, getPost, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function PostDetailPage() {
   const router = useRouter();
@@ -21,8 +21,10 @@ export default function PostDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [likeError, setLikeError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (!id) {
@@ -99,6 +101,22 @@ export default function PostDetailPage() {
     }
   }
 
+  async function handleDeletePost() {
+    if (!post) return;
+    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+
+    setActionError(null);
+    try {
+      await deletePost(post.id);
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not delete this post.",
+      );
+    }
+  }
+
   const authorProfile = post?.author.profile;
   const authorName = post
     ? [authorProfile?.name, authorProfile?.lastName].filter(Boolean).join(" ") ||
@@ -107,11 +125,13 @@ export default function PostDetailPage() {
   const avatarUrl = authorProfile?.imageUrl
     ? `${API_URL}/avatar/${encodeURIComponent(authorProfile.imageUrl)}`
     : undefined;
+  const authorProfileId = authorProfile?.id;
+  const team = post?.team;
+  const isOwner = Boolean(post && currentUser && post.authorId === currentUser.id);
   const commentUser = currentUser
     ? {
         id: currentUser.id,
         username: currentUser.username,
-        role: currentUser.role,
         avatarUrl: currentUser.profile?.imageUrl
           ? `${API_URL}/avatar/${encodeURIComponent(currentUser.profile.imageUrl)}`
           : undefined,
@@ -161,14 +181,22 @@ export default function PostDetailPage() {
         ) : post ? (
           <div className="flex flex-col gap-3">
             {likeError && <p className="text-sm text-red-500">{likeError}</p>}
+            {actionError && (
+              <p className="text-sm text-red-500">{actionError}</p>
+            )}
             <PostCard
-              actions={<PostActions post={post} user={currentUser} onDeleted={() => { router.replace("/dashboard"); router.refresh(); }} />}
               authorName={authorName}
               username={post.author.username}
               avatarUrl={avatarUrl}
               time={relativeTime(post.createdAt)}
               content={post.content}
               category={post.category.name}
+              team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
+              onOpenTeam={
+                team
+                  ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
+                  : undefined
+              }
               imageUrl={
                 post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
               }
@@ -176,6 +204,9 @@ export default function PostDetailPage() {
               commentCount={post.commentCount}
               liked={post.likedByMe}
               clampContent={false}
+              isOwner={isOwner}
+              onEdit={() => setEditing(true)}
+              onDelete={() => void handleDeletePost()}
               onLike={() => void handleLike()}
               onComment={() =>
                 document
@@ -183,6 +214,11 @@ export default function PostDetailPage() {
                   ?.scrollIntoView({ behavior: "smooth" })
               }
               onShare={handleShare}
+              onViewProfile={
+                authorProfileId
+                  ? () => router.push(`/profile/${authorProfileId}`)
+                  : undefined
+              }
             />
 
             <Comments
@@ -197,6 +233,18 @@ export default function PostDetailPage() {
           </div>
         ) : null}
       </div>
+
+      {editing && post && (
+        <CreatePost
+          post={post}
+          onClose={() => setEditing(false)}
+          onUpdated={(updated) => {
+            setPost(updated);
+            setEditing(false);
+          }}
+        />
+      )}
+
       <div
         role="status"
         aria-live="polite"

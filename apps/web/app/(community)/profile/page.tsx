@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { API_URL } from '@/lib/api'
-
+import { ProfilePosts } from '@/components/profile-posts'
 /* ------------------------------------------------------------------ */
 /* Types and static config (same fields as the settings page)          */
 /* ------------------------------------------------------------------ */
@@ -17,6 +17,7 @@ type Level = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT'
 type LinkKey = 'github' | 'twitter' | 'linkedin' | 'website' | 'blog' | 'discord' | 'hackthebox' | 'tryhackme' | 'ctftime'
 
 type Profile = {
+  id_user: string | null
   imageUrl: string | null
   name: string | null
   lastName: string | null
@@ -75,6 +76,7 @@ function list(v: unknown): string[] {
 function normalize(data: Record<string, unknown>): Profile {
   const level = str(data.level)
   return {
+    id_user: str(data.id_user),
     imageUrl: str(data.imageUrl),
     name: str(data.name),
     lastName: str(data.lastName),
@@ -305,6 +307,7 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       )}
+      <ProfilePosts authorId={profile.id_user} canManage />
     </main>
   )
 }

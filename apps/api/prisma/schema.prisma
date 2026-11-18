@@ -271,6 +271,7 @@ model Teams{
   Owner       User @relation("Owner", fields: [Owner_id], references: [id])
   member      TeamMember[]
   joinRequests TeamJoin[]
+  posts       Post[]
   @@index([slug])
   @@index([Owner_id])
   @@index([id])
@@ -380,11 +381,15 @@ model Post {
   categoryId  String
   category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
+  teamId      String?
+  team        Teams? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
   likes       Like[]
   comments    Comment[]
   @@index([authorId, createdAt])
   @@index([categoryId, createdAt])
   @@index([createdAt])
+  @@index([teamId, createdAt])
 }
 
 model Like {
