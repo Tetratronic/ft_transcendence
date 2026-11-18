@@ -32,6 +32,12 @@ export default function SettingsPage() {
 
   const fileInput = useRef<HTMLInputElement>(null)
 
+  const timezones = getTimezones()
+
+  function detectTimezone() {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (tz) set('timezone', tz)
+  }
   /* ---------- Event handlers ---------- */
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault() // stop the browser from reloading the page

@@ -7,21 +7,22 @@ import { CategoryTabs, type FeedCategory } from "@/components/posts/category-tab
 import { Button } from "@/components/ui/button";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
-import { PostActions } from "@/components/moderation/post-actions";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
-import { getFeed, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { deletePost, getFeed, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user } = useCurrentUser();
+  const { user: currentUser } = useCurrentUser();
   const [category, setCategory] = useState<FeedCategory>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [likeError, setLikeError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -91,6 +92,20 @@ export default function DashboardPage() {
     if (navigator.clipboard) void navigator.clipboard.writeText(url);
   }
 
+  async function handleDelete(post: Post) {
+    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+
+    setActionError(null);
+    try {
+      await deletePost(post.id);
+      setPosts((current) => current.filter((item) => item.id !== post.id));
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not delete this post.",
+      );
+    }
+  }
+
   return (
     <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
       <CategoryTabs value={category} onChange={setCategory} />
@@ -110,9 +125,9 @@ export default function DashboardPage() {
         </Button>
       </div>
 
-      {likeError && (
+      {(likeError || actionError) && (
         <p className="border-b border-post-border px-4 py-2 text-sm text-red-500">
-          {likeError}
+          {likeError ?? actionError}
         </p>
       )}
 
@@ -144,17 +159,24 @@ export default function DashboardPage() {
             const profile = post.author.profile;
             const authorName = [profile?.name, profile?.lastName].filter(Boolean).join(" ") || post.author.username;
             const avatarUrl = profile?.imageUrl ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}` : undefined;
+            const profileId = profile?.id;
+            const team = post.team;
 
             return (
               <PostCard
                 key={post.id}
-                actions={<PostActions post={post} user={user} onDeleted={() => setPosts((current) => current.filter((item) => item.id !== post.id))} />}
                 authorName={authorName}
                 username={post.author.username}
                 avatarUrl={avatarUrl}
                 time={relativeTime(post.createdAt)}
                 content={post.content}
                 category={post.category.name}
+                team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
+                onOpenTeam={
+                  team
+                    ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
+                    : undefined
+                }
                 imageUrl={
                   post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
                 }
@@ -166,7 +188,15 @@ export default function DashboardPage() {
                   router.push(`/dashboard/posts/${post.id}`)
                 }
                 onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
+                onViewProfile={
+                  profileId
+                    ? () => router.push(`/profile/${profileId}`)
+                    : undefined
+                }
                 onShare={() => handleShare(post)}
+                isOwner={currentUser?.id === post.authorId}
+                onEdit={() => setEditingPost(post)}
+                onDelete={() => void handleDelete(post)}
               />
             );
           })}
@@ -180,6 +210,19 @@ export default function DashboardPage() {
             setComposerOpen(false);
             setCategory(null);
             setAttempt((value) => value + 1);
+          }}
+        />
+      )}
+
+      {editingPost && (
+        <CreatePost
+          post={editingPost}
+          onClose={() => setEditingPost(null)}
+          onUpdated={(updated) => {
+            setPosts((current) =>
+              current.map((item) => (item.id === updated.id ? updated : item)),
+            );
+            setEditingPost(null);
           }}
         />
       )}

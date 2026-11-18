@@ -1,0 +1,20 @@
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { SendMessageDto } from './send-message.dto';
+
+export class ConversationRoomDto {
+  @IsString()
+  @IsNotEmpty()
+  conversationId!: string;
+}
+
+export class SendChatMessageEventDto extends SendMessageDto {
+  @IsString()
+  @IsNotEmpty()
+  conversationId!: string;
+}
+
+export class ReadChatConversationEventDto extends ConversationRoomDto {
+  @IsOptional()
+  @IsString()
+  lastReadMessageId?: string;
+}

@@ -9,3 +9,8 @@ uploads
 TODO
 *.spec
 *.spec.*
+TODO
+apps/api/src/chat/chat.gateway.spec.ts
+apps/api/src/chat/chat.service.spec.ts
+pnpm-lock.yaml
+apps/api/prisma/migrations/*
