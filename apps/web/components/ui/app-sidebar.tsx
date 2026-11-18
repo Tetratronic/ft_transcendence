@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 const navigation = [
   { label: "Home", href: "/dashboard", icon: House },
   { label: "Friends", href: "/friends", icon: Users },
-  { label: "Search", href: "/search", icon: Search }, // Placeholder for future search functionality
+  { label: "Search", href: "/search", icon: Search },
   { label: "Chat", href: "/chat", icon: MessagesCircle }, // Placeholder for future explore functionality
   { label: "Notifications", href: "/notifs", icon: Bell }, // Placeholder for future explore functionality
   { label: "CTF events", href: "/ctfs", icon: Flag },
