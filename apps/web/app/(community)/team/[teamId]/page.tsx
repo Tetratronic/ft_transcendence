@@ -1,10 +1,6 @@
-"use client"
-
-
 import { notFound } from "next/navigation"
 import TeamProfile from "./TeamProfile"
 import type { Team, TeamMember } from "./settings/_lib/types"
-import { AlertTitle } from "@/components/ui/alert"
 
 export default async function Page({
   params,
