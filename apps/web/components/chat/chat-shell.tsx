@@ -160,7 +160,18 @@ export function ChatShell({
               >
                 {chat.sendError && (
                   <Alert variant="destructive" className="mb-3">
-                    <AlertDescription>{chat.sendError}</AlertDescription>
+                    <AlertDescription className="flex items-center justify-between gap-3">
+                      <span>{chat.sendError} Your draft is preserved.</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={chat.sending}
+                        onClick={() => void chat.sendMessage()}
+                      >
+                        Retry
+                      </Button>
+                    </AlertDescription>
                   </Alert>
                 )}
                 <InputGroup className="min-h-20">
@@ -171,11 +182,14 @@ export function ChatShell({
                     maxLength={5000}
                     rows={2}
                     disabled={chat.sending}
+                    aria-describedby="chat-composer-count"
                     onKeyDown={handleComposerKeyDown}
                     onChange={(event) => chat.updateDraft(event.currentTarget.value)}
                   />
                   <InputGroupAddon align="block-end" className="justify-between border-t border-border/60">
-                    <InputGroupText>{chat.draft.length}/5000</InputGroupText>
+                    <InputGroupText id="chat-composer-count">
+                      {chat.draft.length}/5000
+                    </InputGroupText>
                     <InputGroupButton
                       type="submit"
                       size="icon-sm"
