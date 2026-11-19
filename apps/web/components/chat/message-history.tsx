@@ -20,6 +20,7 @@ export function MessageHistory({
   hasMore,
   loadingOlder,
   olderError,
+  peerReadMessageId,
   onLoadOlder,
   onRetry,
 }: {
@@ -30,6 +31,7 @@ export function MessageHistory({
   hasMore: boolean;
   loadingOlder: boolean;
   olderError: string | null;
+  peerReadMessageId: string | null;
   onLoadOlder: () => void;
   onRetry: () => void;
 }) {
@@ -142,6 +144,9 @@ export function MessageHistory({
                             )}
                           </BubbleContent>
                         </Bubble>
+                        {isMine && message.id === peerReadMessageId && (
+                          <span className="text-end text-[11px] text-muted-foreground">Seen</span>
+                        )}
                       </MessageContent>
                     </Message>
                   </MessageScrollerItem>
