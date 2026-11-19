@@ -55,6 +55,10 @@ export type ChatMessage = {
   } | null;
 };
 
+export type ChatDisplayMessage = ChatMessage & {
+  sendState?: "pending" | "failed";
+};
+
 export type ChatMessagePage = {
   conversationId: string;
   messages: ChatMessage[];
@@ -66,6 +70,16 @@ export type ChatReadState = {
   conversationId: string;
   readAt: string;
   readMessageId: string | null;
+};
+
+export type ChatUnreadConversation = {
+  conversationId: string;
+  unreadCount: number;
+};
+
+export type ChatUnreadSummary = {
+  totalUnread: number;
+  conversations: ChatUnreadConversation[];
 };
 
 async function getErrorMessage(response: Response): Promise<string> {
@@ -154,4 +168,10 @@ export function markChatConversationRead(
     ),
     signal,
   });
+}
+
+export function getChatUnreadSummary(
+  signal?: AbortSignal,
+): Promise<ChatUnreadSummary> {
+  return requestJson("/chat/unread-count", { signal });
 }
