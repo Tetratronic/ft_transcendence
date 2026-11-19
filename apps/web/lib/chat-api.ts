@@ -55,6 +55,10 @@ export type ChatMessage = {
   } | null;
 };
 
+export type ChatDisplayMessage = ChatMessage & {
+  sendState?: "pending" | "failed";
+};
+
 export type ChatMessagePage = {
   conversationId: string;
   messages: ChatMessage[];
