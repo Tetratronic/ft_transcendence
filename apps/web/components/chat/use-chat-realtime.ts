@@ -41,6 +41,76 @@ export function useChatRealtime({
   activeConversationRef.current = conversationId;
   callbacksRef.current = { onMessageCreated, onConversationRead, onReconnect };
 
+  useEffect(() => {
+    if (!userId) {
+      setRealtimeState("disconnected");
+      setRealtimeError(null);
+      return;
+    }
+
+    const socket = createChatSocket();
+    socketRef.current = socket;
+    setRealtimeState("connecting");
+
+    const onConnect = () => {
+      setRealtimeState("connected");
+      setRealtimeError(null);
+
+      const currentConversationId = activeConversationRef.current;
+      if (currentConversationId) {
+        socket.emit("conversation.join", { conversationId: currentConversationId });
+        joinedConversationRef.current = currentConversationId;
+      }
+
+      if (hasConnectedRef.current) {
+        callbacksRef.current.onReconnect(currentConversationId);
+      }
+      hasConnectedRef.current = true;
+    };
+
+    const onDisconnect = () => {
+      joinedConversationRef.current = null;
+      setRealtimeState("disconnected");
+    };
+
+    const onConnectError = (error: Error) => {
+      setRealtimeState("error");
+      setRealtimeError(getSocketErrorMessage(error));
+    };
+
+    const onSocketException = (error: unknown) => {
+      setRealtimeError(getSocketErrorMessage(error));
+    };
+
+    const onMessageCreated = (message: ChatMessage) => {
+      callbacksRef.current.onMessageCreated(message);
+    };
+
+    const onConversationRead = (state: ChatReadState & { userId: string }) => {
+      callbacksRef.current.onConversationRead(state);
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onConnectError);
+    socket.on("exception", onSocketException);
+    socket.on("message.created", onMessageCreated);
+    socket.on("conversation.read", onConversationRead);
+    socket.connect();
+
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onConnectError);
+      socket.off("exception", onSocketException);
+      socket.off("message.created", onMessageCreated);
+      socket.off("conversation.read", onConversationRead);
+      socket.disconnect();
+      socketRef.current = null;
+      joinedConversationRef.current = null;
+      hasConnectedRef.current = false;
+    };
+  }, [userId]);
 
   return { realtimeState, realtimeError };
 }
