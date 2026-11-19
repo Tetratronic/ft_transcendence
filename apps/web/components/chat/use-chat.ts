@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
-import { createDirectConversation, getChatMessages, getChatUnreadSummary, listChatConversations, markChatConversationRead, sendChatMessage, type ChatConversation, type ChatMessage, type ChatReadState, type ChatUnreadSummary } from "@/lib/chat-api";
+import { createDirectConversation, getChatMessages, getChatUnreadSummary, listChatConversations, markChatConversationRead, sendChatMessage, type ChatConversation, type ChatDisplayMessage, type ChatMessage, type ChatReadState, type ChatUnreadSummary } from "@/lib/chat-api";
 import { getErrorMessage, type ConversationListState, type MessageState } from "./chat-utils";
 import { useChatRealtime } from "./use-chat-realtime";
 
@@ -19,7 +19,7 @@ export function useChat(
   const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [selectedFriend, setSelectedFriend] = useState<FriendUser | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatDisplayMessage[]>([]);
   const [messageState, setMessageState] = useState<MessageState>("idle");
   const [messageError, setMessageError] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
@@ -216,9 +216,18 @@ export function useChat(
       return;
     }
 
-    setMessages((current) => current.some((existing) => existing.id === message.id)
-      ? current
-      : [...current, message]);
+    setMessages((current) => {
+      const matchingIndex = current.findIndex((existing) =>
+        existing.id === message.id ||
+        (message.clientMessageId && existing.clientMessageId === message.clientMessageId),
+      );
+      if (matchingIndex >= 0) {
+        return current.map((existing, index) =>
+          index === matchingIndex ? { ...message, sendState: undefined } : existing,
+        );
+      }
+      return [...current, message];
+    });
 
     if (message.senderId !== userId) {
       void markChatConversationRead(message.conversationId, message.id)
@@ -402,13 +411,57 @@ export function useChat(
     setSending(true);
     setSendError(null);
 
+    if (activeConversationRef.current === conversationId) {
+      setMessages((current) => {
+        const existing = current.find((message) =>
+          message.clientMessageId === requestId,
+        );
+        if (existing) {
+          return current.map((message) =>
+            message.clientMessageId === requestId
+              ? { ...message, content, sendState: "pending" }
+              : message,
+          );
+        }
+
+        const optimisticMessage: ChatDisplayMessage = {
+          id: `optimistic:${requestId}`,
+          conversationId,
+          senderId: userId ?? "",
+          content,
+          type: "TEXT",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          deletedAt: null,
+          replyToMessageId: null,
+          clientMessageId: requestId,
+          sender: {
+            id: userId ?? "",
+            username: "You",
+            profile: null,
+          },
+          sendState: "pending",
+        };
+        return [...current, optimisticMessage];
+      });
+    }
+
     try {
       const message = await sendChatMessage(conversationId, content, requestId);
       seenMessageIds.current.add(message.id);
       if (activeConversationRef.current === conversationId) {
-        setMessages((current) => current.some((existing) => existing.id === message.id)
-          ? current
-          : [...current, message]);
+        setMessages((current) => {
+          const optimisticIndex = current.findIndex((existing) =>
+            existing.clientMessageId === requestId ||
+            existing.id === message.id,
+          );
+          if (optimisticIndex >= 0) {
+            return current.map((existing, index) =>
+              index === optimisticIndex ? { ...message, sendState: undefined } : existing,
+            );
+          }
+          return [...current, message];
+        });
         setDraft("");
         clientMessageId.current = null;
         retryContent.current = null;
@@ -432,7 +485,13 @@ export function useChat(
       ));
       void loadConversations({ quiet: true });
     } catch (error) {
-      setSendError(getErrorMessage(error));
+      const sendFailure = getErrorMessage(error);
+      setSendError(sendFailure);
+      setMessages((current) => current.map((message) =>
+        message.clientMessageId === requestId
+          ? { ...message, sendState: "failed" }
+          : message,
+      ));
     } finally {
       setSending(false);
     }
