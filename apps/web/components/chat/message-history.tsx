@@ -1,7 +1,8 @@
 "use client";
 
+import { Fragment } from "react";
 import { AlertCircle, LoaderCircle, MessageCircle } from "lucide-react";
-import type { ChatMessage } from "@/lib/chat-api";
+import type { ChatDisplayMessage } from "@/lib/chat-api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Message, MessageAvatar, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message";
 import { MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport } from "@/components/ui/message-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatTime, initials, userName, type MessageState } from "./chat-utils";
+import { formatDate, formatTime, initials, userName, type MessageState } from "./chat-utils";
 
 export function MessageHistory({
   state,
@@ -26,7 +27,7 @@ export function MessageHistory({
 }: {
   state: MessageState;
   error: string | null;
-  messages: ChatMessage[];
+  messages: ChatDisplayMessage[];
   currentUserId: string | null;
   hasMore: boolean;
   loadingOlder: boolean;
@@ -79,6 +80,7 @@ export function MessageHistory({
           role="log"
           aria-label="Conversation messages"
           aria-live="polite"
+          preserveScrollOnPrepend
           className="px-4"
         >
           <MessageScrollerContent className="gap-4 py-6">
@@ -101,55 +103,83 @@ export function MessageHistory({
               </Alert>
             )}
             <MessageGroup className="gap-4">
-              {messages.map((message) => {
+              {messages.map((message, index) => {
                 const isMine = message.senderId === currentUserId;
                 const senderName = isMine ? "You" : userName(message.sender);
+                const date = new Date(message.createdAt).toDateString();
+                const previousDate = index > 0
+                  ? new Date(messages[index - 1].createdAt).toDateString()
+                  : null;
+                const showDateSeparator = date !== previousDate;
 
                 return (
-                  <MessageScrollerItem
-                    key={message.id}
-                    messageId={message.id}
-                    scrollAnchor={isMine}
-                  >
-                    <Message align={isMine ? "end" : "start"} className="gap-2">
-                      {!isMine && (
-                        <MessageAvatar>
-                          <Avatar className="size-8">
-                            {message.sender.profile?.imageUrl && (
-                              <AvatarImage src={message.sender.profile.imageUrl} alt="" />
-                            )}
-                            <AvatarFallback>{initials(senderName)}</AvatarFallback>
-                          </Avatar>
-                        </MessageAvatar>
-                      )}
-                      <MessageContent className="max-w-[min(82%,34rem)] gap-1">
-                        <MessageHeader className="gap-2">
-                          <span>{senderName}</span>
-                          <time dateTime={message.createdAt} className="font-normal">
-                            {formatTime(message.createdAt)}
-                          </time>
-                        </MessageHeader>
-                        <Bubble
-                          align={isMine ? "end" : "start"}
-                          variant={isMine ? "default" : "muted"}
+                  <Fragment key={message.id}>
+                    {showDateSeparator && (
+                      <div className="flex items-center gap-3 pb-1 pt-1" aria-label={formatDate(message.createdAt)}>
+                        <span className="h-px flex-1 bg-border/60" />
+                        <time
+                          dateTime={message.createdAt}
+                          className="text-[11px] font-medium text-muted-foreground"
                         >
-                          <BubbleContent>
-                            {message.replyTo && (
-                              <p className="mb-1 border-s-2 border-current/30 ps-2 text-xs opacity-80">
-                                Replying to: {message.replyTo.content ?? "Deleted message"}
-                              </p>
-                            )}
-                            {message.content ?? (
-                              <span className="italic opacity-75">This message was deleted</span>
-                            )}
-                          </BubbleContent>
-                        </Bubble>
-                        {isMine && message.id === peerReadMessageId && (
-                          <span className="text-end text-[11px] text-muted-foreground">Seen</span>
+                          {formatDate(message.createdAt)}
+                        </time>
+                        <span className="h-px flex-1 bg-border/60" />
+                      </div>
+                    )}
+                    <MessageScrollerItem
+                      messageId={message.id}
+                      scrollAnchor={isMine}
+                    >
+                      <Message align={isMine ? "end" : "start"} className="gap-2">
+                        {!isMine && (
+                          <MessageAvatar>
+                            <Avatar className="size-8">
+                              {message.sender.profile?.imageUrl && (
+                                <AvatarImage src={message.sender.profile.imageUrl} alt="" />
+                              )}
+                              <AvatarFallback>{initials(senderName)}</AvatarFallback>
+                            </Avatar>
+                          </MessageAvatar>
                         )}
-                      </MessageContent>
-                    </Message>
-                  </MessageScrollerItem>
+                        <MessageContent className="max-w-[min(82%,34rem)] gap-1">
+                          <MessageHeader className="gap-2">
+                            <span>{senderName}</span>
+                            <time dateTime={message.createdAt} className="font-normal">
+                              {formatTime(message.createdAt)}
+                            </time>
+                          </MessageHeader>
+                          <Bubble
+                            align={isMine ? "end" : "start"}
+                            variant={isMine ? "default" : "muted"}
+                          >
+                            <BubbleContent>
+                              {message.replyTo && (
+                                <p className="mb-1 border-s-2 border-current/30 ps-2 text-xs opacity-80">
+                                  Replying to: {message.replyTo.content ?? "Deleted message"}
+                                </p>
+                              )}
+                              {message.content ?? (
+                                <span className="italic opacity-75">This message was deleted</span>
+                              )}
+                            </BubbleContent>
+                          </Bubble>
+                          {message.sendState === "pending" && (
+                            <span role="status" className="text-end text-[11px] text-muted-foreground">
+                              Sending…
+                            </span>
+                          )}
+                          {message.sendState === "failed" && (
+                            <span role="alert" className="text-end text-[11px] text-destructive">
+                              Not sent
+                            </span>
+                          )}
+                          {isMine && message.sendState !== "pending" && message.sendState !== "failed" && message.id === peerReadMessageId && (
+                            <span className="text-end text-[11px] text-muted-foreground">Seen</span>
+                          )}
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  </Fragment>
                 );
               })}
             </MessageGroup>
