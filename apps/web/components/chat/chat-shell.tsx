@@ -43,7 +43,11 @@ export function ChatShell({
           <header className="flex min-h-16 items-center justify-between gap-3 border-b border-border/60 px-4 sm:px-5">
             <div className="min-w-0">
               <h1 className="truncate text-base font-semibold tracking-tight">Messages</h1>
-              <p className="text-xs text-muted-foreground">Direct conversations</p>
+              <p className="text-xs text-muted-foreground">
+                {chat.unreadSummary.totalUnread > 0
+                  ? `${chat.unreadSummary.totalUnread} unread`
+                  : "Direct conversations"}
+              </p>
             </div>
             <Button
               variant="ghost"
