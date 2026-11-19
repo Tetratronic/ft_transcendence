@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import InviteList from "./invite_lists";
 
 type Event = { id: number; title: string; start: string; status: "live" | "upcoming"; format: string; ctftimeUrl: string };
 type EventsResponse = { events: Event[]; stale: boolean };
-type Team = { id: string; name: string; category: string[]; status: boolean };
+type Team = { id: string; name: string; category: string[]; status: boolean, slug: string };
 
 export function useCommunityOverview() {
   const events = useApiResource<EventsResponse>("/ctfs?status=all&days=90&limit=3");
@@ -110,6 +111,7 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
         </CardHeader>
         <CardContent><Button variant="outline" size="sm" render={<Link href="/profile/settings#privacy" />} nativeButton={false}>Review security<ArrowUpRight data-icon="inline-end" /></Button></CardContent>
       </Card>
+        <InviteList/>
       <p className="px-1 font-mono text-[11px] leading-5 text-muted-foreground">ft_transcendence<br />Built for the curious.</p>
     </div>
   );

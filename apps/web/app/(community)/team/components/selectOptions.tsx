@@ -1,27 +1,45 @@
+'use client'
 
-import { useState } from "react"
+import { useState } from 'react'
 
-export default function SelectOption({func} : {func: (str:string, value: any)=>void}){
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-    const [value, setValue] = useState(false);
+type Props = {
+  /** true = opened, false = closed. Optional: works on its own without it. */
+  status?: boolean
+  /** Old API, still supported: func("status", boolean) */
+  func?: (field: string, value: boolean) => void
+  onChange?: (isOpen: boolean) => void
+  label?: string
+  id?: string
+}
 
-    return (
-        <div className="mt-5 max-w-99">
-            <label className="block mb-1.5 text-sm text-fg-secondary">Status</label>
-            <select
-                value={value ? "opened" : "closed"}
-                onChange={(e) => {
-                    const isOpen = e.target.value === "opened";
-                    setValue(isOpen);
-                    func("status", isOpen);
-                }}
-                className="w-full px-3 py-2 text-fg-secondary bg-bg border border-border rounded-lg
-                cursor-pointer focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent
-                hover:border-accent-hover transition-colors"
-            >
-                <option value="closed">Closed</option>
-                <option value="opened">Opened</option>
-            </select>
-        </div>
-    )
+export default function SelectOption({ status, func, onChange, label = 'Status', id = 'status' }: Props) {
+  const [internal, setInternal] = useState(false)
+
+  // Controlled when the parent passes `status`, otherwise uses its own state
+  const isOpen = status ?? internal
+
+  const handleChange = (next: string | null) => {
+    const open = next === 'opened'
+    if (status === undefined) setInternal(open)
+    func?.('status', open)
+    onChange?.(open)
+  }
+
+  return (
+    <div className="w-full space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={isOpen ? 'opened' : 'closed'}  onValueChange={handleChange}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="closed">Closed</SelectItem>
+          <SelectItem value="opened">Opened</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  )
 }

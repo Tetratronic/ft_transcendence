@@ -8,6 +8,7 @@ type Tab = { label: string; value: FeedCategory };
 
 const TABS: Tab[] = [
   { label: "All", value: null },
+  { label: "Team", value: "team" },
   { label: "CTF", value: "ctf" },
   { label: "News", value: "news" },
   { label: "General", value: "general" },

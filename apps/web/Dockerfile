@@ -10,14 +10,13 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 
-# TODO: switch to --frozen-lockfile once pnpm-lock.yaml is regenerated and committed
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --no-frozen-lockfile
+    HUSKY=0 pnpm install --frozen-lockfile
 
 COPY apps/web apps/web
 
 # NEXT_PUBLIC_* values are inlined into the client bundle at build time
-ARG NEXT_PUBLIC_API_URL=https://localhost:8443/api
+ARG NEXT_PUBLIC_API_URL=/api
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_TELEMETRY_DISABLED=1
 

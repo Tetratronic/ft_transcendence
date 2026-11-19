@@ -28,60 +28,38 @@ export class ProfileController {
 
   @Get('all')
   findAll() {
-    try{
       return this.profileService.findAll();
-
-    }
-    catch(error){
-      return {message: "No users found"}
-    }
   }
-  //try catch to hndle erors of uer not found or data base empty 
-  // i should do some validation and input dtos 
-  // is should hanlde some auth from users 
-  /// i should handle when user deleted from profile endpoint it should be deleted from users and his data should gone 
-  // and else for update 
   @UseGuards(JwtAuthGuard)
   @Delete('me')
   async deleteMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
-    try{
-      console.log("delete me  ");
-       console.log(request.user.sub);
       return await  this.profileService.deleteMyProfile(request.user.sub);
-    }
-    catch(error){
-      return {message: "User not found"}
-    }
+    
+  
   }
   @Get("search")
   async search(@Query('name') name: string) {
-    try{
-      return await this.profileService.search(name)
-      
-    }
-    catch(error){
-      return {message: "User not found"}
-    }
+  
+     
+    const resut =  await this.profileService.search(name)
+
+    return resut;
+ 
   }
   @UseGuards(JwtAuthGuard) 
   @Patch('me/avatar')
   async updateAvatar(@Body() imageUrl: updateAvatar, @Req() request:Request & { user: AccessTokenPayload }) {
-    try {
-      
-    console.log("search avatar  ");
+    
+   
       return await this.profileService.updateUrl(imageUrl, request.user.sub);
 
-    }
-    catch(error){
-      return {message: "User not found"}
-    }
+  
   }
   @UseGuards(JwtAuthGuard)  
   @Get('me')
   async getMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
     try{
-      console.log("get user me ")
-      console.log(request.user.sub);
+
       return await  this.profileService.findMyProfile(request.user.sub);
     }
     catch(error){
@@ -92,45 +70,29 @@ export class ProfileController {
   @Patch('me')
 async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() request:Request & { user: AccessTokenPayload }){
 
-
-  try{
-    console.log("patch me   ");
     return  await this.profileService.updateMYprofile(request.user.sub, updateProfileDto);
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
 }
 
 
 @Get(':id')
 async findOne(@Param('id') id: string) {
-  try{
-    console.log("find id ");
+
     return await this.profileService.findOne(id);
 
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
+
+
 }
 
 @Patch(':id')
 async update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto) {
-  try{
-    console.log("update id ");
     return await this.profileService.update(id, updateProfileDto);
 
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
 }
 
 @Delete(':id')
 async remove(@Param('id') id: string) {
   try{
-          console.log("delete id  ");
+    
     return await this.profileService.remove(id);
 
   }
