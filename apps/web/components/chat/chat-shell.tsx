@@ -20,7 +20,7 @@ export function ChatShell({
   conversationState?: "loading" | "error" | "ready";
 }) {
   const { user } = useCurrentUser();
-  const chat = useChat(conversationState);
+  const chat = useChat(conversationState, user?.id ?? null);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const threadTitle = userName(chat.threadParticipant);
 
@@ -104,10 +104,25 @@ export function ChatShell({
                 </Avatar>
                 <div className="min-w-0">
                   <h2 className="truncate text-sm font-semibold">{threadTitle}</h2>
-                  <p className="text-xs text-muted-foreground">Direct conversation</p>
+                  <p className="text-xs text-muted-foreground">
+                    {chat.realtimeState === "connected"
+                      ? "Live"
+                      : chat.realtimeState === "connecting"
+                        ? "Connecting…"
+                        : chat.realtimeState === "error"
+                          ? "Reconnecting…"
+                          : "Offline"}
+                  </p>
                 </div>
               </header>
 
+              {chat.realtimeError && (
+                <Alert variant="destructive" className="mx-4 mt-3">
+                  <AlertDescription>
+                    Realtime connection issue: {chat.realtimeError}
+                  </AlertDescription>
+                </Alert>
+              )}
               {chat.readError && (
                 <Alert variant="destructive" className="mx-4 mt-3">
                   <AlertDescription>{chat.readError}</AlertDescription>
@@ -122,6 +137,7 @@ export function ChatShell({
                   hasMore={chat.hasOlderMessages}
                   loadingOlder={chat.loadingOlder}
                   olderError={chat.olderError}
+                  peerReadMessageId={chat.peerReadMessageId}
                   onLoadOlder={() => void chat.loadOlderMessages()}
                   onRetry={() => {
                     if (chat.activeConversationId) {
