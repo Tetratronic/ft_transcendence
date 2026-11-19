@@ -45,8 +45,9 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-center px-1">
-        <p className="font-mono text-xs text-muted-foreground">~/Cyber News</p>
+      <div className="flex items-center justify-center gap-2 px-1">
+        <span className="size-1.5 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" aria-hidden="true" />
+        <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">cyber_news</p>
       </div>
 
       <Card className="border-primary/50 bg-card/40 backdrop-blur-sm">
@@ -112,7 +113,7 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
         <CardContent><Button variant="outline" size="sm" render={<Link href="/profile/settings#privacy" />} nativeButton={false}>Review security<ArrowUpRight data-icon="inline-end" /></Button></CardContent>
       </Card>
         <InviteList/>
-      <p className="px-1 font-mono text-[11px] leading-5 text-muted-foreground">ft_transcendence<br />Built for the curious.</p>
+      <p className="px-1 font-mono text-[11px] leading-5 text-muted-foreground">Ring Zero<br />Built for the curious.</p>
     </div>
   );
 }

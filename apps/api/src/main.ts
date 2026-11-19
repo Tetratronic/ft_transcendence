@@ -27,7 +27,7 @@ async function bootstrap() {
     }),
   );
    const config = new DocumentBuilder()
-    .setTitle('ft_transcendence API')
+    .setTitle('Ring Zero API')
     .setDescription('API documentation')
     .setVersion('1.0')
     .addBearerAuth({
