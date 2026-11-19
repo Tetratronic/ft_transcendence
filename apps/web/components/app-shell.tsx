@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Compass } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -16,25 +15,28 @@ type AppShellProps = {
   children: ReactNode;
 };
 
+const PAGE_TITLES: Array<[prefix: string, title: string]> = [
+  ["/chat", "Chat"],
+  ["/friends", "Friends"],
+  ["/ctfs", "CTF events"],
+  ["/team", "Teams"],
+  ["/profile/settings", "Settings"],
+  ["/profile", "Profile"],
+  ["/search", "Search"],
+  ["/dashboard", "Home"],
+];
+
+function resolvePageTitle(pathname: string) {
+  const match = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return match?.[1] ?? "Home";
+}
+
 function ShellContent({ children }: AppShellProps) {
   const pathname = usePathname();
   const { openMobile, setOpenMobile } = useSidebar();
   const [exploreOpen, setExploreOpen] = useState(false);
   const community = useCommunityOverview();
-  let pageTitle = "Home";
-  if (pathname.startsWith("/chat")) {
-    pageTitle = "Chat";
-  } else if (pathname.startsWith("/friends")) {
-    pageTitle = "Friends";
-  } else if (pathname.startsWith("/ctfs")) {
-    pageTitle = "CTF events";
-  } else if (pathname.startsWith("/team")) {
-    pageTitle = "Teams";
-  } else if (pathname.startsWith("/profile/settings")) {
-    pageTitle = "Settings";
-  } else if (pathname.startsWith("/profile")) {
-    pageTitle = "Profile";
-  }
+  const pageTitle = resolvePageTitle(pathname);
 
   return (
     <>
@@ -42,7 +44,7 @@ function ShellContent({ children }: AppShellProps) {
         <AppSidebar />
       </aside>
       <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-        <SheetContent side="left" className="dark app-theme w-72! max-w-[calc(100vw-1rem)] p-0">
+        <SheetContent side="left" className="dark app-theme w-72! max-w-[calc(100vw-1rem)] border-r-border/70 bg-background p-0">
           <SheetHeader className="sr-only">
             <SheetTitle>Navigation</SheetTitle>
             <SheetDescription>Find your feed, CTFs, teams, and profile.</SheetDescription>
@@ -50,19 +52,29 @@ function ShellContent({ children }: AppShellProps) {
           <AppSidebar mobile />
         </SheetContent>
       </Sheet>
-      <div id="app-content" tabIndex={-1} className="flex min-w-0 flex-col border-x border-border/60 bg-background/90 outline-none">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/85 px-4 backdrop-blur-xl sm:px-6">
+      <div
+        id="app-content"
+        tabIndex={-1}
+        className="flex min-w-0 flex-col border-x border-border/70 bg-background/60 outline-none backdrop-blur-md"
+      >
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/70 bg-background/75 px-4 backdrop-blur-xl sm:px-6">
           <SidebarTrigger className="md:hidden" aria-label="Open navigation" />
-          <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{pageTitle}</p>
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Explore CTFs and teams" onClick={() => setExploreOpen(true)}><Compass /></Button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-lg font-bold tracking-tight">{pageTitle}</h1>
+          </div>
+          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Explore CTFs and teams" onClick={() => setExploreOpen(true)}>
+            <Compass />
+          </Button>
         </header>
         {children}
       </div>
-      <aside className="app-shell-discovery" aria-label="Community discovery"><CommunitySidebar {...community} /></aside>
+      <aside className="app-shell-discovery" aria-label="Community discovery">
+        <CommunitySidebar {...community} />
+      </aside>
       <Sheet open={exploreOpen} onOpenChange={setExploreOpen}>
-        <SheetContent className="dark app-theme w-96! max-w-[calc(100vw-1rem)] overflow-y-auto">
+        <SheetContent className="dark app-theme w-96! max-w-[calc(100vw-1rem)] border-l-border/70 bg-background/95 overflow-y-auto">
           <SheetHeader>
-            <SheetTitle>Explore the community</SheetTitle>
+            <SheetTitle className="font-display">Explore the community</SheetTitle>
             <SheetDescription>Your next challenge. Your next crew.</SheetDescription>
           </SheetHeader>
           <div className="px-4 pb-6"><CommunitySidebar {...community} /></div>
@@ -75,10 +87,8 @@ function ShellContent({ children }: AppShellProps) {
 export function AppShell({ children }: AppShellProps) {
   return (
     <div className="dark app-theme relative isolate min-h-dvh bg-background font-sans text-foreground">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 blur-md">
-        <Image src="/images/haze.jpg" alt="" fill sizes="100vw" className="object-cover opacity-25" />
-        <div className="absolute inset-0 bg-linear-to-b from-background/30 via-background/55 to-background/90" />
-      </div>
+      <div aria-hidden="true" className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-40 h-px bg-linear-to-r from-transparent via-primary/80 to-transparent" />
       <a href="#app-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">Skip to content</a>
       <SidebarProvider className="app-shell-grid">
         <ShellContent>{children}</ShellContent>

@@ -17,7 +17,11 @@ export default async function LoginPage({
   await redirectIfAuthenticated();
   return (
     <GuestOnly>
-      <AuthForm mode="login" verificationStatus={verificationStatus} />
+      <AuthForm
+        mode="login"
+        verificationStatus={verificationStatus}
+        backgroundSrc="/images/login.avif"
+      />
     </GuestOnly>
   );
 }

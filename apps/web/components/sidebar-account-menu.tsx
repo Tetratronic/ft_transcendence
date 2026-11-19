@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
-import { LogOut, MoreHorizontal, ShieldCheck, UserRound } from "lucide-react";
+import { LogOut, MoreHorizontal, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -70,6 +70,8 @@ export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
               <p className="truncate text-sm font-semibold">{name}</p>
               {account.data && <p className="truncate text-xs text-muted-foreground">@{account.data.username}</p>}
             </div>
+            <Menu.Item render={<Link href="/profile" prefetch={false} />} onClick={() => setOpenMobile(false)} className="mt-1 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-highlighted:bg-white/10"><UserRound aria-hidden="true" className="size-4" />Profile</Menu.Item>
+            <Menu.Item render={<Link href="/profile/settings" prefetch={false} />} onClick={() => setOpenMobile(false)} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-highlighted:bg-white/10"><Settings aria-hidden="true" className="size-4" />Settings</Menu.Item>
             {canAccessAdmin(account.data?.role) && <Menu.Item render={<Link href="/admin" prefetch={false} />} onClick={() => setOpenMobile(false)} className="mt-1 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-highlighted:bg-white/10"><ShieldCheck aria-hidden="true" className="size-4" />Administration</Menu.Item>}
             <Menu.Item
               disabled={signingOut}

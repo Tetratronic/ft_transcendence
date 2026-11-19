@@ -33,7 +33,15 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-export function AuthForm({ mode, verificationStatus }: { mode: AuthMode; verificationStatus?: "verified" | "invalid" }) {
+export function AuthForm({
+  mode,
+  verificationStatus,
+  backgroundSrc = "/images/login.avif",
+}: {
+  mode: AuthMode;
+  verificationStatus?: "verified" | "invalid";
+  backgroundSrc?: string;
+}) {
   const router = useRouter();
   const isRegister = mode === "register";
   const [resendEmail, setResendEmail] = useState<string | null>(null);
@@ -106,7 +114,7 @@ export function AuthForm({ mode, verificationStatus }: { mode: AuthMode; verific
   return (
     <main className="dark flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
        <Image
-        src="/images/m.jpg"
+        src={backgroundSrc}
         alt=""
         fill
         priority
@@ -114,7 +122,7 @@ export function AuthForm({ mode, verificationStatus }: { mode: AuthMode; verific
         className="object-cover opacity-50"
         />
       <Link href="/" className="font-mono text-md">
-        ft_transcendence
+        Ring Zero
       </Link>
       <Card className="w-full max-w-md border-primary/10 bg-card/45  backdrop-blur-xl">
         <CardHeader>
@@ -318,7 +326,7 @@ export function AuthForm({ mode, verificationStatus }: { mode: AuthMode; verific
           <p className="text-center text-sm text-muted-foreground">
             {isRegister
               ? "Already have an account? "
-              : "New to Transcendence? "}
+              : "New to Ring Zero? "}
             <Link
               className="font-medium text-foreground underline underline-offset-4"
               href={isRegister ? "/login" : "/register"}
