@@ -32,6 +32,14 @@ server {
   proxy_set_header Upgrade           $http_upgrade;
   proxy_set_header Connection        $connection_upgrade;
 
+  # Socket.IO uses the API's default /socket.io path.
+  location /socket.io/ {
+    proxy_pass http://api:3001;
+    proxy_buffering off;
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
+  }
+
   # NestJS API: /api/* -> api:3001/* (prefix stripped)
   location /api/ {
     proxy_pass http://api:3001/;
