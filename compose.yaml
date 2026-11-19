@@ -1,8 +1,9 @@
 # Whole stack in one command:  docker compose up --build
 # Then open https://localhost:8443 (self-signed certificate, accept it once).
 #
-#   browser ──HTTPS──> proxy (nginx) ──> web (Next.js :3000)
-#                                   └──> /api/* -> api (NestJS :3001) ──> postgres
+#   browser ──HTTPS──> proxy (nginx)
+#                       ├── /api/* and /socket.io/* -> api (NestJS :3001)
+#                       └── / -> web (Next.js :3000)
 #
 # Only the proxy is published; the other services stay on the internal network.
 
