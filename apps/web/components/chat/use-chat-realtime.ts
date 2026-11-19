@@ -112,5 +112,21 @@ export function useChatRealtime({
     };
   }, [userId]);
 
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+
+    const previousConversationId = joinedConversationRef.current;
+    if (previousConversationId && previousConversationId !== conversationId) {
+      socket.emit("conversation.leave", { conversationId: previousConversationId });
+      joinedConversationRef.current = null;
+    }
+
+    if (conversationId && joinedConversationRef.current !== conversationId) {
+      socket.emit("conversation.join", { conversationId });
+      joinedConversationRef.current = conversationId;
+    }
+  }, [conversationId]);
+
   return { realtimeState, realtimeError };
 }
