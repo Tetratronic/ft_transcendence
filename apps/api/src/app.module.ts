@@ -13,6 +13,7 @@ import { PostsModule } from './posts/posts.module';
 import { FeedModule } from './feed/feed.module';
 import { AvatarModule } from './avatar/avatar.module';
 import { CtfModule } from './ctf/ctf.module';
+import { SearchModule } from './search/search.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { LikeModule } from './likes/likes.module';
@@ -40,6 +41,7 @@ import { ChatModule } from './chat/chat.module';
     FeedModule,
     AvatarModule,
     CtfModule,
+    SearchModule,
     LikeModule,
     CommentsModule,
     MetricsModule,

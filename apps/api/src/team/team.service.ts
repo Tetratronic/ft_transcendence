@@ -1,23 +1,57 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { NotFoundError } from 'rxjs';
+import { Prisma, Role } from '@prisma/client';
+import { AwardIcon } from 'lucide-react';
+import { StringDecoder } from 'node:string_decoder';
 
 @Injectable()
 export class TeamService {
   constructor( private readonly prisma: PrismaService){}
+
+    private async assertCanManage(
+      teamId: string,
+      actorId: string,
+      db: Prisma.TransactionClient = this.prisma,
+    ) {
+     
+      const actor = await db.teamMember.findFirst({
+        where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER, Role.ADMIN] } },
+      });
+   
+      if (!actor) throw new ForbiddenException('Only team admins can do this');
+    }
+      private async checkIsTheOwner(
+      teamId: string,
+      actorId: string,
+      db: Prisma.TransactionClient = this.prisma,
+    ) {
+      
+      const actor = await db.teamMember.findFirst({
+        where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER] } },
+      });
+      
+      if (!actor) throw new ForbiddenException('Only team owner can do this');
+    }
+
   async create(createTeamDto: CreateTeamDto, user_id :string) {
- try{
-  return await this.prisma.teams.create({
+   try{
+    return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
             bio: createTeamDto.bio,
-            imageUrl: createTeamDto.image,
+            imageUrl: createTeamDto.imageUrl,
             category: createTeamDto.category,
             country: createTeamDto.country,
             status: createTeamDto.status,
             ranking: createTeamDto.ranking,
             requirement : createTeamDto.requirement,
+            website: createTeamDto.website, 
+            discord: createTeamDto.discord,
+            github: createTeamDto.github,
+            tagline: createTeamDto.tagline,
+            slug: createTeamDto.slug,
              Owner_id: user_id,
             
              member: {create:{
@@ -42,21 +76,30 @@ export class TeamService {
   }
 
   async  findAll() {
-    return await this.prisma.teams.findMany();
+    return await this.prisma.teams.findMany( { orderBy: { created: 'desc' }, // newest first
+  take: 10});
   }
 
  async  findOne(id: string) {
     const team = await this.prisma.teams.findUnique({where: {id: id}});
+   
     if (!team){
-      console.log("team not found")
-      return new NotFoundException("team not found")
+       
+      const slug  = await this.prisma.teams.findUnique({where: {slug: id}})
 
+      if (!slug)
+         throw new NotFoundException("team not found")
+      
+      return slug;
     }
+    
     return team; 
   }
 
  async update(id: string, updateTeamDto: UpdateTeamDto, user_id : string) {
     // id is of the user just the
+
+
     const member = await this.prisma.teams.findUnique({where:{id: id},
       include:{
         member:{where:{User_id: user_id}}
@@ -64,17 +107,23 @@ export class TeamService {
     })
     if (!member?.member)
         throw new Error("member is not part of this team");
+      await this.checkIsTheOwner(id, user_id);
     return await  this.prisma.teams.update({
       where:{id: id},
       data:{
         name: updateTeamDto.name,
         bio: updateTeamDto.bio,
-        imageUrl: updateTeamDto.image,
+        imageUrl: updateTeamDto.imageUrl,
         category: updateTeamDto.category,
         country: updateTeamDto.country,
         status: updateTeamDto.status,
         requirement: updateTeamDto.requirement,
         ranking: updateTeamDto.ranking,
+        website: updateTeamDto.website, 
+        discord: updateTeamDto.discord,
+        github: updateTeamDto.github,
+        tagline: updateTeamDto.tagline,
+        slug: updateTeamDto.slug,
       }
     });
   }
@@ -83,37 +132,41 @@ export class TeamService {
     return  await this.prisma.teams.delete({where:{id: id}});
   }
 
-  async findTeamMembers(id: string){
-    const member  = await this.prisma.teams.findMany({where:{id: id}})
-    return member;
-  }
+async findTeamMembers(id: string) {
 
-async joinTeam(user_id: string, id: string){
+  const members = await this.prisma.teamMember.findMany({
+    where: { team_id: id },
+    select: {
+      id: true,
+      role: true,
+      User_id: true,
+      auth: {
+        select: {
+          profile: {
+            select: {
+              name: true,
+              lastName: true,
+              imageUrl: true,
+            },
+          },
+        },
+      },
+    },
+  });
 
-   
-   return await this.prisma.teams.update(
-      {where:{id: id},
-    data:{
-      member:{
-        // User_id: user_id,
-        connect:{id: user_id}
-      }      
-    }})
-  }
 
-  async LeaveTeam(user_id: string, id: string){
+  // flatten to match the frontend TeamMember type
+  return members.map((m) => ({
+    id: m.id,
+    role: m.role,
+    User_id: m.User_id,
+    name: m.auth?.profile?.name ?? "",
+    lastname: m.auth?.profile?.lastName ?? "",
+    imageUrl: m.auth?.profile?.imageUrl ?? "",
+  }));
+}
 
-    
-   
-    return await this.prisma.teams.update(
-    { where:{id: id},
-      data:{
-        member:{
-          disconnect:{id: user_id}
-      }      
-    }
-  })
-  }
+  
   async findTeams( status: boolean){
 
     return await this.prisma.teams.findMany({
@@ -127,6 +180,65 @@ async joinTeam(user_id: string, id: string){
     }
     return teams; 
   }
+async changeOwnerShipOfTheTeam(teamId: string, actorId: string, userId: string, status: Role){
 
+  await this.checkIsTheOwner(teamId, actorId);
+  if (userId === actorId) {
+    throw new BadRequestException('You cannot change your own role');
+  }
+  try{
+    const { count} = await this.prisma.teamMember.updateMany({where: {team_id: teamId, User_id: userId},
+      data:{role: status}})
 
+    if (count == 0) throw  new NotFoundException("user is not part of the team ")
+
+    if (status == Role.OWNER){
+            await this.prisma.teams.update({where: {id: teamId},
+                data:{Owner_id: userId}})
+          await this.prisma.teamMember.updateMany({where:{team_id: teamId, User_id: actorId}, 
+            data: {role: Role.ADMIN}})
+
+      }
+      return {userId: userId, role: Role.OWNER}
+  
+  }catch(error){
+    return error;
+  }
+  }
+  async removeMember(userId: string, teamId: string, actorId: string){
+   
+    await this.checkIsTheOwner(teamId, actorId);
+    if (userId == actorId)  return new ForbiddenException("the you don't have access  to delete owner  ")
+    const user = this.prisma.teamMember.findUnique({where:{User_id_team_id: {User_id: userId, team_id: teamId}}})
+    if (!user) return new  NotFoundError('Member  not found ');
+      
+    try {
+      await this.prisma.teamMember.delete({
+        where: { User_id_team_id: { team_id: teamId, User_id: userId } }, // needs @@unique([team_id, User_id])
+      });
+      return { message: 'Member removed' };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundException('Member not found');
+    }
+    throw error; // any other error: let Nest return 500
+  }
+    
+
+  }
+  async leaveTeam(teamId:string, userId: string){
+   
+      const user = await this.prisma.teamMember.findUnique({
+        where:{User_id_team_id:{team_id:teamId, User_id: userId}}
+      })
+      if (!user)
+          throw new NotFoundError('Member not part of team');
+      try{
+        await this.prisma.teamMember.delete({where:{User_id_team_id: {team_id: teamId, User_id: userId}}})
+      }
+      catch(error){
+        return error;
+      }
+
+  }
 }

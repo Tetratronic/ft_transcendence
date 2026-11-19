@@ -22,13 +22,13 @@ export default async function submitTheImage(arg: Type) {
                 arg.setImageUploaded(true);
             }
             else {
-                console.log("error in request ");
+                
                 arg.setImageError("Upload failed, please try again");
                 throw new Error("Error in submit image")
             }
         }
         catch (error) {
-            console.log("log error", error);
+           
             arg.setImageError("Upload failed, please try again");
         }
     }

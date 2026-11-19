@@ -1,9 +1,14 @@
 node_modules
+.pnpm-store
 .env
 .env.local
 dist
 .next
 upload
+uploads
+TODO
+*.spec
+*.spec.*
 TODO
 apps/api/src/chat/chat.gateway.spec.ts
 apps/api/src/chat/chat.service.spec.ts

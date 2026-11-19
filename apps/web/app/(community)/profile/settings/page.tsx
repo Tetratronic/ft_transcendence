@@ -14,10 +14,11 @@ import { API_URL } from '@/lib/api'
 import { BIO_MAX, LEVELS, LINKS, type Level } from './config'
 import { Field, TagInput, TextField } from './form-parts'
 import { useProfileForm } from './use-profile-form'
+import DangerZone from './DrangerZone'
 
 // List of IANA timezones supported by the browser (not in every TypeScript version, hence the cast).
 function getTimezones(): string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+  const intl = Intl as unknown as { supportedValuesOf?: (key: string | null) => string[] }
   return intl.supportedValuesOf?.('timeZone') ?? []
 }
 
@@ -26,12 +27,17 @@ export default function SettingsPage() {
     form, set, discard,
     errors, errorCount, hasErrors,
     dirty, loading, saving, uploading,
-    save, uploadPhoto,
+    save, uploadPhoto, user
   } = useProfileForm()
 
   const fileInput = useRef<HTMLInputElement>(null)
+
   const timezones = getTimezones()
 
+  function detectTimezone() {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (tz) set('timezone', tz)
+  }
   /* ---------- Event handlers ---------- */
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault() // stop the browser from reloading the page
@@ -42,10 +48,6 @@ export default function SettingsPage() {
     const file = e.target.files?.[0]
     e.target.value = '' // lets the user pick the same file again later
     if (file) uploadPhoto(file)
-  }
-
-  function detectTimezone() {
-    set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone)
   }
 
   /* ---------- Loading state ---------- */
@@ -159,7 +161,7 @@ export default function SettingsPage() {
 
               <Field id="timezone" label="Timezone" error={errors.timezone}>
                 <div className="flex gap-2">
-                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v)}>
+                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v ?? '')}>
                     <SelectTrigger id="timezone" className="w-full" aria-invalid={!!errors.timezone}>
                       <SelectValue placeholder="Select a timezone" />
                     </SelectTrigger>
@@ -258,6 +260,9 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
+          <div>
+            <DangerZone Profile={user}/>
+          </div>
       </form>
     </main>
   )

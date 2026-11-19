@@ -1,112 +1,116 @@
-import { useState, useMemo } from "react";
-import { Search, ChevronDown, Check } from "lucide-react";
-import countries from "i18n-iso-countries";
-import en from "i18n-iso-countries/langs/en.json";
+'use client'
 
-countries.registerLocale(en);
+import { useState } from 'react'
+import { Check, ChevronsUpDown } from 'lucide-react'
+import countries from 'i18n-iso-countries'
+import en from 'i18n-iso-countries/langs/en.json'
 
-export const COUNTRIES = Object.entries(countries.getNames("en"))
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
+
+countries.registerLocale(en)
+
+export const COUNTRIES = Object.entries(countries.getNames('en'))
   .map(([code, name]) => ({ code, name }))
-  .sort((a, b) => a.name.localeCompare(b.name));
+  .sort((a, b) => a.name.localeCompare(b.name))
 
+// "MA" -> flag emoji
 function codeToEmoji(code: string) {
   return code
     .toUpperCase()
-    .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
+    .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)))
 }
-type T = {
 
- country?: string;
-  
-  func: (str: string, value: any)=>void
+type Props = {
+  /** Selected country code, e.g. "MA". Optional: works on its own without it. */
+  country?: string
+  /** Old API, still supported: func("country", code) */
+  func?: (field: string, value: string) => void
+  onChange?: (code: string) => void
+  label?: string
+  id?: string
 }
-export default function CountrySelect(arg: T) {
-  const [selected, setSelected] = useState<string | null>(null); // stores country code
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
 
-  const filtered = useMemo(
-    () =>
-      COUNTRIES.filter((c) =>
-        c.name.toLowerCase().includes(query.toLowerCase())
-      ),
-    [query]
-  );
+export default function CountrySelect({
+  country,
+  func,
+  onChange,
+  label = 'Country',
+  id = 'country',
+}: Props) {
+  const [internal, setInternal] = useState('')
+  const [open, setOpen] = useState(false)
 
-  const selectedCountry = COUNTRIES.find((c) => c.code === selected);
-  // if (arg.country)
-  //     setSelected(arg.country)
+  // Controlled when the parent passes `country`, otherwise uses its own state
+  const selected = country ?? internal
+  const selectedCountry = COUNTRIES.find((c) => c.code === selected)
+
   const handleSelect = (code: string) => {
-    setSelected(code);
-    
-    setOpen(false);
-    setQuery("");
-    arg.func("country", code);
-  };
-  if (filtered.length === 0)
-      setQuery("")
+    if (country === undefined) setInternal(code)
+    func?.('country', code)
+    onChange?.(code)
+    setOpen(false)
+  }
 
   return (
-    <div className="relative w-full max-w-99">
-      <label className="mt-6 block font-body text-fg">Country</label>
+    <div className="w-full space-y-2">
+      <Label htmlFor={id}>{label}</Label>
 
-      {/* Trigger */}
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between border border-border hover:border-accent-hover p-2 rounded-md mt-2"
-      >
-        <span className="flex items-center gap-2">
-          {selectedCountry ? (
-            <>
-              <span>{codeToEmoji(selectedCountry.code)}</span>
-              <span>{selectedCountry.name}</span>
-            </>
-          ) : (
-            <span className="text-fg-muted">Select a country...</span>
-          )}
-        </span>
-        <ChevronDown className="w-4 h-4 text-fg-muted" />
-      </button>
-
-      {/* Dropdown */}
-      {open && (
-        <div className="absolute z-10 w-full mt-1 border border-border rounded-md bg-surface shadow-md">
-          {/* Search box */}
-          <div className="flex items-center gap-2 px-2 py-1 border-b border-border">
-            <Search className="w-4 h-4 text-fg-muted" />
-            <input
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search country..."
-              className="w-full bg-transparent outline-none py-1"
-            />
-          </div>
-
-          {/* List */}
-          <div className="max-h-60 overflow-y-auto">
-            {filtered.length === 0 && (
-              <div className="px-3 py-2 text-fg-muted text-sm">No results </div>
-             
-        
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger >
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            className="w-full justify-between font-normal"
+          >
+            {selectedCountry ? (
+              <span className="flex items-center gap-2">
+                <span>{codeToEmoji(selectedCountry.code)}</span>
+                <span>{selectedCountry.name}</span>
+              </span>
+            ) : (
+              <span className="text-muted-foreground">Select a country...</span>
             )}
-            {filtered.map((c) => (
-              <div
-                key={c.code}
-                onClick={() => handleSelect(c.code)}
-                className="flex items-center justify-between px-3 py-1.5 hover:bg-border/30 cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <span>{codeToEmoji(c.code)}</span>
-                  <span>{c.name}</span>
-                </span>
-                {selected === c.code && <Check className="w-4 h-4 text-accent" />}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+          <Command>
+            <CommandInput placeholder="Search country..." />
+            <CommandList className="max-h-60">
+              <CommandEmpty>No results.</CommandEmpty>
+              <CommandGroup>
+                {COUNTRIES.map((c) => (
+                  <CommandItem
+                    key={c.code}
+                    value={c.name}
+                    keywords={[c.code]} // typing "MA" also finds Morocco
+                    onSelect={() => handleSelect(c.code)}
+                  >
+                    <span>{codeToEmoji(c.code)}</span>
+                    <span className="flex-1">{c.name}</span>
+                    <Check className={cn('size-4', selected === c.code ? 'opacity-100' : 'opacity-0')} />
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
     </div>
-  );
+  )
 }
