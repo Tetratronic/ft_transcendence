@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
-import { createDirectConversation, getChatMessages, listChatConversations, markChatConversationRead, sendChatMessage, type ChatConversation, type ChatMessage, type ChatReadState } from "@/lib/chat-api";
+import { createDirectConversation, getChatMessages, getChatUnreadSummary, listChatConversations, markChatConversationRead, sendChatMessage, type ChatConversation, type ChatMessage, type ChatReadState, type ChatUnreadSummary } from "@/lib/chat-api";
 import { getErrorMessage, type ConversationListState, type MessageState } from "./chat-utils";
 import { useChatRealtime } from "./use-chat-realtime";
 
@@ -31,6 +31,11 @@ export function useChat(
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [peerReadMessageId, setPeerReadMessageId] = useState<string | null>(null);
+  const [unreadSummary, setUnreadSummary] = useState<ChatUnreadSummary>({
+    totalUnread: 0,
+    conversations: [],
+  });
+  const seenMessageIds = useRef(new Set<string>());
   const conversationRequestId = useRef(0);
   const olderRequestId = useRef(0);
   const clientMessageId = useRef<string | null>(null);
@@ -85,6 +90,30 @@ export function useChat(
     }
   }, []);
 
+  const refreshUnreadSummary = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const summary = await getChatUnreadSummary(signal);
+      if (signal?.aborted) return;
+      setUnreadSummary(summary);
+
+      const unreadByConversation = new Map(
+        summary.conversations.map((item) => [item.conversationId, item.unreadCount]),
+      );
+      setConversations((current) => current.map((conversation) =>
+        unreadByConversation.has(conversation.conversationId)
+          ? {
+              ...conversation,
+              unreadCount: unreadByConversation.get(conversation.conversationId) ?? 0,
+            }
+          : { ...conversation, unreadCount: 0 },
+      ));
+    } catch (error) {
+      if (!signal?.aborted) {
+        setRefreshError(getErrorMessage(error));
+      }
+    }
+  }, []);
+
   const loadMessages = useCallback(async (conversationId: string, signal?: AbortSignal) => {
     setMessageState("loading");
     setMessageError(null);
@@ -93,6 +122,7 @@ export function useChat(
     try {
       const page = await getChatMessages(conversationId, null, signal);
       if (signal?.aborted || activeConversationRef.current !== conversationId) return;
+      page.messages.forEach((message) => seenMessageIds.current.add(message.id));
       setMessages((current) => {
         const messagesById = new Map(
           [...page.messages, ...current].map((message) => [message.id, message]),
@@ -116,6 +146,7 @@ export function useChat(
               ? { ...conversation, unreadCount: 0 }
               : conversation,
           ));
+          void refreshUnreadSummary();
         })
         .catch((error: unknown) => {
           if (!signal?.aborted && activeConversationRef.current === conversationId) {
@@ -127,9 +158,11 @@ export function useChat(
       setMessageError(getErrorMessage(error));
       setMessageState("error");
     }
-  }, []);
+  }, [refreshUnreadSummary]);
 
   const onMessageCreated = useCallback((message: ChatMessage) => {
+    if (seenMessageIds.current.has(message.id)) return;
+    seenMessageIds.current.add(message.id);
     setConversations((current) => {
       const updated = current.map((conversation) =>
         conversation.conversationId === message.conversationId
@@ -137,6 +170,11 @@ export function useChat(
               ...conversation,
               lastMessageAt: message.createdAt,
               updatedAt: message.updatedAt,
+              unreadCount: activeConversationRef.current === message.conversationId
+                ? 0
+                : message.senderId === userId
+                  ? conversation.unreadCount
+                  : conversation.unreadCount + 1,
               lastMessage: {
                 id: message.id,
                 content: message.content,
@@ -156,7 +194,27 @@ export function useChat(
       });
     });
 
-    if (activeConversationRef.current !== message.conversationId) return;
+    if (activeConversationRef.current !== message.conversationId) {
+      if (message.senderId !== userId) {
+        setUnreadSummary((current) => ({
+          totalUnread: current.totalUnread + 1,
+          conversations: current.conversations.some((item) =>
+            item.conversationId === message.conversationId
+          )
+            ? current.conversations.map((item) =>
+                item.conversationId === message.conversationId
+                  ? { ...item, unreadCount: item.unreadCount + 1 }
+                  : item,
+              )
+            : [
+                ...current.conversations,
+                { conversationId: message.conversationId, unreadCount: 1 },
+              ],
+        }));
+        void loadConversations({ quiet: true });
+      }
+      return;
+    }
 
     setMessages((current) => current.some((existing) => existing.id === message.id)
       ? current
@@ -172,6 +230,7 @@ export function useChat(
               : conversation,
           ));
           setReadError(null);
+          void refreshUnreadSummary();
         })
         .catch((error: unknown) => {
           if (activeConversationRef.current === message.conversationId) {
@@ -179,7 +238,7 @@ export function useChat(
           }
         });
     }
-  }, [userId]);
+  }, [loadConversations, refreshUnreadSummary, userId]);
 
   const onConversationRead = useCallback((state: ChatReadState & { userId: string }) => {
     if (
@@ -192,8 +251,9 @@ export function useChat(
 
   const onReconnect = useCallback((conversationId: string | null) => {
     void loadConversations({ quiet: true });
+    void refreshUnreadSummary();
     if (conversationId) void loadMessages(conversationId);
-  }, [loadConversations, loadMessages]);
+  }, [loadConversations, loadMessages, refreshUnreadSummary]);
 
   const { realtimeState, realtimeError } = useChatRealtime({
     userId,
@@ -208,10 +268,27 @@ export function useChat(
   }, [activeConversationId]);
 
   useEffect(() => {
+    const refreshForVisibleTab = () => {
+      if (document.visibilityState === "visible") {
+        void loadConversations({ quiet: true });
+        void refreshUnreadSummary();
+      }
+    };
+
+    window.addEventListener("focus", refreshForVisibleTab);
+    document.addEventListener("visibilitychange", refreshForVisibleTab);
+    return () => {
+      window.removeEventListener("focus", refreshForVisibleTab);
+      document.removeEventListener("visibilitychange", refreshForVisibleTab);
+    };
+  }, [loadConversations, refreshUnreadSummary]);
+
+  useEffect(() => {
     const controller = new AbortController();
     void loadConversations({ signal: controller.signal });
+    void refreshUnreadSummary(controller.signal);
     return () => controller.abort();
-  }, [loadConversations]);
+  }, [loadConversations, refreshUnreadSummary]);
 
   useEffect(() => {
     olderRequestId.current += 1;
@@ -290,6 +367,7 @@ export function useChat(
       ) return;
       setMessages((current) => {
         const existingIds = new Set(current.map((message) => message.id));
+        page.messages.forEach((message) => seenMessageIds.current.add(message.id));
         return [
           ...page.messages.filter((message) => !existingIds.has(message.id)),
           ...current,
@@ -326,6 +404,7 @@ export function useChat(
 
     try {
       const message = await sendChatMessage(conversationId, content, requestId);
+      seenMessageIds.current.add(message.id);
       if (activeConversationRef.current === conversationId) {
         setMessages((current) => current.some((existing) => existing.id === message.id)
           ? current
@@ -390,6 +469,8 @@ export function useChat(
     realtimeState,
     realtimeError,
     peerReadMessageId,
+    unreadSummary,
+    refreshUnreadSummary,
     loadConversations,
     loadMessages,
     selectConversation,
