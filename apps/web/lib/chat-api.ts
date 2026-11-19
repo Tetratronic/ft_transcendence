@@ -68,6 +68,16 @@ export type ChatReadState = {
   readMessageId: string | null;
 };
 
+export type ChatUnreadConversation = {
+  conversationId: string;
+  unreadCount: number;
+};
+
+export type ChatUnreadSummary = {
+  totalUnread: number;
+  conversations: ChatUnreadConversation[];
+};
+
 async function getErrorMessage(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
@@ -154,4 +164,10 @@ export function markChatConversationRead(
     ),
     signal,
   });
+}
+
+export function getChatUnreadSummary(
+  signal?: AbortSignal,
+): Promise<ChatUnreadSummary> {
+  return requestJson("/chat/unread-count", { signal });
 }
