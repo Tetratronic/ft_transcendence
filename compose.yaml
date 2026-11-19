@@ -1,8 +1,9 @@
 # Local stack with mail inbox: docker compose --profile dev up --build
 # Then open https://localhost:8443 (self-signed certificate, accept it once).
 #
-#   browser ──HTTPS──> proxy (nginx) ──> web (Next.js :3000)
-#                                   └──> /api/* -> api (NestJS :3001) ──> postgres
+#   browser ──HTTPS──> proxy (nginx)
+#                       ├── /api/* and /socket.io/* -> api (NestJS :3001)
+#                       └── / -> web (Next.js :3000)
 #
 # Only the proxy is public; database and development tools bind to loopback.
 # Monitoring is optional: add -f compose.monitoring.yaml after -f compose.yaml.
