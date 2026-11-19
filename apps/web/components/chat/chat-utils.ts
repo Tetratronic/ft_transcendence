@@ -31,6 +31,24 @@ export function formatTime(value: string | null | undefined) {
     : { month: "short", day: "numeric" }).format(date);
 }
 
+export function formatDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
 export function friendDisplayName(friend: Friendship["friend"]) {
   return friend.profile?.name?.trim() || friend.username;
 }
