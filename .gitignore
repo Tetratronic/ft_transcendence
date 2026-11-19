@@ -8,6 +8,3 @@ TODO
 apps/api/src/chat/chat.gateway.spec.ts
 apps/api/src/chat/chat.service.spec.ts
 pnpm-lock.yaml
-apps/api/prisma/migrations/*
-!apps/api/prisma/migrations/20261118230000_limit_chat_to_direct_text/
-!apps/api/prisma/migrations/20261118230000_limit_chat_to_direct_text/migration.sql
