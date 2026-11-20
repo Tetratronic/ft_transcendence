@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 const archivo = Archivo({
   variable: "--font-archivo",
@@ -29,9 +30,10 @@ export default function RootLayout({
       lang="en"
       className={`${archivo.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-    
-      <body>{children}</body>
-      
+      <body>
+        {children}
+        <Toaster theme="dark" position="top-right" richColors closeButton />
+      </body>
     </html>
   );
 }
