@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { Settings } from "lucide-react"
+import { MessageSquare, Settings } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { leaveTeam, sendJoinRequest } from "../_lib/team-api"
 import type { Team, ViewerRole } from "../settings/_lib/types"
@@ -45,6 +45,16 @@ export default function TeamActions({
   
   return (
     <div className="flex flex-wrap items-center gap-3">
+      {(role === "admin" || role === "member") && (
+        <Link
+          href={`/team/${team.id}/chat`}
+          className={buttonVariants({ variant: "default" })}
+        >
+          <MessageSquare className="mr-2 h-4 w-4" />
+          Team Chat
+        </Link>
+      )}
+
       {role === "admin" && (
         <Link
           href={`/team/${team.id}/settings`}
