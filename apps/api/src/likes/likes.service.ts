@@ -25,6 +25,7 @@ export class LikesService {
                 notice: count ? {
                     actorId: userId,
                     recipientId: post.authorId,
+                    likedPostId: postId,
                     text: 'liked your post.',
                     href: `/dashboard/posts/${postId}`,
                 } : undefined,

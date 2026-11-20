@@ -5,7 +5,7 @@ import { SocketGateway } from '../websocket/websocket.gateway';
 
 type Notice = Pick<
   Prisma.NotificationUncheckedCreateInput,
-  'actorId' | 'recipientId' | 'text' | 'href'
+  'actorId' | 'recipientId' | 'text' | 'href' | 'likedPostId'
 >;
 
 @Injectable()
@@ -24,8 +24,8 @@ export class NotificationsService {
     const { result, notice } = await this.prisma.$transaction(async (tx) => {
       const { result, notice } = await write(tx);
       if (!notice || notice.actorId === notice.recipientId) return { result };
-      await tx.notification.create({ data: notice });
-      return { result, notice };
+      const { count } = await tx.notification.createMany({ data: notice, skipDuplicates: true });
+      return { result, notice: count ? notice : undefined };
     });
     if (notice) this.sockets.notifyUser(notice.recipientId, notice.href);
     return result;
