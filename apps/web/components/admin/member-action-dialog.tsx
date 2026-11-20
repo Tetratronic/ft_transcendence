@@ -2,12 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { ConfirmAction } from "@/components/moderation/confirm-action";
-import { roleLabels, type GlobalRole } from "@/lib/moderation-permissions";
-import { setUserBan, setUserRole, type ManagedUser } from "@/lib/moderation-api";
+import {
+  roleLabels,
+  type GlobalRole,
+} from "@/lib/admin-permissions";
+import {
+  setAdminUserBan,
+  setAdminUserRole,
+  type AdminUser,
+} from "@/lib/admin-api";
 import { ApiError } from "@/lib/posts-api";
 
 export type MemberAction =
-  { user: ManagedUser; kind: "ban" } | { user: ManagedUser; kind: "role"; role: GlobalRole };
+  | { user: AdminUser; kind: "ban" }
+  | { user: AdminUser; kind: "role"; role: GlobalRole };
 
 export function MemberActionDialog({
   action,
@@ -21,7 +29,8 @@ export function MemberActionDialog({
   const router = useRouter();
   const { user } = action;
   const banning = action.kind === "ban" && !user.bannedAt;
-  const label = action.kind === "role" ? "Change role" : banning ? "Ban user" : "Unban user";
+  const label =
+    action.kind === "role" ? "Change role" : banning ? "Ban user" : "Unban user";
   const description =
     action.kind === "role"
       ? `Their role will change from ${roleLabels[user.role]} to ${roleLabels[action.role]}.${action.role === "SUPERADMIN" ? " This grants full administrative access, including role management." : ""}`
@@ -34,16 +43,17 @@ export function MemberActionDialog({
       title={`${action.kind === "role" ? "Change role for" : banning ? "Ban" : "Unban"} @${user.username}?`}
       description={description}
       label={label}
-      reason={banning}
+      reason={banning || action.kind === "role"}
       destructive={banning}
       onClose={onClose}
       onConfirm={async (reason) => {
         try {
-          if (action.kind === "role") await setUserRole(user.id, action.role);
-          else await setUserBan(user.id, banning, reason);
+          if (action.kind === "role")
+            await setAdminUserRole(user.id, action.role, reason);
+          else await setAdminUserBan(user.id, banning, reason);
         } catch (err) {
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-            // Re-run the server page's access check when permissions may have changed.
+            router.replace("/dashboard");
             router.refresh();
           }
           throw err;

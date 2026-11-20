@@ -18,13 +18,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { CurrentUser } from "@/hooks/use-current-user";
-import type { UsersPage } from "@/lib/moderation-api";
+import type { AdminSession } from "@/lib/admin-session";
+import type { UsersPage } from "@/lib/admin-api";
+import type { GlobalRole } from "@/lib/admin-permissions";
 import { MemberRow } from "./member-row";
 import type { MemberAction } from "./member-action-dialog";
 
 export function MembersTable({
   actor,
+  permissions,
+  assignable,
   members,
   loading,
   error,
@@ -33,7 +36,9 @@ export function MembersTable({
   onReset,
   onPageChange,
 }: {
-  actor: CurrentUser;
+  actor: AdminSession;
+  permissions: readonly string[];
+  assignable: GlobalRole[];
   members: UsersPage | null;
   loading: boolean;
   error: string | null;
@@ -82,7 +87,9 @@ export function MembersTable({
   return (
     <>
       <Table className="block md:table">
-        <TableCaption className="sr-only">Community members and moderation controls</TableCaption>
+        <TableCaption className="sr-only">
+          Community members and administrative controls
+        </TableCaption>
         <TableHeader className="hidden md:table-header-group">
           <TableRow>
             <TableHead scope="col">Member / contact</TableHead>
@@ -95,11 +102,21 @@ export function MembersTable({
         </TableHeader>
         <TableBody className="block md:table-row-group">
           {members.data.map((user) => (
-            <MemberRow key={user.id} user={user} actor={actor} onAction={onAction} />
+            <MemberRow
+              key={user.id}
+              user={user}
+              actor={actor}
+              permissions={permissions}
+              assignable={assignable}
+              onAction={onAction}
+            />
           ))}
         </TableBody>
       </Table>
-      <nav aria-label="Member pages" className="flex flex-wrap items-center justify-between gap-3">
+      <nav
+        aria-label="Member pages"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <p className="text-xs text-muted-foreground">
           Page {members.page} of {members.totalPages}
         </p>
