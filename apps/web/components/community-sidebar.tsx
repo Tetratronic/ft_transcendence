@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays, Flag, ShieldCheck, Users } from "lucide-react";
 import { useApiResource } from "@/hooks/use-api-resource";
+import { LegalLinks } from "@/components/legal-links";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -112,8 +113,8 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
         </CardHeader>
         <CardContent><Button variant="outline" size="sm" render={<Link href="/profile/settings#privacy" />} nativeButton={false}>Review security<ArrowUpRight data-icon="inline-end" /></Button></CardContent>
       </Card>
-        <InviteList/>
-      <p className="px-1 font-mono text-[11px] leading-5 text-muted-foreground">Ring Zero<br />Built for the curious.</p>
+      <InviteList />
+      <LegalLinks />
     </div>
   );
 }
