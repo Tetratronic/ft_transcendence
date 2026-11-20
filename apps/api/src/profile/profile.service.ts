@@ -9,43 +9,12 @@ import { Prisma } from '@prisma/client';
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
 
-
-
- async findAll() {
-  
-    return await this.prisma.userProfile.findMany();
-  }
-
  async findOne(id: string) {
     return await this.prisma.userProfile.findUnique({
       where: { id},
+      omit: {email: true}
     });
   }
-
- async update(id: string, updateProfileDto: UpdateProfileDto) {
-
-    return await this.prisma.userProfile.update({
-      where: { id },
-      data: updateProfileDto,
-    });
-  }
-
-  async remove(id: string) {
-    
-   try {
-    return await this.prisma.user.delete({ where: { id: id } })
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === 'P2025') throw new NotFoundException('User not found')
-      if (error.code === 'P2003')
-        throw new ConflictException('Transfer or delete your teams first')
-    }
-
-    throw error
-  }
-
-    }
-
 
   async search(name: string) {
   const term = name?.trim()
