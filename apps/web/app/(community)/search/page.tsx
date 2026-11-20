@@ -6,9 +6,11 @@ import { LoaderCircle, Search } from "lucide-react";
 
 import { SearchPagination } from "@/components/search/search-pagination";
 import { UserResultCard } from "@/components/search/user-result-card";
+import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
+import { canModerateContent } from "@/lib/moderation-permissions";
 import {
   deletePost,
   getCategories,
@@ -60,6 +62,7 @@ const TAB_LABELS: Record<SearchTab, { one: string; many: string }> = {
 export default function SearchPage() {
   const router = useRouter();
   const { user: currentUser } = useCurrentUser();
+  const canManagePosts = canModerateContent(currentUser?.role);
 
   const [tab, setTab] = useState<SearchTab>("posts");
   const [query, setQuery] = useState("");
@@ -79,6 +82,7 @@ export default function SearchPage() {
   const [attempt, setAttempt] = useState(0);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -226,7 +230,10 @@ export default function SearchPage() {
   }
 
   async function handleDelete(post: Post) {
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    const message = post.authorId === currentUser?.id
+      ? "Delete this post? This cannot be undone."
+      : "You are deleting another member's post as a moderator. This cannot be undone.";
+    if (!window.confirm(message)) return;
 
     setActionError(null);
 
@@ -487,6 +494,8 @@ export default function SearchPage() {
                     }
                     onShare={() => handleShare(post)}
                     isOwner={currentUser?.id === post.authorId}
+                    canManage={canManagePosts}
+                    onEdit={() => setEditingPost(post)}
                     onDelete={() => void handleDelete(post)}
                   />
                 );
@@ -546,6 +555,26 @@ export default function SearchPage() {
             <SearchPagination result={teamResult} onPage={setPage} />
           )}
         </>
+      )}
+
+      {editingPost && (
+        <CreatePost
+          post={editingPost}
+          onClose={() => setEditingPost(null)}
+          onUpdated={(updated) => {
+            setPostResult((current) =>
+              current
+                ? {
+                    ...current,
+                    data: current.data.map((item) =>
+                      item.id === updated.id ? updated : item,
+                    ),
+                  }
+                : current,
+            );
+            setEditingPost(null);
+          }}
+        />
       )}
     </div>
   );
