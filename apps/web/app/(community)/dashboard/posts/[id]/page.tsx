@@ -8,6 +8,7 @@ import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
+import { canModerateContent } from "@/lib/moderation-permissions";
 import { ApiError, deletePost, getPost, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function PostDetailPage() {
@@ -15,6 +16,7 @@ export default function PostDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const { user: currentUser } = useCurrentUser();
+  const canManagePosts = canModerateContent(currentUser?.role);
 
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
@@ -103,7 +105,10 @@ export default function PostDetailPage() {
 
   async function handleDeletePost() {
     if (!post) return;
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    const message = post.authorId === currentUser?.id
+      ? "Delete this post? This cannot be undone."
+      : "You are deleting another member's post as a moderator. This cannot be undone.";
+    if (!window.confirm(message)) return;
 
     setActionError(null);
     try {
@@ -205,6 +210,7 @@ export default function PostDetailPage() {
               liked={post.likedByMe}
               clampContent={false}
               isOwner={isOwner}
+              canManage={canManagePosts}
               onEdit={() => setEditing(true)}
               onDelete={() => void handleDeletePost()}
               onLike={() => void handleLike()}
