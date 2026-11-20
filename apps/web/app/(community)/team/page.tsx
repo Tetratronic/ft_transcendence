@@ -54,6 +54,7 @@ export default function TeamProfile() {
   useEffect(() => {
     const trimmed = query.trim()
     const id = ++requestId.current
+    const controller = new AbortController()
 
     const load = async () => {
       setLoading(true)
@@ -62,30 +63,32 @@ export default function TeamProfile() {
           ? `/team/search?name=${encodeURIComponent(trimmed)}`
           : FILTER_ENDPOINTS[filter]
 
-        const response = await apiFetch(url)
+        const response = await apiFetch(url, { signal: controller.signal })
         if (!response.ok) throw new Error(`Error ${response.status}`)
 
-        const data: Team[] = await response.json()
-        if (id !== requestId.current) return // a newer request replaced this one
+        const data: unknown = await response.json()
+        if (controller.signal.aborted || id !== requestId.current) return // a newer request replaced this one
 
-        setTeams(data)
+        setTeams(Array.isArray(data) ? (data as Team[]) : [])
         setError(null)
-      } catch (err) {
-        if (id !== requestId.current) return
-        console.error(err)
+      } catch {
+        if (controller.signal.aborted || id !== requestId.current) return
         setError(
           trimmed
             ? "Unable to search teams."
             : "Unable to load teams. Please try again."
         )
       } finally {
-        if (id === requestId.current) setLoading(false)
+        if (!controller.signal.aborted && id === requestId.current) setLoading(false)
       }
     }
 
     // Debounce only while searching; filters load immediately
     const timer = setTimeout(load, trimmed ? SEARCH_DEBOUNCE_MS : 0)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
   }, [query, filter, reloadKey])
 
   const handleFilterChange = useCallback((value: string) => {

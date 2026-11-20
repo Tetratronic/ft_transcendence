@@ -260,6 +260,7 @@ export default function CreateTeamPage() {
   function setField(field: string, value: any) {
     setValues((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => ({ ...prev, [field]: undefined }))
+    if (serverError) setServerError(null)
   }
 
   // Props shared by the plain text inputs and textareas.
@@ -334,10 +335,15 @@ export default function CreateTeamPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(buildPayload(values)),
       })
-      const json = await response.json()
+      const json = await response.json().catch(() => null)
 
       if (!response.ok) {
-        setServerError(getServerMessage(json))
+        const message = getServerMessage(json)
+        if (message.toLowerCase().includes('slug')) {
+          setErrors((prev) => ({ ...prev, slug: message }))
+          document.getElementById('slug')?.focus()
+        }
+        setServerError(message)
         return
       }
       router.push('/team')

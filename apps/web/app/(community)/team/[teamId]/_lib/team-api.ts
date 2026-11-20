@@ -1,9 +1,10 @@
 import { API_URL } from "@/lib/api"
+import { apiFetch } from "@/lib/api-client"
 import type { CurrentUser, JoinRequest, teamInvitations } from "../settings/_lib/types"
 
 
 // Where your NestJS serves uploaded images
-export const IMAGE_BASE = "http://localhost:3001/avatar/"
+export const IMAGE_BASE = `${API_URL}/avatar/`
 
 // All backend paths in one place (API_URL is added for you)
 export const endpoints = {
@@ -35,9 +36,8 @@ async function request(path: string, options: RequestInit = {}) {
     throw new Error("Endpoint is empty. Fill it in team-api.ts")
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    credentials: "include", // send the login cookie
-    headers: { "Content-Type": "application/json" },
+  const response = await apiFetch(path, {
+    headers: { "Content-Type": "application/json", ...options.headers },
     ...options,
   })
 

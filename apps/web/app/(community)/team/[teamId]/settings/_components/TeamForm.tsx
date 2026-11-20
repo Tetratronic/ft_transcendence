@@ -92,6 +92,7 @@ export default function TeamForm(props: Props) {
   function setField(field: string, value: any) {
     setValues((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => ({ ...prev, [field]: undefined }))
+    if (serverError) setServerError(null)
   }
 
   function bind(field: TextField) {
@@ -154,7 +155,12 @@ export default function TeamForm(props: Props) {
     try {
       await onSubmit(buildPayload(values))
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Something went wrong.')
+      const message = err instanceof Error ? err.message : 'Something went wrong.'
+      if (message.toLowerCase().includes('slug')) {
+        setErrors((prev) => ({ ...prev, slug: message }))
+        document.getElementById('slug')?.focus()
+      }
+      setServerError(message)
     } finally {
       setIsSubmitting(false)
     }

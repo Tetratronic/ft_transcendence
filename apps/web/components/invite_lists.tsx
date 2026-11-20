@@ -3,25 +3,29 @@
 import { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { API_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api-client";
 
-// change this to your backend url
+type TeamInviteItem = {
+  id: string;
+  expireDate: string;
+  inviter?: { name?: string | null } | null;
+  team?: { name?: string | null } | null;
+};
 
 // ---------- one card ----------
-function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => void }) {
+function InviteCard({ invite, onDone }: { invite: TeamInviteItem; onDone: (id: string) => void }) {
   const [loading, setLoading] = useState(false);
 
   // action is "accept" or "reject"
   async function handle(action: string) {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/team-invite/${invite.id}/${action}`, {
+      const res = await apiFetch(`/team-invite/${invite.id}/${action}`, {
         method: "PATCH",
-        credentials: "include", // sends your login cookie
-        // if you use a token instead, add:
-        // headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) onDone(invite.id); // remove card from the list
+    } catch {
+      // Keep card visible so the user can retry.
     } finally {
       setLoading(false);
     }
@@ -51,13 +55,29 @@ function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => v
 
 // ---------- the list ----------
 export default function InviteList() {
-  const [invites, setInvites] = useState<any[]>([]);
+  const [invites, setInvites] = useState<TeamInviteItem[]>([]);
 
   useEffect(() => {
-    fetch(`${API_URL}/team-invite/userRequests`, { credentials: "include" })
-      .then((res) =>  res.json())
-      .then((data) => setInvites(Array.isArray(data) ? data : data.invites ?? []));
-    
+    const controller = new AbortController();
+
+    apiFetch("/team-invite/userRequests", { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data) ? data : (data?.invites ?? []);
+      })
+      .then((list) => {
+        if (!controller.signal.aborted) {
+          setInvites(list);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setInvites([]);
+        }
+      });
+
+    return () => controller.abort();
   }, []);
 
   
