@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -71,9 +72,9 @@ export function CreateUserDialog({
       );
       onOpenChange(false);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not create this account.",
-      );
+      const message = err instanceof Error ? err.message : "Could not create this account.";
+      toast.error(message);
+      setError(message);
     } finally {
       setPending(false);
     }

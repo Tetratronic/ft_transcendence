@@ -1,5 +1,6 @@
 "use client";
 
+import { withMutationToast } from "@/lib/mutation-notifications";
 import { useEffect, useRef, useState } from "react";
 import { Ban, ShieldCheck } from "lucide-react";
 import type { CurrentUser } from "@/hooks/use-current-user";
@@ -91,7 +92,10 @@ export function BanUserButton({
           destructive={!banned}
           onClose={() => setConfirming(false)}
           onConfirm={async (reason) => {
-            const user = await setAdminUserBan(userId, !banned, reason);
+            const user = await withMutationToast(
+              setAdminUserBan(userId, !banned, reason),
+              `${banned ? "Unbanned" : "Banned"} @${target.username}.`,
+            );
             setTarget(user);
             window.dispatchEvent(
               new CustomEvent("moderation-user-updated", { detail: user }),

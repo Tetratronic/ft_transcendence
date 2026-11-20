@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { ConfirmAction } from "@/components/moderation/confirm-action";
 import {
@@ -52,6 +53,7 @@ export function MemberActionDialog({
             await setAdminUserRole(user.id, action.role, reason);
           else await setAdminUserBan(user.id, banning, reason);
         } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Could not update this account.");
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
             router.replace("/dashboard");
             router.refresh();
