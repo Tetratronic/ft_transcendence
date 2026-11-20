@@ -1,5 +1,6 @@
 "use client";
 
+import { withMutationToast } from "@/lib/mutation-notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
 import { createDirectConversation, getChatMessages, getChatUnreadSummary, listChatConversations, markChatConversationRead, sendChatMessage, type ChatConversation, type ChatDisplayMessage, type ChatMessage, type ChatReadState, type ChatUnreadSummary } from "@/lib/chat-api";
@@ -350,7 +351,10 @@ export function useChat(
   }
 
   async function startConversation(friendship: Friendship) {
-    const conversation = await createDirectConversation(friendship.friend.id);
+    const conversation = await withMutationToast(
+      createDirectConversation(friendship.friend.id),
+      `Conversation with @${friendship.friend.username} opened.`,
+    );
     setSelectedFriend(friendship.friend);
     setPeerReadMessageId(null);
     setMessages([]);
@@ -447,7 +451,10 @@ export function useChat(
     }
 
     try {
-      const message = await sendChatMessage(conversationId, content, requestId);
+      const message = await withMutationToast(
+        sendChatMessage(conversationId, content, requestId),
+        "Message sent.",
+      );
       seenMessageIds.current.add(message.id);
       if (activeConversationRef.current === conversationId) {
         setMessages((current) => {
