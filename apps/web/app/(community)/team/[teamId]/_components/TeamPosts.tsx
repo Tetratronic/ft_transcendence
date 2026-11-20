@@ -7,7 +7,7 @@ import { PostCard } from "@/components/ui/teamPostCard";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { canModerateContent } from "@/lib/moderation-permissions";
-import { getPost, relativeTime, type Post } from "@/lib/posts-api";
+import { deletePost, getPost, relativeTime, type Post } from "@/lib/posts-api";
 import type { ViewerRole } from "../settings/_lib/types";
 
 const PAGE_SIZE = 10;
@@ -81,11 +81,7 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
       : "You are deleting another member's post as a moderator. This cannot be undone.";
     if (!window.confirm(message)) return;
     try {
-      const res = await fetch(`${API_URL}/posts/${encodeURIComponent(postId)}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error(`Failed to delete post (${res.status})`);
+      await deletePost(postId);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not delete post");
