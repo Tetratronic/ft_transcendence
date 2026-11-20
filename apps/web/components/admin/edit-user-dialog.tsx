@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -56,9 +57,9 @@ export function EditUserDialog({
       onSaved(`Updated @${updated.username}.`);
       onOpenChange(false);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not update this account.",
-      );
+      const message = err instanceof Error ? err.message : "Could not update this account.";
+      toast.error(message);
+      setError(message);
     } finally {
       setPending(false);
     }

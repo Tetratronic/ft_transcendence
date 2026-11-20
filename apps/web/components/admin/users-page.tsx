@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, RefreshCw, Users } from "lucide-react";
@@ -7,7 +8,6 @@ import { ApiError } from "@/lib/posts-api";
 import { getAdminStats, getAdminUsers, getRoleMatrix, type AdminStats, type RoleMatrix, type UsersPage as UsersPageData } from "@/lib/admin-api";
 import { hasPermission, type GlobalRole } from "@/lib/admin-permissions";
 import type { AdminSession } from "@/lib/admin-session";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +32,6 @@ export function UsersPage({ actor }: { actor: AdminSession }) {
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<MemberAction | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (query.trim() === filters.search) return;
@@ -138,11 +137,6 @@ export function UsersPage({ actor }: { actor: AdminSession }) {
         </div>
       </div>
 
-      {notice && (
-        <Alert role="status">
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
 
       <Card aria-labelledby="members-title">
         <CardHeader>
@@ -197,7 +191,7 @@ export function UsersPage({ actor }: { actor: AdminSession }) {
         onOpenChange={setCreateOpen}
         assignable={assignable}
         onCreated={(message) => {
-          setNotice(message);
+          toast.success(message);
           reload();
         }}
       />
@@ -207,7 +201,7 @@ export function UsersPage({ actor }: { actor: AdminSession }) {
           action={action}
           onClose={() => setAction(null)}
           onSuccess={(message) => {
-            setNotice(message);
+            toast.success(message);
             reload();
           }}
         />

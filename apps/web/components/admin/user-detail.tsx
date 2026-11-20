@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -56,7 +57,6 @@ export function AdminUserDetail({
 }) {
   const router = useRouter();
   const permissions = actor.permissions;
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [action, setAction] = useState<MemberAction | null>(null);
@@ -88,13 +88,13 @@ export function AdminUserDetail({
       router.replace("/dashboard");
       router.refresh();
     }
-    setError(
-      err instanceof Error ? err.message : "Could not complete this action.",
-    );
+    const message = err instanceof Error ? err.message : "Could not complete this action.";
+    toast.error(message);
+    setError(message);
   }
 
   function refreshWith(message: string) {
-    setNotice(message);
+    toast.success(message);
     setError(null);
     router.refresh();
   }
@@ -142,11 +142,6 @@ export function AdminUserDetail({
         </Button>
       </div>
 
-      {notice && (
-        <Alert role="status">
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -394,6 +389,7 @@ export function AdminUserDetail({
               handleError(err);
               throw err;
             }
+            toast.success(`Deleted @${user.username}.`);
             router.push("/admin/users");
             router.refresh();
           }}
