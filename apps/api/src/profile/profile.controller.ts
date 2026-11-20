@@ -8,14 +8,12 @@ import { updateAvatar } from './dto/update-avatar.dto';
 // import { AccessTokenPayload } from 'src/auth/jwt.strategy';
 
 
-// POST   /profile                  → create (or handled automatically at registration)
 // GET    /profile/me               → get your own profile (full detail)
 // GET    /profile/:id              → get another user's public profile
-// GET    /profile                  → list all profiles (paginated)
 // GET    /profile/search?name=x    → search profiles
 // PATCH  /profile/me               → update your own profile
 // PATCH  /profile/me/avatar        → upload/update avatar image
-// DELETE /profile/me               → delete (soft-delete) your own profile
+// DELETE /profile/me               → delete your own account
 
 @Controller('profile')
 export class ProfileController {
@@ -26,10 +24,6 @@ export class ProfileController {
   //   return this.profileService.create(userId, createProfileDto);
   // }
 
-  @Get('all')
-  findAll() {
-      return this.profileService.findAll();
-  }
   @UseGuards(JwtAuthGuard)
   @Delete('me')
   async deleteMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
@@ -73,31 +67,9 @@ async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() requ
     return  await this.profileService.updateMYprofile(request.user.sub, updateProfileDto);
 }
 
-
 @Get(':id')
 async findOne(@Param('id') id: string) {
 
     return await this.profileService.findOne(id);
-
-
-
-}
-
-@Patch(':id')
-async update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto) {
-    return await this.profileService.update(id, updateProfileDto);
-
-}
-
-@Delete(':id')
-async remove(@Param('id') id: string) {
-  try{
-    
-    return await this.profileService.remove(id);
-
-  }
-  catch(error){
-    return {message: "User not found"}
-  }
 }
 }
