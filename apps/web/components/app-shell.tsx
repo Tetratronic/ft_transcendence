@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Compass } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CommunitySidebar, useCommunityOverview } from "@/components/community-sidebar";
+import { NotificationBell } from "@/components/notification-bell";
 import { AppSidebar } from "@/components/ui/app-sidebar";
 import { Button } from "@/components/ui/button";
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
@@ -62,6 +63,7 @@ function ShellContent({ children }: AppShellProps) {
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-lg font-bold tracking-tight">{pageTitle}</h1>
           </div>
+          <NotificationBell />
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Explore CTFs and teams" onClick={() => setExploreOpen(true)}>
             <Compass />
           </Button>
