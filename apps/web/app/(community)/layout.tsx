@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
+import { RealtimeProvider } from "@/components/realtime-provider";
 
 export default function CommunityLayout({ children }: { children: ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  return <RealtimeProvider><AppShell>{children}</AppShell></RealtimeProvider>;
 }

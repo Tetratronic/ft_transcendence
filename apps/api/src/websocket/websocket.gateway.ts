@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 import type { AccessTokenPayload } from '../auth/jwt.strategy';
 import { websocketOptions } from './websocket.options';
@@ -13,7 +13,7 @@ export type AuthenticatedSocket = Socket<
 >;
 
 @WebSocketGateway(websocketOptions)
-export class SocketGateway implements OnGatewayInit {
+export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
   @WebSocketServer() private server!: Server;
 
   constructor(
@@ -27,6 +27,14 @@ export class SocketGateway implements OnGatewayInit {
         .then(() => next())
         .catch(() => next(new Error('Unauthorized')));
     });
+  }
+
+  handleConnection(client: AuthenticatedSocket) {
+    return client.join(`user:${client.data.userId}`);
+  }
+
+  notifyUser(userId: string, href?: string) {
+    this.server.to(`user:${userId}`).emit('notifications.changed', href);
   }
 
   emitToRoom(room: string, event: string, payload: unknown) {
