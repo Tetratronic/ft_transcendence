@@ -140,24 +140,12 @@
   color: var(--foreground);
 }
 
-/* Layered black canvas with a red glow and a faint technical grid. */
+/* Layered black canvas with a red glow. */
 .app-backdrop {
   background:
     radial-gradient(55rem 38rem at 6% -14%, color-mix(in oklch, var(--primary) 22%, transparent), transparent 62%),
     radial-gradient(42rem 32rem at 104% -6%, color-mix(in oklch, var(--primary) 10%, transparent), transparent 58%),
     linear-gradient(180deg, oklch(0.17 0.005 285), oklch(0.13 0.004 285));
-}
-
-.app-backdrop::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-  background-size: 72px 72px;
-  mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 25%, transparent 78%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 25%, transparent 78%);
 }
 
 .app-shell-grid {
