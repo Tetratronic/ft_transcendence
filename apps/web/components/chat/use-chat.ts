@@ -259,18 +259,17 @@ export function useChat(
     }
   }, [userId]);
 
-  const onReconnect = useCallback((conversationId: string | null) => {
+  const refreshChat = useCallback((conversationId: string | null) => {
     void loadConversations({ quiet: true });
     void refreshUnreadSummary();
     if (conversationId) void loadMessages(conversationId);
   }, [loadConversations, loadMessages, refreshUnreadSummary]);
 
   const { realtimeState, realtimeError } = useChatRealtime({
-    userId,
     conversationId: activeConversationId,
     onMessageCreated,
     onConversationRead,
-    onReconnect,
+    refreshChat,
   });
 
   useEffect(() => {
