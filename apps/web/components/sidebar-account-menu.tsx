@@ -1,5 +1,6 @@
 "use client";
 
+import { withMutationToast } from "@/lib/mutation-notifications";
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -36,7 +37,7 @@ export function SidebarAccountMenu({ mobile = false }: { mobile?: boolean }) {
     setSigningOut(true);
     setError(null);
     try {
-      await logoutSession();
+      await withMutationToast(logoutSession(), "Signed out.");
       setOpenMobile(false);
       router.replace("/login");
       router.refresh();

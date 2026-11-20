@@ -120,6 +120,7 @@ export function useProfileForm() {
       if (!res.ok) throw new Error()
 
       const { imageUrl } = await res.json()
+      if (!imageUrl) throw new Error('Missing image URL')
       set('imageUrl', imageUrl)
       setInitial((current) => ({ ...current, imageUrl })) // already saved on the server
       toast.success('Photo updated')

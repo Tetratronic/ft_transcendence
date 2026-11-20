@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -84,6 +85,7 @@ export function AuthForm({
         if (!isRegister && typeof body === "object" && body !== null && "code" in body && body.code === "EMAIL_NOT_VERIFIED") {
           setResendEmail(data.email.trim().toLowerCase());
         }
+        toast.error(message);
         form.setError("root.server", { message });
         return;
       }
@@ -98,16 +100,18 @@ export function AuthForm({
             ? body.message
             : "Account created. Check your email to confirm it.";
 
+        toast.success(message);
         setSuccessMessage(message);
         setResendEmail(data.email.trim().toLowerCase());
         return;
       }
+      toast.success("Signed in.");
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      form.setError("root.server", {
-        message: "The authentication service is unavailable. Please try again.",
-      });
+      const message = "The authentication service is unavailable. Please try again.";
+      toast.error(message);
+      form.setError("root.server", { message });
     }
   }
 
