@@ -4,12 +4,18 @@ import { teamApi } from "@/app/(community)/team/[teamId]/settings/_lib/teamApi";
 import { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { API_URL } from "@/lib/api";
+import { useApiResource } from "@/hooks/use-api-resource";
+import { useRealtime } from "@/components/realtime-provider";
 
-// change this to your backend url
+type Invitation = {
+  id: string;
+  expireDate: string;
+  team: { name: string };
+  inviter: { username: string };
+};
 
 // ---------- one card ----------
-function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => void }) {
+function InviteCard({ invite, onDone }: { invite: Invitation; onDone: () => void }) {
   const [loading, setLoading] = useState(false);
 
   // action is "accept" or "reject"
@@ -18,7 +24,7 @@ function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => v
     try {
       if (action === "accept") await teamApi.acceptInvitation(invite.id);
       else await teamApi.rejectInvitation(invite.id);
-      onDone(invite.id);
+      onDone();
     } catch {
       // The action reports its error through Sonner. Keep the invitation available to retry.
     } finally {
@@ -29,9 +35,9 @@ function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => v
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>{invite.inviter?.name} invited you</CardTitle>
+        <CardTitle>@{invite.inviter.username} invited you</CardTitle>
         <CardDescription>
-          Join team <b>{invite.team?.name}</b> · expires{" "}
+          Join team <b>{invite.team.name}</b> · expires{" "}
           {new Date(invite.expireDate).toLocaleDateString()}
         </CardDescription>
       </CardHeader>
@@ -50,27 +56,23 @@ function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => v
 
 // ---------- the list ----------
 export default function InviteList() {
-  const [invites, setInvites] = useState<any[]>([]);
+  const { socket } = useRealtime();
+  const { data: invites, error, reload } = useApiResource<Invitation[]>(socket ? "/team-invite/userRequests" : null);
 
   useEffect(() => {
-    fetch(`${API_URL}/team-invite/userRequests`, { credentials: "include" })
-      .then((res) =>  res.json())
-      .then((data) => setInvites(Array.isArray(data) ? data : data.invites ?? []));
-    
-  }, []);
+    const refresh = (href?: string) => { if (href === "/team/invitations") reload(); };
+    socket?.on("notifications.changed", refresh);
+    return () => { socket?.off("notifications.changed", refresh); };
+  }, [socket, reload]);
 
-  
-
-  function removeInvite(id: string) {
-    setInvites((current) => current.filter((i) => i.id !== id));
-  }
-
+  if (error) return <Button variant="ghost" onClick={reload}>Retry loading invitations</Button>;
+  if (!invites) return null;
   if (invites.length === 0) return <p>No invitations</p>;
 
   return (
     <div className="flex flex-col gap-4">
       {invites.map((invite) => (
-        <InviteCard key={invite.id} invite={invite} onDone={removeInvite} />
+        <InviteCard key={invite.id} invite={invite} onDone={reload} />
       ))}
     </div>
   );
