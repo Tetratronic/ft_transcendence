@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import InviteList from "./invite_lists";
 
 type Event = { id: number; title: string; start: string; status: "live" | "upcoming"; format: string; ctftimeUrl: string };
 type EventsResponse = { events: Event[]; stale: boolean };
@@ -46,11 +45,6 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-center gap-2 px-1">
-        <span className="size-1.5 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" aria-hidden="true" />
-        <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">cyber_news</p>
-      </div>
-
       <Card className="border-primary/50 bg-card/40 backdrop-blur-sm">
         <CardHeader>
           <CardTitle><h2>On the calendar</h2></CardTitle>
@@ -113,7 +107,6 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
         </CardHeader>
         <CardContent><Button variant="outline" size="sm" render={<Link href="/profile/settings#privacy" />} nativeButton={false}>Review security<ArrowUpRight data-icon="inline-end" /></Button></CardContent>
       </Card>
-      <InviteList />
       <LegalLinks />
     </div>
   );
