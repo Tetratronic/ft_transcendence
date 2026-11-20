@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { attachCounts } from '../feed/post.counts';
 
@@ -12,6 +13,34 @@ type SearchInput = {
     hasImage?: boolean;
     userId?: string;
 };
+
+type PeopleSearchInput = {
+    q: string;
+    page: number;
+    limit: number;
+    userId?: string;
+};
+
+type TeamSearchInput = {
+    q: string;
+    page: number;
+    limit: number;
+};
+
+function buildPage<T>(data: T[], page: number, limit: number, total: number) {
+    const totalPages = Math.ceil(total / limit);
+    const hasMore = page < totalPages;
+
+    return {
+        data,
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore,
+        nextPage: hasMore ? page + 1 : null,
+    };
+}
 
 @Injectable()
 export class SearchService {
@@ -88,16 +117,106 @@ export class SearchService {
             }),
             this.prisma.post.count({ where }),
         ]);
+        return buildPage(attachCounts(posts), page, take, total);
+    }
 
-        const hasMore = skip + posts.length < total;
-        return {
-            data: attachCounts(posts),
-            page,
-            limit: take,
-            total,
-            totalPages: Math.ceil(total / take),
-            hasMore,
-            nextPage: hasMore ? page + 1 : null,
+    async searchUsers({ q, page, limit, userId }: PeopleSearchInput) {
+        const take = Math.min(limit, 50);
+        const skip = (page - 1) * take;
+
+        const where: Prisma.UserWhereInput = {
+            bannedAt: null,
+            ...(userId ? { id: { not: userId } } : {}),
+            ...(q
+                ? {
+                    OR: [
+                        { username: { contains: q, mode: 'insensitive' } },
+                        { profile: { is: { name: { contains: q, mode: 'insensitive' } } } },
+                        { profile: { is: { lastName: { contains: q, mode: 'insensitive' } } } },
+                        { profile: { is: { headline: { contains: q, mode: 'insensitive' } } } },
+                    ],
+                }
+                : {}),
         };
+
+        const [users, total] = await Promise.all([
+            this.prisma.user.findMany({
+                where,
+                skip,
+                take,
+                orderBy: { username: 'asc' },
+                select: {
+                    id: true,
+                    username: true,
+                    profile: {
+                        select: {
+                            id: true,
+                            name: true,
+                            lastName: true,
+                            imageUrl: true,
+                            headline: true,
+                            country: true,
+                            level: true,
+                        },
+                    },
+                },
+            }),
+            this.prisma.user.count({ where }),
+        ]);
+        return buildPage(users, page, take, total);
+    }
+
+    async searchTeams({ q, page, limit }: TeamSearchInput) {
+        const take = Math.min(limit, 50);
+        const skip = (page - 1) * take;
+
+        const where: Prisma.TeamsWhereInput = q
+            ? {
+                OR: [
+                    { name: { contains: q, mode: 'insensitive' } },
+                    { slug: { contains: q, mode: 'insensitive' } },
+                    { tagline: { contains: q, mode: 'insensitive' } },
+                    { bio: { contains: q, mode: 'insensitive' } },
+                ],
+            }
+            : {};
+
+        const [teams, total] = await Promise.all([
+            this.prisma.teams.findMany({
+                where,
+                skip,
+                take,
+                orderBy: { name: 'asc' },
+                select: {
+                    id: true,
+                    name: true,
+                    slug: true,
+                    imageUrl: true,
+                    category: true,
+                    country: true,
+                    status: true,
+                    tagline: true,
+                    _count: { select: { member: true } },
+                },
+            }),
+            this.prisma.teams.count({ where }),
+        ]);
+
+        return buildPage(
+            teams.map((team) => ({
+                id: team.id,
+                name: team.name,
+                slug: team.slug,
+                imageUrl: team.imageUrl,
+                category: team.category,
+                country: team.country,
+                status: team.status,
+                tagline: team.tagline,
+                memberCount: team._count.member,
+            })),
+            page,
+            take,
+            total,
+        );
     }
 }
