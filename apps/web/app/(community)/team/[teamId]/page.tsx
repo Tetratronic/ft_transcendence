@@ -1,3 +1,4 @@
+import { SERVER_API_URL } from "@/lib/api"
 import { notFound } from "next/navigation"
 import TeamProfile from "./TeamProfile"
 import type { Team, TeamMember } from "./settings/_lib/types"
@@ -12,7 +13,7 @@ export default async function Page({
 
 
 
-  const res = await fetch(`http://localhost:3001/team/${id}`, {
+  const res = await fetch(`${SERVER_API_URL}/team/${id}`, {
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
   })
@@ -23,7 +24,7 @@ export default async function Page({
   const team: Team | undefined = Array.isArray(data) ? data[0] : data
   if (!team) notFound()
 
-  const membersRes = await fetch(`http://localhost:3001/team/${team.id}/members`, {
+  const membersRes = await fetch(`${SERVER_API_URL}/team/${team.id}/members`, {
     cache: "no-store",
   })
   const json = membersRes.ok ? await membersRes.json() : { member: [] }
