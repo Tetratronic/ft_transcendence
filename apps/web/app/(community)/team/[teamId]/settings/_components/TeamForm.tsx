@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
-import { apiFetch } from '@/lib/api-client'
+import { teamApi } from '../_lib/teamApi'
 import { API_URL } from '@/lib/api'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -128,13 +128,9 @@ export default function TeamForm(props: Props) {
     }
 
     setImageStatus('uploading')
-    const form = new FormData()
-    form.append('image', file)
     try {
-      const response = await apiFetch('/avatar/upload', { method: 'POST', body: form })
-      if (!response.ok) throw new Error('Upload failed')
-      const json = await response.json()
-      setField('imageUrl', json.url ?? '')
+      const imageUrl = await teamApi.uploadImage(file)
+      setField('imageUrl', imageUrl)
       setImageStatus('done')
     } catch {
       setImageStatus('error')

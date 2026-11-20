@@ -1,5 +1,6 @@
 "use client";
 
+import { teamApi } from "@/app/(community)/team/[teamId]/settings/_lib/teamApi";
 import { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,16 +13,14 @@ function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => v
   const [loading, setLoading] = useState(false);
 
   // action is "accept" or "reject"
-  async function handle(action: string) {
+  async function handle(action: "accept" | "reject") {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/team-invite/${invite.id}/${action}`, {
-        method: "PATCH",
-        credentials: "include", // sends your login cookie
-        // if you use a token instead, add:
-        // headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) onDone(invite.id); // remove card from the list
+      if (action === "accept") await teamApi.acceptInvitation(invite.id);
+      else await teamApi.rejectInvitation(invite.id);
+      onDone(invite.id);
+    } catch {
+      // The action reports its error through Sonner. Keep the invitation available to retry.
     } finally {
       setLoading(false);
     }
@@ -63,7 +62,7 @@ export default function InviteList() {
   
 
   function removeInvite(id: string) {
-    setInvites(invites.filter((i) => i.id !== id));
+    setInvites((current) => current.filter((i) => i.id !== id));
   }
 
   if (invites.length === 0) return <p>No invitations</p>;
