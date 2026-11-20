@@ -5,14 +5,23 @@
   - A unique constraint covering the columns `[passwordResetTokenHash]` on the table `User` will be added. If there are existing duplicate values, this will fail.
 
 */
--- CreateEnum
-CREATE TYPE "ConversationType" AS ENUM ('DIRECT');
+DO $$ BEGIN
+  CREATE TYPE "ConversationType" AS ENUM ('DIRECT');
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
 
--- CreateEnum
-CREATE TYPE "ConversationParticipantRole" AS ENUM ('MEMBER', 'ADMIN', 'OWNER');
+DO $$ BEGIN
+  CREATE TYPE "ConversationParticipantRole" AS ENUM ('MEMBER', 'ADMIN', 'OWNER');
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
 
--- CreateEnum
-CREATE TYPE "MessageType" AS ENUM ('TEXT');
+DO $$ BEGIN
+  CREATE TYPE "MessageType" AS ENUM ('TEXT');
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AlterEnum
 BEGIN;
@@ -25,12 +34,8 @@ DROP TYPE "public"."FriendshipStatus_old";
 ALTER TABLE "Friendship" ALTER COLUMN "status" SET DEFAULT 'PENDING';
 COMMIT;
 
--- AlterTable
-ALTER TABLE "User" ADD COLUMN     "passwordResetExpiresAt" TIMESTAMP(3),
-ADD COLUMN     "passwordResetTokenHash" TEXT;
-
 -- CreateTable
-CREATE TABLE "Conversation" (
+CREATE TABLE IF NOT EXISTS "Conversation" (
     "id" TEXT NOT NULL,
     "type" "ConversationType" NOT NULL DEFAULT 'DIRECT',
     "title" TEXT,
@@ -45,7 +50,7 @@ CREATE TABLE "Conversation" (
 );
 
 -- CreateTable
-CREATE TABLE "ConversationParticipant" (
+CREATE TABLE IF NOT EXISTS "ConversationParticipant" (
     "id" TEXT NOT NULL,
     "conversationId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -60,7 +65,7 @@ CREATE TABLE "ConversationParticipant" (
 );
 
 -- CreateTable
-CREATE TABLE "Message" (
+CREATE TABLE IF NOT EXISTS "Message" (
     "id" TEXT NOT NULL,
     "conversationId" TEXT NOT NULL,
     "senderId" TEXT NOT NULL,
@@ -77,7 +82,7 @@ CREATE TABLE "Message" (
 );
 
 -- CreateTable
-CREATE TABLE "MessageReadState" (
+CREATE TABLE IF NOT EXISTS "MessageReadState" (
     "id" TEXT NOT NULL,
     "messageId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -87,46 +92,43 @@ CREATE TABLE "MessageReadState" (
 );
 
 -- CreateIndex
-CREATE INDEX "Conversation_createdById_idx" ON "Conversation"("createdById");
+CREATE INDEX IF NOT EXISTS "Conversation_createdById_idx" ON "Conversation"("createdById");
 
 -- CreateIndex
-CREATE INDEX "Conversation_lastMessageAt_idx" ON "Conversation"("lastMessageAt");
+CREATE INDEX IF NOT EXISTS "Conversation_lastMessageAt_idx" ON "Conversation"("lastMessageAt");
 
 -- CreateIndex
-CREATE INDEX "Conversation_type_lastMessageAt_idx" ON "Conversation"("type", "lastMessageAt");
+CREATE INDEX IF NOT EXISTS "Conversation_type_lastMessageAt_idx" ON "Conversation"("type", "lastMessageAt");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Conversation_directUserLowId_directUserHighId_key" ON "Conversation"("directUserLowId", "directUserHighId");
+CREATE UNIQUE INDEX IF NOT EXISTS "Conversation_directUserLowId_directUserHighId_key" ON "Conversation"("directUserLowId", "directUserHighId");
 
 -- CreateIndex
-CREATE INDEX "ConversationParticipant_userId_lastSeenAt_idx" ON "ConversationParticipant"("userId", "lastSeenAt");
+CREATE INDEX IF NOT EXISTS "ConversationParticipant_userId_lastSeenAt_idx" ON "ConversationParticipant"("userId", "lastSeenAt");
 
 -- CreateIndex
-CREATE INDEX "ConversationParticipant_lastReadMessageId_idx" ON "ConversationParticipant"("lastReadMessageId");
+CREATE INDEX IF NOT EXISTS "ConversationParticipant_lastReadMessageId_idx" ON "ConversationParticipant"("lastReadMessageId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ConversationParticipant_conversationId_userId_key" ON "ConversationParticipant"("conversationId", "userId");
+CREATE UNIQUE INDEX IF NOT EXISTS "ConversationParticipant_conversationId_userId_key" ON "ConversationParticipant"("conversationId", "userId");
 
 -- CreateIndex
-CREATE INDEX "Message_conversationId_createdAt_id_idx" ON "Message"("conversationId", "createdAt", "id");
+CREATE INDEX IF NOT EXISTS "Message_conversationId_createdAt_id_idx" ON "Message"("conversationId", "createdAt", "id");
 
 -- CreateIndex
-CREATE INDEX "Message_senderId_createdAt_idx" ON "Message"("senderId", "createdAt");
+CREATE INDEX IF NOT EXISTS "Message_senderId_createdAt_idx" ON "Message"("senderId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "Message_replyToMessageId_idx" ON "Message"("replyToMessageId");
+CREATE INDEX IF NOT EXISTS "Message_replyToMessageId_idx" ON "Message"("replyToMessageId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Message_conversationId_senderId_clientMessageId_key" ON "Message"("conversationId", "senderId", "clientMessageId");
+CREATE UNIQUE INDEX IF NOT EXISTS "Message_conversationId_senderId_clientMessageId_key" ON "Message"("conversationId", "senderId", "clientMessageId");
 
 -- CreateIndex
-CREATE INDEX "MessageReadState_userId_readAt_idx" ON "MessageReadState"("userId", "readAt");
+CREATE INDEX IF NOT EXISTS "MessageReadState_userId_readAt_idx" ON "MessageReadState"("userId", "readAt");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "MessageReadState_messageId_userId_key" ON "MessageReadState"("messageId", "userId");
-
--- CreateIndex
-CREATE UNIQUE INDEX "User_passwordResetTokenHash_key" ON "User"("passwordResetTokenHash");
+CREATE UNIQUE INDEX IF NOT EXISTS "MessageReadState_messageId_userId_key" ON "MessageReadState"("messageId", "userId");
 
 -- AddForeignKey
 ALTER TABLE "Conversation" ADD CONSTRAINT "Conversation_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;

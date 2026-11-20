@@ -11,6 +11,7 @@ import {
 
 import Image from "next/image";
 
+import { LegalLinks } from "@/components/legal-links";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {BorderBeam} from "@/components/ui/border-beam";
@@ -28,8 +29,6 @@ const BRAND = "Ring Zero";
 const ROUTES = {
   login: "/login",
   register: "/register",
-  terms: "/terms",
-  privacy: "/privacy",
 };
 
 const CATEGORIES = ["web", "pwn", "crypto", "rev", "forensics", "osint"];
@@ -332,17 +331,7 @@ function SiteFooter() {
         <p className="font-mono">
           © {new Date().getFullYear()} {BRAND}
         </p>
-        <nav className="flex items-center gap-4">
-          <Link href={ROUTES.terms} className="transition-colors hover:text-foreground">
-            Terms
-          </Link>
-          <Link
-            href={ROUTES.privacy}
-            className="transition-colors hover:text-foreground"
-          >
-            Privacy
-          </Link>
-        </nav>
+        <LegalLinks />
       </div>
     </footer>
   );
