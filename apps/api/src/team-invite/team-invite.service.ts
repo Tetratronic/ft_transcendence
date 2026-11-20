@@ -44,19 +44,12 @@ export class TeamInviteService {
     }
 
     const expireDate = new Date(Date.now() + DAY_MS * EXPIRE_DAYS);
-    
 
-
-    try{
-      return await this.prisma.teamInvitation.upsert({
-        where: key,
-        update: { status: RequestType.PENDING, inviterId: actorId, expireDate },
-        create: { teamId, inviteeId: invitee.id_user, inviterId: actorId, expireDate },
-      });
-      
-    }catch(error){
-        return error
-    }
+    return this.prisma.teamInvitation.upsert({
+      where: key,
+      update: { status: RequestType.PENDING, inviterId: actorId, expireDate },
+      create: { teamId, inviteeId: invitee.id_user, inviterId: actorId, expireDate },
+    });
   }
 
   async reject(requestId: string, userId: string) {
