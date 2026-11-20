@@ -15,9 +15,11 @@ import type { Team, ViewerRole } from "../settings/_lib/types"
 export default function TeamActions({
   team,
   role,
+  canManage,
 }: {
   team: Team
   role: ViewerRole
+  canManage: boolean
 }) {
   const router = useRouter()
   const [requestSent, setRequestSent] = useState(false)
@@ -45,7 +47,7 @@ export default function TeamActions({
   
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {role === "admin" && (
+      {canManage && (
         <Link
           href={`/team/${team.id}/settings`}
           className={buttonVariants({ variant: "outline" })}
@@ -61,13 +63,13 @@ export default function TeamActions({
         </Button>
       )}
 
-      {role === "visitor" && team.status && (
+      {!canManage && role === "visitor" && team.status && (
         <Button onClick={handleJoin} disabled={requestSent}>
           {requestSent ? "Request sent" : "Request to join"}
         </Button>
       )}
 
-      {role === "visitor" && !team.status && (
+      {!canManage && role === "visitor" && !team.status && (
         <p className="text-sm text-muted-foreground">
           This team is closed, you can not request to join.
         </p>

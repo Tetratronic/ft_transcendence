@@ -14,13 +14,16 @@ import { teamApi } from './_lib/teamApi'
 import { teamToFormValues } from './_lib/teamForm'
 import { useTeamSettings } from './_lib/useTeamSettings'
 import MemberStatus from './_components/MemberStatus'
+import { canDeleteTeams, canManageTeams } from '@/lib/moderation-permissions'
 
 export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
   const router = useRouter()
   const { team, members, me, myRole, loading, error, reload } = useTeamSettings(teamId)
 
-  const canManage = myRole === 'OWNER' || myRole === 'ADMIN'
+  const canManageMembers = myRole === 'OWNER' || myRole === 'ADMIN'
+  const canManage = canManageMembers || Boolean(me && canManageTeams(me.role))
+  const canDelete = myRole === 'OWNER' || Boolean(me && canDeleteTeams(me.role))
   const isOwner = myRole === 'OWNER'
 
   // Not logged in / not in the team / plain member -> leave this page.
@@ -30,7 +33,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
 
   if (loading) return <AppShell><p className="p-8">Loading...</p></AppShell>
   if (error) return <AppShell><p className="p-8 text-destructive">{error}</p></AppShell>
-  if (!team || !me || !myRole || !canManage) return null
+  if (!team || !me || !canManage) return null
   
 
   return (
@@ -48,23 +51,25 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
           }}
         />
 
-        <InviteUsers teamId={teamId} memberIds={members.map((m) => m.User_id)} />
+        {canManageMembers && (
+          <>
+            <InviteUsers teamId={teamId} memberIds={members.map((m) => m.User_id)} />
 
-        <MembersList
-          teamId={teamId}
-          members={members}
-          myId={me.id}
-          myRole={myRole}
-          onChanged={reload}
-          
-        />
+            <MembersList
+              teamId={teamId}
+              members={members}
+              myId={me.id}
+              myRole={myRole!}
+              onChanged={reload}
+            />
+          </>
+        )}
 
-      {isOwner && (
-  <>
-    <MemberStatus team={team} members={members} myId={me.id} onChanged={reload} />
-    <DangerZone team={team} />
-  </>
-)}
+        {isOwner && (
+          <MemberStatus team={team} members={members} myId={me.id} onChanged={reload} />
+        )}
+
+        {canDelete && <DangerZone team={team} />}
       </div>
     </>
   )

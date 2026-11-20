@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/teamPostCard";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
-import { relativeTime } from "@/lib/posts-api";
+import { canModerateContent } from "@/lib/moderation-permissions";
+import { getPost, relativeTime, type Post } from "@/lib/posts-api";
 import type { ViewerRole } from "../settings/_lib/types";
 
 const PAGE_SIZE = 10;
@@ -35,13 +38,15 @@ type Props = {
 
 export default function TeamPosts({ teamId, viewerRole }: Props) {
   const router = useRouter();
+  const { user } = useCurrentUser();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
 
-  // Only team admins/owner can edit or delete any post in the team.
-  const canManage = viewerRole === "admin";
+  // Team admins/owner and content moderators can edit or delete team posts.
+  const canManage = viewerRole === "admin" || canModerateContent(user?.role);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,9 +74,12 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setPage(1); }, [teamId]);
 
-  async function handleDelete(postId: string) {
+  async function handleDelete(postId: string, authorId: string) {
     if (!canManage) return;
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    const message = authorId === user?.id
+      ? "Delete this post? This cannot be undone."
+      : "You are deleting another member's post as a moderator. This cannot be undone.";
+    if (!window.confirm(message)) return;
     try {
       const res = await fetch(`${API_URL}/posts/${encodeURIComponent(postId)}`, {
         method: "DELETE",
@@ -84,9 +92,13 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
     }
   }
 
-  function handleEdit(postId: string) {
+  async function handleEdit(postId: string) {
     if (!canManage) return;
-    router.push(`/dashboard/posts/${encodeURIComponent(postId)}/edit`); // adjust to your edit route
+    try {
+      setEditingPost(await getPost(postId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load this post");
+    }
   }
 
   if (error) return <p className="text-red-500">{error}</p>;
@@ -119,8 +131,8 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
               clampContent
               canManage={canManage}
               onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
-              onEdit={canManage ? () => handleEdit(post.id) : undefined}
-              onDelete={canManage ? () => void handleDelete(post.id) : undefined}
+              onEdit={canManage ? () => void handleEdit(post.id) : undefined}
+              onDelete={canManage ? () => void handleDelete(post.id, post.author.id) : undefined}
               onLike={() => router.push(`/dashboard/posts/${post.id}`)} // replace with your like handler
               onComment={() => router.push(`/dashboard/posts/${post.id}#comments`)}
               onViewProfile={p ? () => router.push(`/profile/${p.id}`) : undefined}
@@ -140,6 +152,17 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
           Next →
         </button>
       </div>
+
+      {editingPost && (
+        <CreatePost
+          post={editingPost}
+          onClose={() => setEditingPost(null)}
+          onUpdated={() => {
+            setEditingPost(null);
+            void load();
+          }}
+        />
+      )}
     </div>
   );
 }

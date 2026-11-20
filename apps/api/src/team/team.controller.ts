@@ -3,7 +3,7 @@ import { TeamService } from './team.service';
 import { changeStatusDto, CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { AccessTokenPayload } from '../auth/jwt.strategy';
+import { AccessTokenPayload, AuthenticatedUser } from '../auth/jwt.strategy';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import { UseInterceptors } from '@nestjs/common';
 
@@ -79,14 +79,8 @@ import { UseInterceptors } from '@nestjs/common';
 	}
 	@UseGuards(JwtAuthGuard)
 	@Patch(':id')
-	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: AccessTokenPayload}) {
-	try{
-		
-		return await this.teamService.update(id, updateTeamDto, request.user.sub);
-	}
-		catch(error){
-			return {message: "the Team is not found"};
-	}
+	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: AuthenticatedUser}) {
+		return await this.teamService.update(id, updateTeamDto, request.user.sub, request.user.role);
 	}
 	
 	@UseGuards(JwtAuthGuard)
@@ -97,16 +91,10 @@ import { UseInterceptors } from '@nestjs/common';
 
 	}
 	
+	@UseGuards(JwtAuthGuard)
 	@Delete(':id')
-	async remove(@Param('id') id: string) {
-		
-		try{
-			return await  this.teamService.remove(id);
-
-		}
-		catch(error){
-			return {message: "the Team was not found"}
-		}
+	async remove(@Param('id') id: string, @Req() request: Request &{ user: AuthenticatedUser}) {
+		return await this.teamService.remove(id, request.user.sub, request.user.role);
 	}
 	@UseGuards(JwtAuthGuard)
 	@Post(':id/leave')
