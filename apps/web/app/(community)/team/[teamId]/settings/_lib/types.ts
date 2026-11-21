@@ -48,12 +48,13 @@ export type TeamStatus = 'OWNER' | 'ADMIN' | 'USER'
 
 export type TeamMember = {
   id: string
+  profileId?: string | null
+  username?: string
   name: string
   lastname: string
   imageUrl: string
   role: Role
   User_id: string
-  
 }
 
 // A user returned by the search endpoint.
