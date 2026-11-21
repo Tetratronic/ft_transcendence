@@ -8,6 +8,7 @@ import { AppShell } from '@/components/app-shell'
 
 import DangerZone from './_components/DangerZone'
 import InviteUsers from './_components/InviteUsers'
+import LeaveTeam from './_components/LeaveTeam'
 import MembersList from './_components/MembersList'
 import TeamForm from './_components/TeamForm'
 import { teamApi } from './_lib/teamApi'
@@ -25,6 +26,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
   const canManage = canManageMembers || Boolean(me && canManageTeams(me.role))
   const canDelete = myRole === 'OWNER' || Boolean(me && canDeleteTeams(me.role))
   const isOwner = myRole === 'OWNER'
+  const isAdminNotOwner = myRole === 'ADMIN' && team?.Owner_id !== me?.id
 
   // Not logged in / not in the team / plain member -> leave this page.
   useEffect(() => {
@@ -49,6 +51,10 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             await teamApi.update(teamId, payload)
             await reload()
           }}
+          onDeleteImage={async () => {
+            await teamApi.deleteAvatar(team.id)
+            await reload()
+          }}
         />
 
         {canManageMembers && (
@@ -70,6 +76,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
         )}
 
         {canDelete && <DangerZone team={team} />}
+        {isAdminNotOwner && <LeaveTeam team={team} />}
       </div>
     </>
   )

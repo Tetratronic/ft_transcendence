@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { Loader2, Upload } from 'lucide-react'
+import { Loader2, Trash2, Upload } from 'lucide-react'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -26,8 +26,8 @@ export default function SettingsPage() {
   const {
     form, set, discard,
     errors, errorCount, hasErrors,
-    dirty, loading, saving, uploading,
-    save, uploadPhoto, user
+    dirty, loading, saving, uploading, deletingPhoto,
+    save, uploadPhoto, deletePhoto, user
   } = useProfileForm()
 
   const fileInput = useRef<HTMLInputElement>(null)
@@ -104,16 +104,30 @@ export default function SettingsPage() {
                   className="hidden"
                   onChange={handleFileChosen}
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={uploading}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
-                  {uploading ? 'Uploading…' : 'Replace photo'}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploading || deletingPhoto}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                    {uploading ? 'Uploading…' : 'Replace photo'}
+                  </Button>
+                  {form.imageUrl && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={uploading || deletingPhoto}
+                      onClick={() => void deletePhoto()}
+                    >
+                      {deletingPhoto ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                      {deletingPhoto ? 'Deleting…' : 'Delete photo'}
+                    </Button>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">JPG, PNG, or WebP. 2 MB maximum.</p>
               </div>
             </div>
