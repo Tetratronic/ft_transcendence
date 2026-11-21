@@ -78,6 +78,8 @@ model User {
   sentMessages               Message[]                @relation("MessageSender")
   messageReadStates          MessageReadState[]
   
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
   posts            Post[]
   likes            Like[]
   comments         Comment[]
@@ -418,4 +420,38 @@ model Comment {
 
   @@index([postId, createdAt])
   @@index([authorId])
+}
+
+model AdminAuditLog {
+  id             String     @id @default(cuid())
+  actorId        String
+  actorUsername  String
+  actorRole      GlobalRole
+  action         String
+  targetUserId   String?
+  targetUsername String?
+  reason         String?
+  metadata       Json?
+  ipAddress      String?
+  createdAt      DateTime   @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([action, createdAt])
+}
+model Notification {
+  id          String   @id @default(cuid())
+  recipientId String
+  actorId     String
+  likedPostId String?
+  text        String
+  href        String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  recipient User @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, read, createdAt])
+  @@unique([recipientId, actorId, likedPostId])
 }

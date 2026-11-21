@@ -18,7 +18,15 @@ export function canModerateContent(role: unknown): boolean {
 }
 
 export function canAccessAdmin(role: unknown): boolean {
-  return role === "SUPERADMIN";
+  return role === "MODERATOR" || role === "ADMIN" || role === "SUPERADMIN";
+}
+
+export function canManageTeams(role: unknown): boolean {
+  return role === "MODERATOR" || role === "ADMIN" || role === "SUPERADMIN";
+}
+
+export function canDeleteTeams(role: unknown): boolean {
+  return role === "ADMIN" || role === "SUPERADMIN";
 }
 
 export function canBanUser(
@@ -28,7 +36,7 @@ export function canBanUser(
   return Boolean(
     actor &&
     actor.id !== target.id &&
-    (actor.role === "ADMIN" || actor.role === "SUPERADMIN") &&
+    actor.role !== "USER" &&
     rank[actor.role] > rank[target.role],
   );
 }

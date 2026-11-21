@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
 import { API_URL } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -44,19 +45,20 @@ export function ResendVerificationForm({
       });
       if (response.status === 429) {
         setCooldown(60);
-        setError(
-          "Too many requests. Please wait a minute before trying again.",
-        );
-      } else if (!response.ok) {
-        setError("Unable to send a verification link. Please try again.");
-      } else {
-        setCooldown(60);
-        setMessage(
-          "If this email belongs to an account awaiting verification, a verification link will be sent. Check your inbox and spam folder. Only the latest link will work.",
-        );
+        throw new Error("Too many requests. Please wait a minute before trying again.");
       }
-    } catch {
-      setError("The authentication service is unavailable. Please try again.");
+      if (!response.ok) throw new Error("Unable to send a verification link. Please try again.");
+      setCooldown(60);
+      toast.success("Verification email requested.");
+      setMessage(
+        "If this email belongs to an account awaiting verification, a verification link will be sent. Check your inbox and spam folder. Only the latest link will work.",
+      );
+    } catch (err) {
+      const message = err instanceof Error && !(err instanceof TypeError)
+        ? err.message
+        : "The authentication service is unavailable. Please try again.";
+      toast.error(message);
+      setError(message);
     } finally {
       setPending(false);
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { withMutationToast } from "@/lib/mutation-notifications";
 import { useEffect, useRef, useState } from "react";
 import { Ban, ShieldCheck } from "lucide-react";
 import type { CurrentUser } from "@/hooks/use-current-user";
@@ -7,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "./confirm-action";
 import { canBanUser } from "@/lib/moderation-permissions";
 import {
-  getModerationUser,
-  setUserBan,
-  type ModerationUser,
-} from "@/lib/moderation-api";
+  getAdminUser,
+  setAdminUserBan,
+  type AdminUser,
+} from "@/lib/admin-api";
 
 export function BanUserButton({
   userId,
@@ -19,19 +20,19 @@ export function BanUserButton({
   userId: string;
   actor: CurrentUser | null;
 }) {
-  const [target, setTarget] = useState<ModerationUser | null>(null);
+  const [target, setTarget] = useState<AdminUser | null>(null);
   const [confirming, setConfirming] = useState(false);
   const targetVersion = useRef(0);
   const eligible =
     actor &&
-    (actor.role === "ADMIN" || actor.role === "SUPERADMIN") &&
+    actor.role !== "USER" &&
     actor.id !== userId;
 
   useEffect(() => {
     if (!eligible) return;
     const controller = new AbortController();
     const version = targetVersion.current;
-    getModerationUser(userId, controller.signal)
+    getAdminUser(userId, controller.signal)
       .then((user) => {
         // A successful mutation event supersedes this initial snapshot.
         if (!controller.signal.aborted && version === targetVersion.current)
@@ -46,7 +47,7 @@ export function BanUserButton({
   useEffect(() => {
     if (!eligible) return;
     function sync(event: Event) {
-      const user = (event as CustomEvent<ModerationUser>).detail;
+      const user = (event as CustomEvent<AdminUser>).detail;
       if (user.id === userId) {
         targetVersion.current += 1;
         setTarget(user);
@@ -91,7 +92,10 @@ export function BanUserButton({
           destructive={!banned}
           onClose={() => setConfirming(false)}
           onConfirm={async (reason) => {
-            const user = await setUserBan(userId, !banned, reason);
+            const user = await withMutationToast(
+              setAdminUserBan(userId, !banned, reason),
+              `${banned ? "Unbanned" : "Banned"} @${target.username}.`,
+            );
             setTarget(user);
             window.dispatchEvent(
               new CustomEvent("moderation-user-updated", { detail: user }),

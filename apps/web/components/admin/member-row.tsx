@@ -4,27 +4,46 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
-import type { CurrentUser } from "@/hooks/use-current-user";
-import type { ManagedUser } from "@/lib/moderation-api";
 import { API_URL } from "@/lib/api";
-import { canBanUser, roleLabels } from "@/lib/moderation-permissions";
+import type { AdminSession } from "@/lib/admin-session";
+import type { AdminUser } from "@/lib/admin-api";
+import {
+  canManageRole,
+  hasPermission,
+  roleLabels,
+  type GlobalRole,
+} from "@/lib/admin-permissions";
 import { MemberSelect } from "./member-select";
 import type { MemberAction } from "./member-action-dialog";
 
 export function MemberRow({
   user,
   actor,
+  permissions,
+  assignable,
   onAction,
 }: {
-  user: ManagedUser;
-  actor: CurrentUser;
+  user: AdminUser;
+  actor: AdminSession;
+  permissions: readonly string[];
+  assignable: GlobalRole[];
   onAction: (action: MemberAction) => void;
 }) {
   const name =
-    [user.profile?.name, user.profile?.lastName].filter(Boolean).join(" ") || user.username;
+    [user.profile?.name, user.profile?.lastName].filter(Boolean).join(" ") ||
+    user.username;
   const self = user.id === actor.id;
+  const manageable = !self && canManageRole(actor.role, user.role);
+  const peerSuperadmin = !self && actor.role === "SUPERADMIN" && user.role === "SUPERADMIN";
+  const canAssignRole =
+    hasPermission(permissions, "users.role.assign") && (manageable || peerSuperadmin);
+  const canBan = hasPermission(permissions, "users.ban") && manageable;
   const banned = Boolean(user.bannedAt);
   const BanIcon = banned ? ShieldCheck : Ban;
+  const roleOptions = Object.fromEntries(
+    assignable.map((role) => [role, roleLabels[role]]),
+  ) as Record<GlobalRole, string>;
+
   return (
     <TableRow className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 py-4 md:table-row">
       <TableCell className="col-span-2 min-w-0 whitespace-normal">
@@ -46,7 +65,8 @@ export function MemberRow({
               {self && <Badge variant="secondary">You</Badge>}
             </p>
             <p className="break-all text-xs text-muted-foreground">
-              @{user.username} · {user.email || "No email"}
+              @{user.username}
+              {user.email ? ` · ${user.email}` : ""}
             </p>
             <p className="text-xs text-muted-foreground">
               Joined{" "}
@@ -60,18 +80,24 @@ export function MemberRow({
         </div>
       </TableCell>
       <TableCell>
-        <MemberSelect
-          label={`Role for @${user.username}`}
-          value={user.role}
-          options={roleLabels}
-          disabled={self}
-          onChange={(role) => {
-            if (role !== user.role) onAction({ kind: "role", user, role });
-          }}
-        />
+        {canAssignRole ? (
+          <MemberSelect
+            label={`Role for @${user.username}`}
+            value={user.role}
+            options={roleOptions}
+            disabled={self}
+            onChange={(role) => {
+              if (role !== user.role) onAction({ kind: "role", user, role });
+            }}
+          />
+        ) : (
+          <Badge variant="outline">{roleLabels[user.role]}</Badge>
+        )}
       </TableCell>
       <TableCell className="col-span-2 row-start-3 min-w-0 whitespace-normal">
-        <Badge variant={banned ? "destructive" : "secondary"}>{banned ? "Banned" : "Active"}</Badge>
+        <Badge variant={banned ? "destructive" : "secondary"}>
+          {banned ? "Banned" : "Active"}
+        </Badge>
         {user.banReason && (
           <p className="mt-1 break-words text-xs text-muted-foreground md:max-w-48">
             {user.banReason}
@@ -80,18 +106,16 @@ export function MemberRow({
       </TableCell>
       <TableCell className="col-start-2 row-start-2 min-w-0">
         <div className="flex flex-wrap justify-end gap-2">
-          {user.profile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              render={<Link href={`/profile/${encodeURIComponent(user.profile.id)}`} />}
-              nativeButton={false}
-              aria-label={`View @${user.username}'s profile`}
-            >
-              <ArrowUpRight aria-hidden="true" />
-            </Button>
-          )}
-          {canBanUser(actor, user) && (
+          <Button
+            variant="ghost"
+            size="icon"
+            render={<Link href={`/admin/users/${encodeURIComponent(user.id)}`} />}
+            nativeButton={false}
+            aria-label={`Manage @${user.username}`}
+          >
+            <ArrowUpRight aria-hidden="true" />
+          </Button>
+          {canBan && (
             <Button
               size="sm"
               variant={banned ? "outline" : "destructive"}

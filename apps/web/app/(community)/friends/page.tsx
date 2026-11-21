@@ -3,7 +3,9 @@ but server components can't use client-side hooks like useState
 that's why we need to use "use client" directive */
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRealtime } from "@/components/realtime-provider";
+import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FriendSearch } from "./components/FriendSearch";
 import { FriendDiscovery } from "./components/FriendDiscovery";
@@ -20,9 +22,24 @@ const sections = [
 ];
 
 export default function FriendsPage() {
+  return <Suspense><FriendsContent /></Suspense>;
+}
+
+function FriendsContent() {
+  const initialTab = useSearchParams().get("tab") === "requests" ? "requests" : "friends";
   const [friendsRefreshKey, setFriendsRefreshKey] = useState(0);
   const [requestsRefreshKey, setRequestsRefreshKey] = useState(0);
   const [blockedRefreshKey, setBlockedRefreshKey] = useState(0);
+
+  const { socket } = useRealtime();
+  useEffect(() => {
+    const refresh = (href?: string) => {
+      if (href === "/friends?tab=requests") setRequestsRefreshKey((key) => key + 1);
+      if (href === "/friends") setFriendsRefreshKey((key) => key + 1);
+    };
+    socket?.on("notifications.changed", refresh);
+    return () => { socket?.off("notifications.changed", refresh); };
+  }, [socket]);
 
   // Function to refresh all sections after a user is blocked
   const refreshAfterBlock = () => {
@@ -72,7 +89,7 @@ export default function FriendsPage() {
         </p>
       </header>
 
-      <Tabs defaultValue="friends" className="gap-0">
+      <Tabs key={initialTab} defaultValue={initialTab} className="gap-0">
         <div className="px-4 sm:px-6">
           <TabsList variant="line" className="h-10 min-w-full w-max">
             {sections.map((section) => (
