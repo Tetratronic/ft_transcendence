@@ -8,6 +8,7 @@ import { AppShell } from '@/components/app-shell'
 
 import DangerZone from './_components/DangerZone'
 import InviteUsers from './_components/InviteUsers'
+import LeaveTeam from './_components/LeaveTeam'
 import MembersList from './_components/MembersList'
 import TeamForm from './_components/TeamForm'
 import { teamApi } from './_lib/teamApi'
@@ -22,6 +23,7 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
 
   const canManage = myRole === 'OWNER' || myRole === 'ADMIN'
   const isOwner = myRole === 'OWNER'
+  const isAdminNotOwner = myRole === 'ADMIN' && team?.Owner_id !== me?.id
 
   // Not logged in / not in the team / plain member -> leave this page.
   useEffect(() => {
@@ -59,12 +61,14 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
           
         />
 
-      {isOwner && (
-  <>
-    <MemberStatus team={team} members={members} myId={me.id} onChanged={reload} />
-    <DangerZone team={team} />
-  </>
-)}
+        {isOwner && (
+          <>
+            <MemberStatus team={team} members={members} myId={me.id} onChanged={reload} />
+            <DangerZone team={team} />
+          </>
+        )}
+
+        {isAdminNotOwner && <LeaveTeam team={team} />}
       </div>
     </>
   )

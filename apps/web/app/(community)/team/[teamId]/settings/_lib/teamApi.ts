@@ -55,6 +55,10 @@ export const teamApi = {
     return request(`/team/${teamId}`, send('DELETE'))
   },
 
+  leave(teamId: string) {
+    return request(`/team/${teamId}/leave`, send('POST'))
+  },
+
   /* ---------- members ---------- */
   async getMembers(teamId: string): Promise<TeamMember[]> {
     const data = await request<TeamMember[] | { member: TeamMember[] }>(`/team/${teamId}/members`)
