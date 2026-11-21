@@ -10,8 +10,6 @@ import { Button } from "@/components/ui/button";
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-export { BrandMark } from "@/components/brand-mark";
-
 type AppShellProps = {
   children: ReactNode;
 };

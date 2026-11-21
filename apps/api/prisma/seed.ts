@@ -142,6 +142,7 @@ async function seedUsers() {
       name: user.name,
       lastName: user.lastName,
       email: user.email,
+      country: user.country,
       bio: `Hi, I'm ${user.name}`,
       imageUrl: user.imageUrl,
       skills: ["pwn", "JavaScript", "TypeScript"],
