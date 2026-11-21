@@ -2,7 +2,9 @@ import { string } from "zod";
 
 export type Role = 'OWNER' | 'ADMIN' | 'USER'
 
-export type Me = { id: string; userName: string; email: string }
+export type GlobalRole = 'USER' | 'MODERATOR' | 'ADMIN' | 'SUPERADMIN'
+
+export type Me = { id: string; userName: string; email: string; role: GlobalRole }
 
 export type Team = {
   id: string
@@ -105,6 +107,7 @@ export type CurrentUser = {
   id: string
   userName: string
   email: string
+  role: GlobalRole
 }
 
 

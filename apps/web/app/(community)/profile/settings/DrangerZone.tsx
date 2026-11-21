@@ -21,30 +21,32 @@ import { Input } from '@/components/ui/input'
 
 
 import type { User } from "@/lib/users"
-import { API_URL } from '@/lib/api'
-import { profile } from 'console'
+import { apiFetch } from '@/lib/api-client'
+import { toast } from 'sonner'
 
 type Props = {
   Profile: User
 }
 
-// Owner only: delete the team.
 export default function DangerZone({ Profile }: Props) {
   const router = useRouter()
   const [confirmName, setConfirmName] = useState('')
   const [error, setError] = useState<string | null>(null)
  
-  async function deleteTeam() {
+  async function deleteProfile() {
     setError(null)
     try {
-      await fetch(`${API_URL}/profile/me`,{
-        method: "delete",
-        credentials: "include" 
-
-      }) ;
+      const response = await apiFetch('/profile/me', { method: 'DELETE' })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Could not delete your account.')
+      }
+      toast.success('Account deleted.')
       router.push('/login')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete the team.')
+      const message = err instanceof Error ? err.message : 'Could not delete your account.'
+      toast.error(message)
+      setError(message)
     }
   }
   
@@ -76,7 +78,7 @@ export default function DangerZone({ Profile }: Props) {
             <Input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction disabled={confirmName !==  Profile.name } onClick={deleteTeam}>
+              <AlertDialogAction disabled={confirmName !==  Profile.name } onClick={deleteProfile}>
                 Delete
               </AlertDialogAction>
             </AlertDialogFooter>

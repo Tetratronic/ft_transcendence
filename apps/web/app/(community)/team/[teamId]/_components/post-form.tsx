@@ -56,7 +56,6 @@ export default function PostForm({ teamId }: { teamId: string }) {
       })
 
       setText("")
-      setMessage("Posted!")
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Could not post. Try again."

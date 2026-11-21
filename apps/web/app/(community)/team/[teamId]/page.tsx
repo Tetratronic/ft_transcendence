@@ -3,6 +3,8 @@
 import { use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { apiFetch } from "@/lib/api-client"
+import { SERVER_API_URL } from "@/lib/api"
+import { notFound } from "next/navigation"
 import TeamProfile from "./TeamProfile"
 import type { Team, TeamMember } from "./settings/_lib/types"
 
@@ -67,6 +69,10 @@ export default function Page({
         })
       }
     })()
+  const res = await fetch(`${SERVER_API_URL}/team/${id}`, {
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+  })
 
     return () => controller.abort()
   }, [id, router])
@@ -82,6 +88,10 @@ export default function Page({
   if (current.status === "error") {
     return <p className="p-10 text-destructive">{current.message}</p>
   }
+  const membersRes = await fetch(`${SERVER_API_URL}/team/${team.id}/members`, {
+    cache: "no-store",
+  })
+  const json = membersRes.ok ? await membersRes.json() : { member: [] }
 
   return <TeamProfile team={current.team} members={current.members} />
 }

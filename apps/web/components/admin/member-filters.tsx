@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { roleLabels } from "@/lib/moderation-permissions";
+import { roleLabels } from "@/lib/admin-permissions";
 import { MemberSelect } from "./member-select";
 
 export type MemberFilterValues = { search: string; role: string; status: string };
@@ -14,11 +14,13 @@ export function MemberFilters({
   query,
   onQueryChange,
   onChange,
+  showEmail = true,
 }: {
   filters: MemberFilterValues;
   query: string;
   onQueryChange: (value: string) => void;
   onChange: (patch: Partial<MemberFilterValues>) => void;
+  showEmail?: boolean;
 }) {
   return (
     <FieldGroup className="gap-3 md:flex-row">
@@ -33,7 +35,11 @@ export function MemberFilters({
             maxLength={100}
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Search name, username or email…"
+            placeholder={
+              showEmail
+                ? "Search name, username or email…"
+                : "Search name or username…"
+            }
           />
           <InputGroupAddon>
             <Search aria-hidden="true" />

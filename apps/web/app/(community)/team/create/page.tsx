@@ -1,10 +1,10 @@
 'use client'
 
+import { teamApi } from '../[teamId]/settings/_lib/teamApi'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 
-import { apiFetch } from '@/lib/api-client'
 
 // shadcn/ui components
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -203,14 +203,6 @@ function buildPayload(values: FormValues) {
   }
 }
 
-// The backend (class-validator) may return message as a string or an array.
-function getServerMessage(json: unknown): string {
-  const message = (json as { message?: unknown } | null)?.message
-  if (Array.isArray(message)) return message.join(', ')
-  if (typeof message === 'string') return message
-  return 'Could not create the team.'
-}
-
 // Label + input + error text, so we don't repeat this markup for every field.
 function Field(props: {
   label: string
@@ -300,16 +292,9 @@ export default function CreateTeamPage() {
     }
 
     setImageStatus('uploading')
-    const form = new FormData()
-    form.append('image', file)
-
     try {
-      const response = await apiFetch('/avatar/upload', { method: 'POST', body: form })
-      if (!response.ok) throw new Error('Upload failed')
-
-      const json = await response.json()
-    
-      setField('imageUrl', json.url ?? '')
+      const imageUrl = await teamApi.uploadImage(file)
+      setField('imageUrl', imageUrl)
       setImageStatus('done')
     } catch {
       setImageStatus('error')
@@ -329,17 +314,7 @@ export default function CreateTeamPage() {
     // 2. Send the cleaned data.
     setIsSubmitting(true)
     try {
-      const response = await apiFetch('/team/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildPayload(values)),
-      })
-      const json = await response.json()
-
-      if (!response.ok) {
-        setServerError(getServerMessage(json))
-        return
-      }
+      await teamApi.create(buildPayload(values))
       router.push('/team')
     } catch (err) {
       setServerError(

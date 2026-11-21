@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
+import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getPostsByAuthor, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 type ProfilePostsProps = {
@@ -17,6 +19,8 @@ type Status = "loading" | "ready" | "error";
 
 export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps) {
   const router = useRouter();
+  const { user } = useCurrentUser();
+  const canManagePosts = canManage || canModerateContent(user?.role);
   const [posts, setPosts] = useState<Post[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -102,7 +106,10 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
   }
 
   async function handleDelete(post: Post) {
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    const message = post.authorId === user?.id
+      ? "Delete this post? This cannot be undone."
+      : "You are deleting another member's post as a moderator. This cannot be undone.";
+    if (!window.confirm(message)) return;
 
     setActionError(null);
     try {
@@ -193,6 +200,7 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
                   commentCount={post.commentCount}
                   liked={post.likedByMe}
                   isOwner={canManage}
+                  canManage={canManagePosts}
                   onEdit={() => setEditingPost(post)}
                   onDelete={() => void handleDelete(post)}
                   onLike={() => void handleLike(post)}

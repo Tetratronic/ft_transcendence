@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   ConflictException,
   ForbiddenException,
@@ -9,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class TeamJoinService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
   // Only OWNER or ADMIN of THIS team. Pass `tx` to run inside a transaction.
   
@@ -85,10 +86,10 @@ export class TeamJoinService {
 
   // ---------- Admin accepts ----------
   async acceptJoin( requestId: string, teamId: string, actorId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.notifications.withNotification(async (tx) => {
       await this.assertCanManage(teamId, actorId, tx);
 
-      const request = await tx.teamJoin.findUnique({ where: { id: requestId } });
+      const request = await tx.teamJoin.findUnique({ where: { id: requestId }, include: { team: { select: { name: true } } } });
       
       if (!request || request.teamId !== teamId || request.status !== RequestType.PENDING) {
         throw new NotFoundException('Pending request not found');
@@ -107,9 +108,18 @@ export class TeamJoinService {
       if (count === 0) throw new ConflictException('Request was already answered');
 
       try {
-        return await tx.teamMember.create({
+        const result = await tx.teamMember.create({
           data: { team_id: teamId, User_id: request.senderId, role: Role.USER },
         });
+        return {
+          result,
+          notice: {
+            actorId,
+            recipientId: request.senderId,
+            text: `accepted your request to join ${request.team.name}.`,
+            href: `/team/${teamId}`,
+          },
+        };
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
           throw new ConflictException('This user is already in the team');
@@ -123,28 +133,23 @@ export class TeamJoinService {
   async rejectRequest(teamId: string, requestId: string, actorId: string) {
     await this.assertCanManage(teamId, actorId);
 
-    // teamId in the where clause: you can only reject requests of YOUR team
-   
-
-  //  const request = await this.prisma.teamJoin.findUnique({
-  //     where: { id: requestId},
-  //     select:{
-  //       status: true,
-  //       createdAt: true,
-  //       id: true,
-  //       sender: { select: { id: true, username: true } }}
-  //     // data: { status: RequestType.REJECTED },
-  
-    const { count } = await this.prisma.teamJoin.updateMany({
-      where: { id: requestId,  status: RequestType.PENDING },
-      data: { status: RequestType.REJECTED },
+    return this.notifications.withNotification(async (tx) => {
+      const [request] = await tx.teamJoin.updateManyAndReturn({
+        where: { id: requestId, teamId, status: RequestType.PENDING },
+        data: { status: RequestType.REJECTED },
+        include: { team: { select: { name: true } } },
+      });
+      if (!request) throw new NotFoundException('Pending request not found');
+      return {
+        result: { id: requestId, status: RequestType.REJECTED },
+        notice: {
+          actorId,
+          recipientId: request.senderId,
+          text: `declined your request to join ${request.team.name}.`,
+          href: `/team/${teamId}`,
+        },
+      };
     });
-
-     if (count == 0) throw new NotFoundException('Pending request not found');
-    
-  
-
-    return { id: requestId, status: RequestType.REJECTED };
   }
 
 

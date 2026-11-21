@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -43,13 +44,17 @@ export function PasswordRecoveryForm({ mode, token = "" }: { mode: "forgot-passw
         ? Array.isArray(body.message) ? String(body.message[0]) : String(body.message)
         : response.ok ? "Request completed successfully." : "Unable to complete your request. Please try again.";
       if (!response.ok) {
+        toast.error(message);
         form.setError("root.server", { message });
         return;
       }
+      toast.success(message);
       setSuccess(message);
       form.reset();
     } catch {
-      form.setError("root.server", { message: "The authentication service is unavailable. Please try again." });
+      const message = "The authentication service is unavailable. Please try again.";
+      toast.error(message);
+      form.setError("root.server", { message });
     }
   }
 

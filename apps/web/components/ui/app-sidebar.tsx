@@ -38,7 +38,7 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
             <span className="font-display text-sm font-bold leading-tight tracking-tight">
               Ring Zero<span className="text-primary">_</span>
             </span>
-            <span className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="mt-0.5 font-mono text-[10px] italic uppercase tracking-[0.18em] text-muted-foreground">
               security community
             </span>
           </span>
