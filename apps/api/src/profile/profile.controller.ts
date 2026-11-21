@@ -64,4 +64,5 @@ export class ProfileController {
   @Get(':id')
   async findOne(@Param('id') id: string) {
     return await this.profileService.findOne(id);
+  }
 }
