@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 import type { AccessTokenPayload } from '../auth/jwt.strategy';
+import { PrismaService } from '../prisma/prisma.service';
 import { websocketOptions } from './websocket.options';
 
 export type AuthenticatedSocket = Socket<
@@ -19,6 +20,7 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
   afterInit(server: Server) {
@@ -53,6 +55,14 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
 
     if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
       throw new Error('Invalid access token payload');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { bannedAt: true },
+    });
+    if (!user || user.bannedAt) {
+      throw new Error('Account unavailable');
     }
 
     client.data.userId = payload.sub;
