@@ -52,8 +52,6 @@ export class ProfileService {
       where: { id},
       omit: {email: true}
     });
-    if (!profile) throw new NotFoundException('Profile not found');
-    return profile;
   }
 
   async update(id: string, updateProfileDto: UpdateProfileDto, actorId: string) {
