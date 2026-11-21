@@ -105,24 +105,29 @@ export class TeamService {
     if (!this.canManageTeams(role))
       await this.assertCanManage(id, user_id)
 
-    return await  this.prisma.teams.update({
-      where:{id: id},
-      data:{
-        name: updateTeamDto.name,
-        bio: updateTeamDto.bio,
-        imageUrl: updateTeamDto.imageUrl,
-        category: updateTeamDto.category,
-        country: updateTeamDto.country,
-        status: updateTeamDto.status,
-        requirement: updateTeamDto.requirement,
-        ranking: updateTeamDto.ranking,
-        website: updateTeamDto.website, 
-        discord: updateTeamDto.discord,
-        github: updateTeamDto.github,
-        tagline: updateTeamDto.tagline,
-        slug: updateTeamDto.slug,
-      }
-    });
+    try{
+
+      return await  this.prisma.teams.update({
+        where:{id: id},
+        data:{
+          name: updateTeamDto.name,
+          bio: updateTeamDto.bio,
+          imageUrl: updateTeamDto.imageUrl,
+          category: updateTeamDto.category,
+          country: updateTeamDto.country,
+          status: updateTeamDto.status,
+          requirement: updateTeamDto.requirement,
+          ranking: updateTeamDto.ranking,
+          website: updateTeamDto.website, 
+          discord: updateTeamDto.discord,
+          github: updateTeamDto.github,
+          tagline: updateTeamDto.tagline,
+          slug: updateTeamDto.slug,
+        }
+      });
+    }catch(error){
+      throw new ConflictException("Team name or slug already exists.")
+    }
   }
   async remove(id: string, actorId: string, role: GlobalRole = GlobalRole.USER) {
     const team = await this.prisma.teams.findUnique({
