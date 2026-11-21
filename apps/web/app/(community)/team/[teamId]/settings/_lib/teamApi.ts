@@ -67,11 +67,11 @@ export const teamApi = {
   },
 
   leave(teamId: string) {
-    return request(`/team/${teamId}/leave`, send('POST'))
+    return withMutationToast(request(`/team/${teamId}/leave`, send('POST')), 'You left the team.')
   },
 
   deleteAvatar(teamId: string) {
-    return request(`/avatar/team/${teamId}`, send('DELETE'))
+    return withMutationToast(request(`/avatar/team/${teamId}`, send('DELETE')), 'Team image deleted.')
   },
 
   /* ---------- members ---------- */
