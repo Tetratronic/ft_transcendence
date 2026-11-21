@@ -32,7 +32,7 @@ export API_INTERNAL_URL     := http://localhost:3001
 .PHONY: help dev install db demo api web test build clean
 
 help:
-	@printf '%s\n' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts and roles' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
+	@printf '%s\n' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts and roles' 'make test  - run API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
 
 dev: install
 	$(MAKE) db

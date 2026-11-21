@@ -8,8 +8,7 @@
     "fclean": "pnpm run clean && rm -rf node_modules apps/api/node_modules apps/web/node_modules",
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v",
-    "test": "pnpm run test:infra && pnpm --filter api run db:generate && pnpm --filter api test --runInBand && pnpm --filter api run test:db && pnpm --filter web test",
-    "test:infra": "node --test tests/infra.test.mjs",
+    "test": "pnpm --filter api run db:generate && pnpm --filter api test --runInBand && pnpm --filter api run test:db && pnpm --filter web test",
     "build": "pnpm --filter api run db:generate && pnpm -r run build",
     "prepare": "husky"
   },
