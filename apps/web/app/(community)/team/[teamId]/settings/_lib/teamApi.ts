@@ -66,6 +66,14 @@ export const teamApi = {
     return withMutationToast(request(`/team/${teamId}`, send('DELETE')), 'Team deleted.')
   },
 
+  leave(teamId: string) {
+    return request(`/team/${teamId}/leave`, send('POST'))
+  },
+
+  deleteAvatar(teamId: string) {
+    return request(`/avatar/team/${teamId}`, send('DELETE'))
+  },
+
   /* ---------- members ---------- */
   async getMembers(teamId: string): Promise<TeamMember[]> {
     const data = await request<TeamMember[] | { member: TeamMember[] }>(`/team/${teamId}/members`)

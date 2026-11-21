@@ -1,10 +1,48 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateProfileDto } from './dto/create-profile.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { updateAvatar } from './dto/update-avatar.dto';
 import { Prisma } from '@prisma/client';
+
+const PUBLIC_PROFILE_SELECT = {
+  id: true,
+  bio: true,
+  imageUrl: true,
+  name: true,
+  lastName: true,
+  headline: true,
+  country: true,
+  timezone: true,
+  skills: true,
+  interests: true,
+  tools: true,
+  github: true,
+  twitter: true,
+  linkedin: true,
+  website: true,
+  blog: true,
+  discord: true,
+  hackthebox: true,
+  tryhackme: true,
+  ctftime: true,
+  level: true,
+  created: true,
+  updated: true,
+  id_user: true,
+  auth: {
+    select: {
+      username: true,
+    },
+  },
+} satisfies Prisma.userProfileSelect;
+
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -14,7 +52,51 @@ export class ProfileService {
       where: { id},
       omit: {email: true}
     });
+    if (!profile) throw new NotFoundException('Profile not found');
+    return profile;
   }
+
+  async update(id: string, updateProfileDto: UpdateProfileDto, actorId: string) {
+    const existing = await this.prisma.userProfile.findUnique({
+      where: { id },
+      select: { id_user: true },
+    });
+    if (!existing) throw new NotFoundException('Profile not found');
+    if (existing.id_user !== actorId) {
+      throw new ForbiddenException('You can only update your own profile');
+    }
+
+    try{
+      return await this.prisma.userProfile.update({
+        where: { id },
+        data: updateProfileDto,
+      });
+
+    }
+    catch(error){
+      throw new ConflictException("conflict in updating  profile")
+    }
+  }
+
+  async remove(id: string, actorId: string) {
+    if (id !== actorId) {
+      throw new ForbiddenException('You can only delete your own account');
+    }
+
+    try {
+      return await this.prisma.user.delete({ where: { id } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') throw new NotFoundException('User not found');
+        if (error.code === 'P2003') {
+          throw new ConflictException('Transfer or delete your teams first');
+        }
+      }
+
+      throw error;
+    }
+  }
+
 
   async search(name: string) {
   const term = name?.trim()

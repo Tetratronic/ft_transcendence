@@ -9,6 +9,7 @@ import {
 import { formApiUser, fromApi, toApi } from './mappers'
 import { validate } from './validate'
 import { User } from '@/lib/users'
+import { apiFetch } from '@/lib/api-client'
 
 /**
  * Everything about the form's data lives here: loading, editing, saving, uploading.
@@ -21,6 +22,7 @@ export function useProfileForm() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [deletingPhoto, setDeletingPhoto] = useState(false)
 
   /* ---------- Derived values ---------- */
   const dirty = JSON.stringify(form) !== JSON.stringify(initial) // unsaved changes?
@@ -131,10 +133,28 @@ export function useProfileForm() {
     }
   }
 
+  /* ---------- Delete photo ---------- */
+  async function deletePhoto() {
+    if (!form.imageUrl || deletingPhoto) return
+    setDeletingPhoto(true)
+    try {
+      const res = await apiFetch('/avatar/me', { method: 'DELETE' })
+      if (!res.ok) throw new Error()
+
+      set('imageUrl', '')
+      setInitial((current) => ({ ...current, imageUrl: '' }))
+      toast.success('Photo deleted')
+    } catch {
+      toast.error('Could not delete the photo.')
+    } finally {
+      setDeletingPhoto(false)
+    }
+  }
+
   return {
     form, set, discard,
     errors, errorCount, hasErrors,
-    dirty, loading, saving, uploading,
-    save, uploadPhoto, user
+    dirty, loading, saving, uploading, deletingPhoto,
+    save, uploadPhoto, deletePhoto, user
   }
 }

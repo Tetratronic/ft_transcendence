@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Response } from 'express';
 import { access, unlink } from 'fs/promises';
 import { join, basename } from 'path';
+import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const UPLOAD_DIR = join(process.cwd(), '/uploads');
@@ -97,6 +98,53 @@ export class AvatarService {
 
   findOne(image: string, res: Response) {
     return res.sendFile(basename(image), { root: UPLOAD_DIR });
+  }
+
+  async deleteMyAvatar(userId: string) {
+    const current = await this.prisma.userProfile.findUnique({
+      where: { id_user: userId },
+      select: { imageUrl: true },
+    });
+    if (!current) throw new NotFoundException('Profile not found');
+
+    await this.prisma.userProfile.update({
+      where: { id_user: userId },
+      data: { imageUrl: null },
+    });
+
+    if (current.imageUrl) {
+      await this.removeFile(current.imageUrl);
+    }
+
+    return { imageUrl: null };
+  }
+
+  async deleteTeamAvatar(teamId: string, actorId: string) {
+    const current = await this.prisma.teams.findFirst({
+      where: { OR: [{ id: teamId }, { slug: teamId }] },
+      select: { id: true, imageUrl: true },
+    });
+    if (!current) throw new NotFoundException('Team not found');
+
+    const actor = await this.prisma.teamMember.findFirst({
+      where: {
+        team_id: current.id,
+        User_id: actorId,
+        role: { in: [Role.OWNER, Role.ADMIN] },
+      },
+    });
+    if (!actor) throw new ForbiddenException('Only team admins can do this');
+
+    await this.prisma.teams.update({
+      where: { id: current.id },
+      data: { imageUrl: null },
+    });
+
+    if (current.imageUrl) {
+      await this.removeFile(current.imageUrl);
+    }
+
+    return { imageUrl: null };
   }
 
   // the controller now passes just the file name: this.avatarService.remove(image)
