@@ -36,6 +36,11 @@ const PUBLIC_PROFILE_SELECT = {
   created: true,
   updated: true,
   id_user: true,
+  auth: {
+    select: {
+      username: true,
+    },
+  },
 } satisfies Prisma.userProfileSelect;
 
 @Injectable()
@@ -69,10 +74,16 @@ export class ProfileService {
       throw new ForbiddenException('You can only update your own profile');
     }
 
-    return await this.prisma.userProfile.update({
-      where: { id },
-      data: updateProfileDto,
-    });
+    try{
+      return await this.prisma.userProfile.update({
+        where: { id },
+        data: updateProfileDto,
+      });
+
+    }
+    catch(error){
+      throw new ConflictException("conflict in updating  profile")
+    }
   }
 
   async remove(id: string, actorId: string) {

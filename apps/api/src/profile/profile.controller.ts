@@ -50,6 +50,7 @@ export class ProfileController {
     return await this.profileService.updateUrl(imageUrl, request.user.sub);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('me')
   async getMyProfile(@Req() request: Request & { user: AccessTokenPayload }) {
     return await this.profileService.findMyProfile(request.user.sub);

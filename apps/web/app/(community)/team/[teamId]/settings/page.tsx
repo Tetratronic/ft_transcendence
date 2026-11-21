@@ -48,6 +48,10 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
             await teamApi.update(teamId, payload)
             await reload()
           }}
+          onDeleteImage={async () => {
+            await teamApi.deleteAvatar(team.id)
+            await reload()
+          }}
         />
 
         <InviteUsers teamId={teamId} memberIds={members.map((m) => m.User_id)} />

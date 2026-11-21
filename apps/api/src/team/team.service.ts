@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
@@ -70,7 +70,7 @@ export class TeamService {
  }
   catch(error){
 
-      throw new BadRequestException(error)
+      throw new ConflictException("Team name or slug already exists.")
   }
   
   }
@@ -101,24 +101,31 @@ export class TeamService {
     if (!team) throw new NotFoundException('Team not found');
 
     await this.assertCanManage(id, user_id);
-    return await this.prisma.teams.update({
-      where: { id },
-      data: {
-        name: updateTeamDto.name,
-        bio: updateTeamDto.bio,
-        imageUrl: updateTeamDto.imageUrl,
-        category: updateTeamDto.category,
-        country: updateTeamDto.country,
-        status: updateTeamDto.status,
-        requirement: updateTeamDto.requirement,
-        ranking: updateTeamDto.ranking,
-        website: updateTeamDto.website,
-        discord: updateTeamDto.discord,
-        github: updateTeamDto.github,
-        tagline: updateTeamDto.tagline,
-        slug: updateTeamDto.slug,
-      },
-    });
+
+    try{
+      return await this.prisma.teams.update({
+        where: { id },
+        data: {
+          name: updateTeamDto.name,
+          bio: updateTeamDto.bio,
+          imageUrl: updateTeamDto.imageUrl,
+          category: updateTeamDto.category,
+          country: updateTeamDto.country,
+          status: updateTeamDto.status,
+          requirement: updateTeamDto.requirement,
+          ranking: updateTeamDto.ranking,
+          website: updateTeamDto.website,
+          discord: updateTeamDto.discord,
+          github: updateTeamDto.github,
+          tagline: updateTeamDto.tagline,
+          slug: updateTeamDto.slug,
+        },
+      });
+
+    }
+    catch(error){
+      throw new ConflictException("Team name or slug already exists.")
+    }
   }
 
   async remove(id: string, actorId: string) {

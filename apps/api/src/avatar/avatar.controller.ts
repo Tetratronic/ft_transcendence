@@ -45,6 +45,19 @@ export class AvatarController {
   }
 
 
+  @Delete('me')
+  removeMyAvatar(@Req() request: Request & { user: AccessTokenPayload }) {
+    return this.avatarService.deleteMyAvatar(request.user.sub);
+  }
+
+  @Delete('team/:teamId')
+  removeTeamAvatar(
+    @Param('teamId') teamId: string,
+    @Req() request: Request & { user: AccessTokenPayload },
+  ) {
+    return this.avatarService.deleteTeamAvatar(teamId, request.user.sub);
+  }
+
   @Delete(':image')
   remove(@Param('image') image: string) {
     return this.avatarService.remove("./upload/" + image);
