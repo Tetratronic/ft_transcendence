@@ -54,9 +54,9 @@ function ShellContent({ children }: AppShellProps) {
       <div
         id="app-content"
         tabIndex={-1}
-        className="flex min-w-0 flex-col border-x border-border/70 bg-background/60 outline-none backdrop-blur-md"
+        className="flex min-w-0 flex-col border-x border-border/70 bg-background/60 outline-none"
       >
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/70 bg-background/75 px-4 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/70 bg-background/95 px-4 sm:px-6 md:bg-background/80 md:backdrop-blur-md">
           <SidebarTrigger className="md:hidden" aria-label="Open navigation" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-lg font-bold tracking-tight">{pageTitle}</h1>
@@ -87,7 +87,7 @@ function ShellContent({ children }: AppShellProps) {
 export function AppShell({ children }: AppShellProps) {
   return (
     <div className="dark app-theme relative isolate min-h-dvh bg-background font-sans text-foreground">
-      <div aria-hidden="true" className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
+      <div aria-hidden="true" className="app-backdrop pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh" />
       <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-40 h-px bg-linear-to-r from-transparent via-primary/80 to-transparent" />
       <a href="#app-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">Skip to content</a>
       <SidebarProvider className="app-shell-grid">

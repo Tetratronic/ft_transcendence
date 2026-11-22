@@ -259,7 +259,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* ---------------- Save bar ---------------- */}
-        <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border bg-background/90 p-3 shadow-lg backdrop-blur">
+        <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border bg-background/95 p-3 shadow-lg">
           <p className={`text-sm ${hasErrors ? 'text-destructive' : 'text-muted-foreground'}`}>
             {statusMessage}
           </p>
