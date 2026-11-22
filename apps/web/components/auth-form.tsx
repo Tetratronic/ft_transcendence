@@ -50,7 +50,12 @@ export function AuthForm({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const form = useForm<AuthValues>({
     resolver: zodResolver(createAuthSchema(mode)),
-    defaultValues: { email: "", username: "", password: "" },
+    defaultValues: {
+      email: "",
+      username: "",
+      password: "",
+      confirmPassword: "",
+    },
   });
   // React Hook Form tracks this while the async submit handler is running.
   const { isSubmitting, errors } = form.formState;
@@ -61,11 +66,14 @@ export function AuthForm({
     form.clearErrors("root");
     setSuccessMessage(null);
     setResendEmail(null);
-    const payload = {
-      email: data.email,
-      password: data.password,
-      ...(isRegister ? { username: data.username } : {}),
-    };
+    const payload = isRegister
+      ? {
+          email: data.email,
+          username: data.username,
+          password: data.password,
+          confirmPassword: data.confirmPassword,
+        }
+      : { email: data.email, password: data.password };
 
     try {
       const response = await fetch(`${API_URL}/auth/${mode}`, {
@@ -280,6 +288,38 @@ export function AuthForm({
                   </Field>
                 )}
               />
+              {isRegister && (
+                <Controller
+                  name="confirmPassword"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor={`${formId}-confirm-password`} className="text-base">
+                        Confirm password
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id={`${formId}-confirm-password`}
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        disabled={isSubmitting}
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={
+                          fieldState.invalid
+                            ? `${formId}-confirm-password-error`
+                            : undefined
+                        }
+                      />
+                      {fieldState.invalid && (
+                        <FieldError
+                          id={`${formId}-confirm-password-error`}
+                          errors={[fieldState.error]}
+                        />
+                      )}
+                    </Field>
+                  )}
+                />
+              )}
               {errors.root?.server?.message && (
                 <p role="alert" className="text-sm text-destructive">
                   {errors.root.server.message}
