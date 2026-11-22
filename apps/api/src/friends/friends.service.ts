@@ -243,34 +243,6 @@ export class FriendsService {
         }));
     }
 
-    async searchUsers(userId: string, query: string) {
-        if (!query || query.trim() === '') {
-            return [];
-        }
-
-        return this.prisma.user.findMany({
-            where: {
-                NOT: { id: userId },
-                username: {
-                    contains: query,
-                    mode: 'insensitive',
-                },
-            },
-            select: {
-                id: true,
-                username: true,
-                profile: {
-                    select: {
-                        name: true,
-                        lastName: true,
-                        imageUrl: true,
-                    },
-                },
-            },
-            take: 10,
-        });
-    }
-
     async discoverUsers(userId: string, page: number, limit: number) {
         const blocks = await this.prisma.block.findMany({
             where: {
