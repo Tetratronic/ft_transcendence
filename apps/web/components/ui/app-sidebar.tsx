@@ -79,9 +79,11 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
       </SidebarContent>
       <SidebarFooter className="gap-3 px-3 py-6">
         <SidebarAccountMenu mobile={mobile} />
-        <div className={cn("px-2 pt-1", !mobile && "md:hidden xl:block")} onClick={() => setOpenMobile(false)}>
-          <LegalLinks />
-        </div>
+        {mobile && (
+          <div className="px-2 pt-1" onClick={() => setOpenMobile(false)}>
+            <LegalLinks />
+          </div>
+        )}
       </SidebarFooter>
     </Sidebar>
   );
