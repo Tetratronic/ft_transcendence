@@ -56,13 +56,13 @@ const FEATURES: Feature[] = [
   {
     icon: MessageSquare,
     title: "Real-time chat",
-    description: "DMs and team channels that update live.",
+    description: "Direct messages with live updates, read receipts and persistent history.",
   },
   {
     icon: ShieldCheck,
     title: "Secure by default",
     description:
-      "Two-factor auth, session control and privacy settings. Built by people who know what attackers try first.",
+      "Email verification, GitHub OAuth, rotating httpOnly sessions and role-based access control.",
     className: "md:col-span-2",
   },
 ];
@@ -70,11 +70,11 @@ const FEATURES: Feature[] = [
 const STEPS = [
   {
     title: "Claim your handle",
-    description: "Sign up, lock your account with 2FA and set up your profile.",
+    description: "Sign up with email or GitHub, verify your account and set up your profile.",
   },
   {
     title: "Find your people",
-    description: "Follow players, join a team or start your own.",
+    description: "Connect with friends, join a team or start your own.",
   },
   {
     title: "Share the hunt",

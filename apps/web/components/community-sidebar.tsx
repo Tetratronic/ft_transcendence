@@ -105,7 +105,7 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
           <CardTitle><h2 className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="size-4" />Keep your account secure</h2></CardTitle>
           <CardDescription>A little setup. A lot of peace of mind.</CardDescription>
         </CardHeader>
-        <CardContent><Button variant="outline" size="sm" render={<Link href="/profile/settings#privacy" />} nativeButton={false}>Review security<ArrowUpRight data-icon="inline-end" /></Button></CardContent>
+        <CardContent><Button variant="outline" size="sm" render={<Link href="/profile/settings" />} nativeButton={false}>Profile settings<ArrowUpRight data-icon="inline-end" /></Button></CardContent>
       </Card>
       <LegalLinks />
     </div>
