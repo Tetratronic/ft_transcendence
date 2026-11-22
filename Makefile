@@ -1,9 +1,10 @@
-# Run the app locally without Docker. Needs Node, pnpm and a running PostgreSQL.
-#   make dev   -> install, migrate/seed the DB, run API (:3001) and web (:3000)
+# Run the full Docker stack with `make`; use `make dev` for local Node development.
 
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := all
 
 -include .env
+
+COMPOSE := docker compose --profile dev
 
 POSTGRES_USER     ?= transcendence
 POSTGRES_PASSWORD ?= transcendence
@@ -29,10 +30,21 @@ export API_INTERNAL_URL     := http://localhost:3001
 # export SMTP_SECURE          ?= false
 # export SMTP_USER SMTP_PASSWORD
 
-.PHONY: help dev install db demo api web test build clean
+.PHONY: all help up start down dev install db demo api web test build clean fclean re
+
+all: up
+
+up:
+	$(COMPOSE) up --build
+
+start:
+	$(COMPOSE) up --build -d
+
+down:
+	$(COMPOSE) down
 
 help:
-	@printf '%s\n' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts and roles' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
+	@printf '%s\n' 'make       - build and start the full Docker stack (default)' 'make start - build and start the stack in the background' 'make down  - stop and remove stack containers (keep database data)' 'make dev   - install, migrate, seed categories, start API and web locally' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts and roles' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - stop the stack and remove build output' 'make fclean - clean and remove local dependencies' 'make re    - fclean, then rebuild and start the stack'
 
 dev: install
 	$(MAKE) db
@@ -61,5 +73,10 @@ test:
 build:
 	pnpm run build
 
-clean:
+clean: down
 	pnpm run clean
+
+fclean: down
+	pnpm run fclean
+
+re: fclean all
