@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
 import { API_URL } from "@/lib/api";
+import { LegalLinks } from "@/components/legal-links";
 import { forgotPasswordSchema, resetPasswordSchema } from "@/lib/password-recovery-schema";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -113,6 +114,9 @@ export function PasswordRecoveryForm({ mode, token = "" }: { mode: "forgot-passw
           <Link href="/login" className="text-sm underline underline-offset-4">Back to sign in</Link>
         </CardFooter>
       </Card>
+      <div className="relative">
+        <LegalLinks />
+      </div>
     </main>
   );
 }

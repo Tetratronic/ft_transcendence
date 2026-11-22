@@ -9,6 +9,7 @@ import { Controller, useForm } from "react-hook-form";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import Image from "next/image";
 
+import { LegalLinks } from "@/components/legal-links";
 import { ResendVerificationForm } from "@/components/resend-verification-form";
 import { API_URL } from "@/lib/api";
 import {
@@ -124,7 +125,7 @@ export function AuthForm({
   }
 
   return (
-    <main className="dark flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
+    <main className="dark relative flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
        <Image
         src={backgroundSrc}
         alt=""
@@ -133,7 +134,7 @@ export function AuthForm({
         sizes="100vw"
         className="object-cover opacity-50"
         />
-      <Link href="/" className="font-mono text-md">
+      <Link href="/" className="relative font-mono text-md">
         Ring Zero
       </Link>
       <Card className="w-full max-w-md border-primary/10 bg-card/45  backdrop-blur-xl">
@@ -380,6 +381,9 @@ export function AuthForm({
           </p>
         </CardFooter>
       </Card>
+      <div className="relative">
+        <LegalLinks />
+      </div>
     </main>
   );
 }

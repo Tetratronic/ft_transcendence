@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Flag, House, MessagesCircle, Search, Terminal, UserRoundGroup, Users } from "lucide-react";
+import { LegalLinks } from "@/components/legal-links";
 import { SidebarAccountMenu } from "@/components/sidebar-account-menu";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
@@ -78,6 +79,9 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
       </SidebarContent>
       <SidebarFooter className="gap-3 px-3 py-6">
         <SidebarAccountMenu mobile={mobile} />
+        <div className={cn("px-2 pt-1", !mobile && "md:hidden xl:block")} onClick={() => setOpenMobile(false)}>
+          <LegalLinks />
+        </div>
       </SidebarFooter>
     </Sidebar>
   );

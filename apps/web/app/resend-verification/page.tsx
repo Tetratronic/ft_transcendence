@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalLinks } from "@/components/legal-links";
 import { ResendVerificationForm } from "@/components/resend-verification-form";
 import {
   Card,
@@ -11,7 +12,7 @@ import {
 
 export default function ResendVerificationPage() {
   return (
-    <main className="dark flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-foreground">
+    <main className="dark flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>
@@ -31,6 +32,7 @@ export default function ResendVerificationPage() {
           </Link>
         </CardFooter>
       </Card>
+      <LegalLinks />
     </main>
   );
 }
