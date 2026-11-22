@@ -1,6 +1,6 @@
 import { withMutationToast } from "@/lib/mutation-notifications";
 import { apiFetch } from "@/lib/api-client";
-import type { BlockedUser, DiscoverUsersResponse, FriendSearchResult, Friendship, FriendshipStatus, FriendUser, IncomingFriendRequest, OutgoingFriendRequest } from "./types";
+import type { BlockedUser, DiscoverUsersResponse, Friendship, FriendshipStatus, FriendUser } from "./types";
 
 type FriendshipRecord = {
   id: string;
@@ -50,11 +50,6 @@ export function getFriends(): Promise<Friendship[]> {
   return requestJson("/friends");
 }
 
-// encodeURIComponent: convert the query to a URL, 'i love c++' => 'i%20love%20c%2B%2B'
-export function searchUsers(query: string): Promise<FriendSearchResult[]> {
-  return requestJson(`/friends/search?q=${encodeURIComponent(query)}`);
-}
-
 export function discoverUsers(page = 1, limit = 20, signal?: AbortSignal): Promise<DiscoverUsersResponse> {
   return requestJson(`/friends/discover?page=${page}&limit=${limit}`, { signal });
 }
@@ -85,6 +80,15 @@ export function rejectFriendRequest(requestId: string, action: "decline" | "canc
       method: "DELETE",
     }),
     action === "cancel" ? "Friend request cancelled." : "Friend request declined.",
+  );
+}
+
+export function removeFriend(friendshipId: string): Promise<FriendshipRecord> {
+  return withMutationToast(
+    requestJson<FriendshipRecord>(`/friends/${encodeURIComponent(friendshipId)}`, {
+      method: "DELETE",
+    }),
+    "Friend removed.",
   );
 }
 
