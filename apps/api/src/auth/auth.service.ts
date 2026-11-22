@@ -83,7 +83,20 @@ export class AuthService {
     }
     })
 
-    await   this.sendVerificationEmail(user.id);
+    // The account already exists at this point, so a mail failure must not fail
+    // the request: the user can still request a new link via resend-verification.
+    try {
+      await this.sendVerificationEmail(user.id);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send verification email to user ${user.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return {
+        message:
+          'Registration successful, but we could not send the verification email. Please use "Resend verification email" in a few minutes.',
+      };
+    }
     return { message: 'Registration successful. Please check your email to verify your account.' };
 
   }
