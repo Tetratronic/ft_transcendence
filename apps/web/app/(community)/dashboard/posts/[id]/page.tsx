@@ -145,7 +145,7 @@ export default function PostDetailPage() {
 
   return (
     <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
-      <div className="sticky top-16 z-20 flex h-[53px] items-center gap-4 border-b border-post-border bg-post-bg/85 px-4 backdrop-blur-md">
+      <div className="sticky top-16 z-20 flex h-[53px] items-center gap-4 border-b border-post-border bg-post-bg/95 md:bg-post-bg/85 px-4 md:backdrop-blur-sm">
         <button
           type="button"
           onClick={() => router.back()}

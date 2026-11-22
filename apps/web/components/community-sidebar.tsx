@@ -45,7 +45,7 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
 
   return (
     <div className="flex flex-col gap-5">
-      <Card className="border-primary/50 bg-card/40 backdrop-blur-sm">
+      <Card className="border-primary/50 bg-card/40">
         <CardHeader>
           <CardTitle><h2>On the calendar</h2></CardTitle>
           <CardDescription>Live & upcoming CTFs</CardDescription>
@@ -76,7 +76,7 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
         <CardFooter><Button variant="ghost" size="sm" render={<Link href="/ctfs" />} nativeButton={false} className="w-full justify-between">Explore all CTFs<ArrowRight data-icon="inline-end" /></Button></CardFooter>
       </Card>
 
-      <Card className="border-primary/50 bg-card/40 backdrop-blur-sm">
+      <Card className="border-primary/50 bg-card/40">
         <CardHeader>
           <CardTitle><h2>Find your crew</h2></CardTitle>
           <CardDescription>Teams welcoming new players</CardDescription>
@@ -100,7 +100,7 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
         <CardFooter><Button variant="ghost" size="sm" render={<Link href="/team" />} nativeButton={false} className="w-full justify-between">Browse teams<ArrowRight data-icon="inline-end" /></Button></CardFooter>
       </Card>
 
-      <Card size="sm" className="border-primary/90 bg-card/60 backdrop-blur-sm">
+      <Card size="sm" className="border-primary/90 bg-card/60">
         <CardHeader>
           <CardTitle><h2 className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="size-4" />Keep your account secure</h2></CardTitle>
           <CardDescription>A little setup. A lot of peace of mind.</CardDescription>

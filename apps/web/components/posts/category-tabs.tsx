@@ -27,7 +27,7 @@ export function CategoryTabs({ value, onChange, className }: CategoryTabsProps) 
       role="tablist"
       aria-label="Feed categories"
       className={cn(
-        "sticky top-16 z-20 flex h-[53px] shrink-0 border-b border-post-border bg-post-bg/85 backdrop-blur-md",
+        "sticky top-16 z-20 flex h-[53px] shrink-0 border-b border-post-border bg-post-bg/95 md:bg-post-bg/85 md:backdrop-blur-sm",
         className,
       )}
     >

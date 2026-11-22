@@ -38,7 +38,7 @@ export function EventCard({ event, now }: { event: CtfEvent; now: number | null 
   const detailsId = `ctf-${event.id}-details`;
 
   return (
-    <Card   className=" bg-card/45  backdrop-blur-xl" role="article" aria-labelledby={`ctf-${event.id}-title`}>
+    <Card   className="bg-card/45" role="article" aria-labelledby={`ctf-${event.id}-title`}>
       <CardHeader className="gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge variant={live ? "default" : "secondary"}>

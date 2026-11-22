@@ -85,8 +85,10 @@ const STEPS = [
 export default function LandingPage() {
   return (
     <div className="dark relative isolate min-h-screen bg-background font-sans text-foreground">
-      {/* Keep the decoration behind the content and out of hit testing. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
+      {/* Keep the decoration behind the content and out of hit testing.
+          Sized to the large viewport (lvh) so it does not resize/re-rasterize
+          when the mobile browser toolbar shows or hides. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh transform-gpu">
         <Image
           src="/images/photo-1649061658110-b239d2cd1a51.avif"
           alt=""
@@ -152,10 +154,10 @@ function SiteHeader() {
 function Hero() {
   return (
     <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 md:py-28">
-      <div className="space-y-8 rounded-2xl border border-border/40 bg-background/70 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
+      <div className="space-y-8 rounded-2xl border border-border/40 bg-background/85 p-6 shadow-2xl sm:p-8 md:bg-background/70 md:backdrop-blur-xl">
         <Badge
           variant="outline"
-          className="gap-2 border-primary/40 bg-background/40 font-mono text-xs backdrop-blur"
+          className="gap-2 border-primary/40 bg-background/40 font-mono text-xs"
         >
           <span className="size-1.5 animate-pulse rounded-full bg-primary" />
           the social layer for security people
@@ -177,7 +179,7 @@ function Hero() {
             href={ROUTES.register}
             className={cn(
               buttonVariants({ size: "lg", variant: "secondary" }),
-              "relative bg-card/55 backdrop-blur-xl",
+              "relative bg-card/80 md:bg-card/55 md:backdrop-blur-xl",
             )}
           >
             Create your account <ArrowRight className="size-4" />
@@ -192,7 +194,7 @@ function Hero() {
             href={ROUTES.login}
             className={cn(
               buttonVariants({ size: "lg", variant: "outline" }),
-              "bg-background/5 backdrop-blur-xl relative",
+              "relative bg-background/30 md:bg-background/5 md:backdrop-blur-xl",
             )}
           >
             Log in
@@ -225,7 +227,7 @@ function SectionHeading({
   description: string;
 }) {
   return (
-    <div className="max-w-2xl space-y-3 rounded-2xl border border-border/40 bg-background/70 p-5 shadow-xl backdrop-blur-xl sm:p-6">
+    <div className="max-w-2xl space-y-3 rounded-2xl border border-border/40 bg-background/85 p-5 shadow-xl sm:p-6 md:bg-background/70 md:backdrop-blur-xl">
       <p className="font-mono text-sm text-primary">{eyebrow}</p>
       <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
       <p className="text-muted-foreground">{description}</p>
@@ -250,7 +252,7 @@ function Features() {
           <Card
             key={title}
             className={cn(
-              "group border-border/60 bg-card/60 backdrop-blur-md transition-colors hover:border-primary/50",
+              "group border-border/60 bg-card/85 transition-colors hover:border-primary/50 md:bg-card/60 md:backdrop-blur-md",
               className,
             )}
           >
@@ -280,7 +282,7 @@ function HowItWorks() {
         description="Three steps, no gatekeeping."
       />
 
-      <ol className="mt-10 grid gap-8 rounded-2xl border border-border/40 bg-background/70 p-6 shadow-xl backdrop-blur-xl sm:p-8 md:grid-cols-3">
+      <ol className="mt-10 grid gap-8 rounded-2xl border border-border/40 bg-background/85 p-6 shadow-xl sm:p-8 md:grid-cols-3 md:bg-background/70 md:backdrop-blur-xl">
         {STEPS.map((step, index) => (
           <li
             key={step.title}
@@ -302,7 +304,7 @@ function HowItWorks() {
 function FinalCta() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <Card className="border-primary/30 bg-card/10 backdrop-blur-3xl">
+      <Card className="border-primary/30 bg-card/75 md:bg-card/10 md:backdrop-blur-3xl">
         <CardContent className="flex flex-col items-start gap-6 p-8 md:flex-row md:items-center md:justify-between md:p-12">
           <div className="space-y-2">
             <p className="font-mono text-sm text-muted-foreground">
@@ -326,7 +328,7 @@ function FinalCta() {
 
 function SiteFooter() {
   return (
-    <footer className="border-t border-border/10 bg-background/60 backdrop-blur-md">
+    <footer className="border-t border-border/10 bg-background/85 md:bg-background/60 md:backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:px-6">
         <p className="font-mono">
           © {new Date().getFullYear()} {BRAND}
