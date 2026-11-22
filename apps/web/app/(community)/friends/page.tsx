@@ -7,7 +7,6 @@ import { Suspense, useEffect, useState } from "react";
 import { useRealtime } from "@/components/realtime-provider";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FriendSearch } from "./components/FriendSearch";
 import { FriendDiscovery } from "./components/FriendDiscovery";
 import { FriendRequests } from "./components/FriendRequests";
 import { FriendsList } from "./components/FriendsList";
@@ -17,7 +16,6 @@ const sections = [
   { value: "friends", label: "Friends" },
   { value: "requests", label: "Requests" },
   { value: "discover", label: "Discover" },
-  { value: "find-people", label: "Find people" },
   { value: "blocked", label: "Blocked" },
 ];
 
@@ -41,28 +39,19 @@ function FriendsContent() {
     return () => { socket?.off("notifications.changed", refresh); };
   }, [socket]);
 
-  // Function to refresh all sections after a user is blocked
-  const refreshAfterBlock = () => {
-    setFriendsRefreshKey((key) => key + 1);
-    setRequestsRefreshKey((key) => key + 1);
-    setBlockedRefreshKey((key) => key + 1);
-  };
-
   const renderSectionContent = (tabValue: string) => {
     if (tabValue === "friends") {
-      return <FriendsList refreshKey={friendsRefreshKey} />;
+      return (
+        <FriendsList
+          refreshKey={friendsRefreshKey}
+          onUserBlocked={() => setBlockedRefreshKey((key) => key + 1)}
+        />
+      );
     } else if (tabValue === "requests") {
       return (
         <FriendRequests
           refreshKey={requestsRefreshKey}
           onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
-        />
-      );
-    } else if (tabValue === "find-people") {
-      return (
-        <FriendSearch
-          onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
-          onUserBlocked={refreshAfterBlock}
         />
       );
     } else if (tabValue === "discover") {
