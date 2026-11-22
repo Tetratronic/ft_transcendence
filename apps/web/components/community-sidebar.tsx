@@ -44,7 +44,7 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
   const recruiting = Array.isArray(teams.data) ? teams.data.filter((team) => team.status).slice(0, 3) : [];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-h-full flex-1 flex-col gap-5">
       <Card className="border-primary/50 bg-card/40">
         <CardHeader>
           <CardTitle><h2>On the calendar</h2></CardTitle>
@@ -107,7 +107,9 @@ export function CommunitySidebar({ events, teams }: ReturnType<typeof useCommuni
         </CardHeader>
         <CardContent><Button variant="outline" size="sm" render={<Link href="/profile/settings" />} nativeButton={false}>Profile settings<ArrowUpRight data-icon="inline-end" /></Button></CardContent>
       </Card>
-      <LegalLinks />
+      <div className="mt-auto pt-2">
+        <LegalLinks />
+      </div>
     </div>
   );
 }
