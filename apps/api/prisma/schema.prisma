@@ -422,23 +422,6 @@ model Comment {
   @@index([authorId])
 }
 
-model AdminAuditLog {
-  id             String     @id @default(cuid())
-  actorId        String
-  actorUsername  String
-  actorRole      GlobalRole
-  action         String
-  targetUserId   String?
-  targetUsername String?
-  reason         String?
-  metadata       Json?
-  ipAddress      String?
-  createdAt      DateTime   @default(now())
-
-  @@index([actorId, createdAt])
-  @@index([targetUserId, createdAt])
-  @@index([action, createdAt])
-}
 model Notification {
   id          String   @id @default(cuid())
   recipientId String

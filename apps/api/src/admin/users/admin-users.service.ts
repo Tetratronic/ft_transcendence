@@ -5,7 +5,6 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { AdminActor } from '../access/actor';
 import { hasPermission, Permission } from '../access/permissions';
 import { assertCanAssignRole, assertCanManage, assertNotLastSuperadmin, assertNotSelf, isPeerSuperadmin } from '../access/policy';
-import { AuditService } from '../audit/audit.service';
 import type { CreateUserDto } from './dto/create-user.dto';
 import type { ListUsersQuery } from './dto/list-users.query';
 import type { UpdateBanDto } from './dto/update-ban.dto';
@@ -75,10 +74,7 @@ const sensitiveDetailSelect = {
 
 @Injectable()
 export class AdminUsersService {
-    constructor(
-        private readonly prisma: PrismaService,
-        private readonly audit: AuditService,
-    ) {}
+    constructor(private readonly prisma: PrismaService) {}
 
     async list(actor: AdminActor, query: ListUsersQuery) {
         const canSeeSensitive = hasPermission(
@@ -228,17 +224,6 @@ export class AdminUsersService {
                     select: sensitiveUserSelect,
                 });
 
-                await this.audit.record(
-                    {
-                        actor,
-                        action: 'users.create',
-                        target: { id: user.id, username: user.username },
-                        metadata: { role: user.role },
-                        ipAddress,
-                    },
-                    tx,
-                );
-
                 return user;
             });
         } catch (error) {
@@ -271,17 +256,6 @@ export class AdminUsersService {
                     select: sensitiveUserSelect,
                 });
 
-                await this.audit.record(
-                    {
-                        actor,
-                        action: 'users.update',
-                        target: { id: user.id, username: user.username },
-                        metadata: { changes: Object.keys(data) },
-                        ipAddress,
-                    },
-                    tx,
-                );
-
                 return user;
             });
         } catch (error) {
@@ -301,16 +275,6 @@ export class AdminUsersService {
         try {
             return await this.prisma.$transaction(async (tx) => {
                 await assertNotLastSuperadmin(tx, target, null);
-                await this.audit.record(
-                    {
-                        actor,
-                        action: 'users.delete',
-                        target,
-                        reason,
-                        ipAddress,
-                    },
-                    tx,
-                );
                 await tx.user.delete({ where: { id } });
                 return { id, username: target.username };
             });
@@ -341,18 +305,6 @@ export class AdminUsersService {
                     data: { role: dto.role },
                     select: sensitiveUserSelect,
                 });
-
-                await this.audit.record(
-                    {
-                        actor,
-                        action: 'users.role.update',
-                        target,
-                        reason: dto.reason,
-                        metadata: { from: target.role, to: dto.role },
-                        ipAddress,
-                    },
-                    tx,
-                );
 
                 return user;
             });
@@ -387,17 +339,6 @@ export class AdminUsersService {
                 });
             }
 
-            await this.audit.record(
-                {
-                    actor,
-                    action: dto.banned ? 'users.ban' : 'users.unban',
-                    target,
-                    reason: dto.reason,
-                    ipAddress,
-                },
-                tx,
-            );
-
             return user;
         });
     }
@@ -411,17 +352,6 @@ export class AdminUsersService {
                 where: { userId: id, revokedAt: null },
                 data: { revokedAt: new Date() },
             });
-
-            await this.audit.record(
-                {
-                    actor,
-                    action: 'users.sessions.revoke',
-                    target,
-                    metadata: { count: result.count },
-                    ipAddress,
-                },
-                tx,
-            );
 
             return { revoked: result.count };
         });
