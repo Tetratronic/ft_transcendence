@@ -72,3 +72,28 @@ test('removing the superadmin role promotes existing superadmins to admin', asyn
     await db.close();
   }
 });
+
+test('two-factor migration adds replay and lockout columns to User', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(await migration('20261119232208_init'));
+    await db.exec(await migration('20261123190000_two_factor_auth'));
+    await db.exec(`
+      INSERT INTO "User" ("id", "username", "updatedAt") VALUES ('alice', 'alice', now());
+    `);
+
+    const { rows } = await db.query(
+      'SELECT "twoFactorAttemptCount", "twoFactorFailures", "twoFactorLastUsedStep", "twoFactorLockedUntil" FROM "User" WHERE "id" = \'alice\'',
+    );
+    assert.deepEqual(rows, [
+      {
+        twoFactorAttemptCount: 0,
+        twoFactorFailures: 0,
+        twoFactorLastUsedStep: null,
+        twoFactorLockedUntil: null,
+      },
+    ]);
+  } finally {
+    await db.close();
+  }
+});
