@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OAuthProvider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import type { LoginDto } from './dto/login.dto';
@@ -17,7 +17,6 @@ import type { RegisterDto } from './dto/register.dto';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
 import { MailService } from '../mail/mail.service';
-import { createHash, randomBytes } from 'node:crypto';
 
 const VERIFICATION_LIFETIME_MS = 60 * 60 * 1000;
 const VERIFICATION_COOLDOWN_MS = 60_000;
@@ -84,7 +83,20 @@ export class AuthService {
     }
     })
 
-    await   this.sendVerificationEmail(user.id);
+    // The account already exists at this point, so a mail failure must not fail
+    // the request: the user can still request a new link via resend-verification.
+    try {
+      await this.sendVerificationEmail(user.id);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send verification email to user ${user.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return {
+        message:
+          'Registration successful, but we could not send the verification email. Please use "Resend verification email" in a few minutes.',
+      };
+    }
     return { message: 'Registration successful. Please check your email to verify your account.' };
 
   }
@@ -299,10 +311,12 @@ export class AuthService {
       },
     });
 
-   const users =  await this.prisma.userProfile.create({data:{
-      id_user: user.id,
-      name: user.username,
-    }})
+    await this.prisma.userProfile.create({
+      data: {
+        id_user: user.id,
+        name: user.username,
+      },
+    });
  
     return user;
   }

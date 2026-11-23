@@ -9,11 +9,13 @@ import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
+import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getFeed, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user: currentUser } = useCurrentUser();
+  const canManagePosts = canModerateContent(currentUser?.role);
   const [category, setCategory] = useState<FeedCategory>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,7 +95,10 @@ export default function DashboardPage() {
   }
 
   async function handleDelete(post: Post) {
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    const message = post.authorId === currentUser?.id
+      ? "Delete this post? This cannot be undone."
+      : "You are deleting another member's post as a moderator. This cannot be undone.";
+    if (!window.confirm(message)) return;
 
     setActionError(null);
     try {
@@ -195,6 +200,7 @@ export default function DashboardPage() {
                 }
                 onShare={() => handleShare(post)}
                 isOwner={currentUser?.id === post.authorId}
+                canManage={canManagePosts}
                 onEdit={() => setEditingPost(post)}
                 onDelete={() => void handleDelete(post)}
               />

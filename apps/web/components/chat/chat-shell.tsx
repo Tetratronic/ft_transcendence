@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from "@/components/ui/input-group";
-import { useCurrentUser } from "@/hooks/use-current-user";
+import { useRealtime } from "@/components/realtime-provider";
 import { initials, userName } from "./chat-utils";
 import { ConversationList } from "./conversation-list";
 import { MessageHistory } from "./message-history";
@@ -19,7 +19,7 @@ export function ChatShell({
 }: {
   conversationState?: "loading" | "error" | "ready";
 }) {
-  const { user } = useCurrentUser();
+  const { user } = useRealtime();
   const chat = useChat(conversationState, user?.id ?? null);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const threadTitle = userName(chat.threadParticipant);
@@ -108,15 +108,15 @@ export function ChatShell({
                 </Avatar>
                 <div className="min-w-0">
                   <h2 className="truncate text-sm font-semibold">{threadTitle}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {chat.realtimeState === "connected"
-                      ? "Live"
-                      : chat.realtimeState === "connecting"
-                        ? "Connecting…"
-                        : chat.realtimeState === "error"
-                          ? "Reconnecting…"
-                          : "Offline"}
-                  </p>
+                  {chat.threadParticipant && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span
+                        aria-hidden="true"
+                        className={`size-2 rounded-full ${chat.threadParticipant.isOnline ? "bg-emerald-500" : "bg-muted-foreground/50"}`}
+                      />
+                      {chat.threadParticipant.isOnline ? "Online" : "Offline"}
+                    </p>
+                  )}
                 </div>
               </header>
 

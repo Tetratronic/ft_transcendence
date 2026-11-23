@@ -39,7 +39,7 @@ dev: install
 	$(MAKE) -j2 api web
 
 install:
-	pnpm install --frozen-lockfile
+	pnpm install --no-frozen-lockfile
 
 db:
 	pnpm --dir apps/api exec prisma generate

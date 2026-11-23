@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Flag, House, MessagesCircle, Search, Terminal, UserRoundGroup, Users } from "lucide-react";
+import { LegalLinks } from "@/components/legal-links";
 import { SidebarAccountMenu } from "@/components/sidebar-account-menu";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,7 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
             <span className="font-display text-sm font-bold leading-tight tracking-tight">
               Ring Zero<span className="text-primary">_</span>
             </span>
-            <span className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="mt-0.5 font-mono text-[10px] italic uppercase tracking-[0.18em] text-muted-foreground">
               security community
             </span>
           </span>
@@ -78,6 +79,11 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
       </SidebarContent>
       <SidebarFooter className="gap-3 px-3 py-6">
         <SidebarAccountMenu mobile={mobile} />
+        {mobile && (
+          <div className="px-2 pt-1" onClick={() => setOpenMobile(false)}>
+            <LegalLinks />
+          </div>
+        )}
       </SidebarFooter>
     </Sidebar>
   );

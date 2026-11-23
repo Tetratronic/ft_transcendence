@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -7,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
 import { API_URL } from "@/lib/api";
+import { LegalLinks } from "@/components/legal-links";
 import { forgotPasswordSchema, resetPasswordSchema } from "@/lib/password-recovery-schema";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,19 +45,23 @@ export function PasswordRecoveryForm({ mode, token = "" }: { mode: "forgot-passw
         ? Array.isArray(body.message) ? String(body.message[0]) : String(body.message)
         : response.ok ? "Request completed successfully." : "Unable to complete your request. Please try again.";
       if (!response.ok) {
+        toast.error(message);
         form.setError("root.server", { message });
         return;
       }
+      toast.success(message);
       setSuccess(message);
       form.reset();
     } catch {
-      form.setError("root.server", { message: "The authentication service is unavailable. Please try again." });
+      const message = "The authentication service is unavailable. Please try again.";
+      toast.error(message);
+      form.setError("root.server", { message });
     }
   }
 
   return (
     <main className="dark relative flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
-      <Image src="/images/login.avif" alt="" fill priority sizes="100vw" className="object-cover opacity-50" />
+      <Image src="/images/login.jpg" alt="" fill priority sizes="100vw" className="object-cover opacity-50" />
       <Link href="/" className="relative font-mono">Ring Zero</Link>
       <Card className="w-full max-w-md border-primary/10 bg-card/45 backdrop-blur-xl">
         <CardHeader>
@@ -108,6 +114,9 @@ export function PasswordRecoveryForm({ mode, token = "" }: { mode: "forgot-passw
           <Link href="/login" className="text-sm underline underline-offset-4">Back to sign in</Link>
         </CardFooter>
       </Card>
+      <div className="relative">
+        <LegalLinks />
+      </div>
     </main>
   );
 }

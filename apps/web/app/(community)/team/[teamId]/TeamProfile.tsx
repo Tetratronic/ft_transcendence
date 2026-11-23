@@ -14,6 +14,7 @@ import TeamInfo from "./_components/team-info"
 import TeamInvitations from "./_components/invite-request"
 import { getRole } from "./_lib/get-role"
 import { getCurrentUser } from "./_lib/team-api"
+import { canManageTeams } from "@/lib/moderation-permissions"
 import TeamPosts from "./_components/TeamPosts"
 import type { CurrentUser, Team, TeamMember } from "./settings/_lib/types"
 
@@ -43,6 +44,7 @@ export default function TeamProfile({
   const role = getRole(user, team, members)
 
   // 2) what can this person see?
+  const canManage = role === "admin" || canManageTeams(user.role)
   const canPost = role === "admin" || role === "member"
   const canSeeRequests = role === "admin" && team.status // status true = team is open
   return (
@@ -57,7 +59,7 @@ export default function TeamProfile({
 
       <TeamHeader team={team} />
 
-      <TeamActions team={team} role={role} />
+      <TeamActions team={team} role={role} canManage={canManage} />
 
       <div className="grid gap-3 md:grid-cols-3">
         {/* left: info (everyone) */}
@@ -97,7 +99,7 @@ export default function TeamProfile({
         </div>
       </div>
       <TeamInfo team={team || null} memberCount={members.length} />
-      {canPost && <TeamPosts teamId={team.id} viewerRole={role} />}
+      {(canPost || canManage) && <TeamPosts teamId={team.id} viewerRole={role} />}
     </div>
   )
 }

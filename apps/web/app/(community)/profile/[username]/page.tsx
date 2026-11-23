@@ -11,11 +11,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { API_URL } from '@/lib/api'
 import { ProfilePosts } from '@/components/profile-posts'
+import { apiFetch } from '@/lib/api-client'
+import InviteFeat from './inviteFeat'
 /* ------------------------------------------------------------------ */
 /* 1. PUT YOUR ENDPOINT HERE                                           */
 /* ------------------------------------------------------------------ */
 // GET {PROFILE_URL}/{username} -> public profile of that user (404 if it does not exist)
-const PROFILE_URL = `${API_URL}/profile`
+const PROFILE_URL = `/profile`
 
 /* ------------------------------------------------------------------ */
 /* 2. Types and static config                                          */
@@ -26,6 +28,7 @@ type LinkKey = 'github' | 'twitter' | 'linkedin' | 'website' | 'blog' | 'discord
 
 type Profile = {
   id_user: string | null
+  username: string | null
   imageUrl: string | null
   name: string | null
   lastName: string | null
@@ -69,8 +72,10 @@ const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => ty
 // Email is deliberately not part of a public profile.
 function normalize(data: Record<string, unknown>): Profile {
   const level = str(data.level)
+  const auth = typeof data.auth === 'object' && data.auth !== null ? (data.auth as Record<string, unknown>) : null
   return {
     id_user: str(data.id_user),
+    username: str(auth?.username) ?? str(data.username),
     imageUrl: str(data.imageUrl),
     name: str(data.name),
     lastName: str(data.lastName),
@@ -174,32 +179,42 @@ export default function ProfilePage() {
   const raw = params.username
   const username = decode(Array.isArray(raw) ? raw[0] : raw ?? '')
 
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [status, setStatus] = useState<Status>('loading')
+  const [profileState, setProfileState] = useState<{
+    username: string
+    status: Exclude<Status, 'loading'>
+    profile: Profile | null
+  } | null>(null)
 
   useEffect(() => {
     if (!username) return
     const controller = new AbortController()
-    setStatus('loading')
 
     ;(async () => {
       try {
-        const res = await fetch(`${PROFILE_URL}/${encodeURIComponent(username)}`, {
-          credentials: 'include',
+        const res = await apiFetch(`${PROFILE_URL}/${encodeURIComponent(username)}`, {
           signal: controller.signal,
         })
-        if (res.status === 404) return setStatus('not-found')
+        if (res.status === 404) {
+          setProfileState({ username, status: 'not-found', profile: null })
+          return
+        }
         if (!res.ok) throw new Error()
-        setProfile(normalize(await res.json()))
-        setStatus('ready')
+        const normalized = normalize(await res.json())
+        if (!controller.signal.aborted) {
+          setProfileState({ username, status: 'ready', profile: normalized })
+        }
       } catch (err) {
-        if ((err as Error).name === 'AbortError') return
-        setStatus('error')
+        if (controller.signal.aborted || (err as Error)?.name === 'AbortError') return
+        setProfileState({ username, status: 'error', profile: null })
       }
     })()
 
     return () => controller.abort()
   }, [username])
+
+  const currentProfileState = profileState?.username === username ? profileState : null
+  const status: Status = currentProfileState?.status ?? 'loading'
+  const profile = currentProfileState?.profile ?? null
 
   if (status === 'loading') return <ProfileSkeleton />
 
@@ -211,7 +226,8 @@ export default function ProfilePage() {
     return <Message title="Profile unavailable" description="We could not load this profile. Refresh the page to try again." />
   }
 
-  const fullName = [profile.name, profile.lastName].filter(Boolean).join(' ') || username
+  const displayUsername = profile.username ?? username
+  const fullName = [profile.name, profile.lastName].filter(Boolean).join(' ') || displayUsername
   const initials = `${profile.name?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || '?'
   const time = profile.timezone ? localTime(profile.timezone) : null
   const visibleLinks = LINKS.filter(({ key }) => profile[key])
@@ -237,7 +253,7 @@ export default function ProfilePage() {
                 <h1 className="text-2xl font-semibold tracking-tight">{fullName}</h1>
                 {profile.level && <Badge>{LEVEL_LABELS[profile.level]}</Badge>}
               </div>
-              <p className="text-sm text-muted-foreground">@{username}</p>
+              <p className="text-sm text-muted-foreground">@{displayUsername}</p>
               {profile.headline && <p className="text-muted-foreground">{profile.headline}</p>}
             </div>
 
@@ -257,6 +273,8 @@ export default function ProfilePage() {
               )}
             </ul>
           </div>
+
+          <InviteFeat targetUserId={profile.id_user} />
         </CardContent>
       </Card>
 

@@ -8,16 +8,15 @@ import { updateAvatar } from './dto/update-avatar.dto';
 // import { AccessTokenPayload } from 'src/auth/jwt.strategy';
 
 
-// POST   /profile                  → create (or handled automatically at registration)
 // GET    /profile/me               → get your own profile (full detail)
 // GET    /profile/:id              → get another user's public profile
-// GET    /profile                  → list all profiles (paginated)
 // GET    /profile/search?name=x    → search profiles
 // PATCH  /profile/me               → update your own profile
 // PATCH  /profile/me/avatar        → upload/update avatar image
-// DELETE /profile/me               → delete (soft-delete) your own profile
+// DELETE /profile/me               → delete your own account
 
 @Controller('profile')
+
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
 
@@ -26,78 +25,44 @@ export class ProfileController {
   //   return this.profileService.create(userId, createProfileDto);
   // }
 
-  @Get('all')
-  findAll() {
-      return this.profileService.findAll();
-  }
   @UseGuards(JwtAuthGuard)
   @Delete('me')
-  async deleteMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
-      return await  this.profileService.deleteMyProfile(request.user.sub);
-    
-  
+  async deleteMyProfile(@Req() request: Request & { user: AccessTokenPayload }) {
+    return await this.profileService.deleteMyProfile(request.user.sub);
   }
-  @Get("search")
+
+  @Get('search')
   async search(@Query('name') name: string) {
-  
-     
-    const resut =  await this.profileService.search(name)
-
-    return resut;
- 
+    return await this.profileService.search(name);
   }
-  @UseGuards(JwtAuthGuard) 
+  @UseGuards(JwtAuthGuard)
   @Patch('me/avatar')
-  async updateAvatar(@Body() imageUrl: updateAvatar, @Req() request:Request & { user: AccessTokenPayload }) {
-    
-   
-      return await this.profileService.updateUrl(imageUrl, request.user.sub);
-
-  
+  async updateAvatar(
+    @Body() imageUrl: updateAvatar,
+    @Req() request: Request & { user: AccessTokenPayload },
+  ) {
+    return await this.profileService.updateUrl(imageUrl, request.user.sub);
   }
-  @UseGuards(JwtAuthGuard)  
+
+  @UseGuards(JwtAuthGuard)
   @Get('me')
-  async getMyProfile(@Req() request:Request & { user: AccessTokenPayload }){
-    try{
-
-      return await  this.profileService.findMyProfile(request.user.sub);
-    }
-    catch(error){
-      return {message: "User not found"}
-    }
+  async getMyProfile(@Req() request: Request & { user: AccessTokenPayload }) {
+    return await this.profileService.findMyProfile(request.user.sub);
   }
-  @UseGuards(JwtAuthGuard) 
+  @UseGuards(JwtAuthGuard)
   @Patch('me')
-async getMyProfileUpdate(@Body() updateProfileDto: UpdateProfileDto, @Req() request:Request & { user: AccessTokenPayload }){
+  async getMyProfileUpdate(
+    @Body() updateProfileDto: UpdateProfileDto,
+    @Req() request: Request & { user: AccessTokenPayload },
+  ) {
+    return await this.profileService.updateMYprofile(
+      request.user.sub,
+      updateProfileDto,
+    );
+  }
 
-    return  await this.profileService.updateMYprofile(request.user.sub, updateProfileDto);
-}
-
-
-@Get(':id')
-async findOne(@Param('id') id: string) {
-
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
     return await this.profileService.findOne(id);
-
-
-
-}
-
-@Patch(':id')
-async update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto) {
-    return await this.profileService.update(id, updateProfileDto);
-
-}
-
-@Delete(':id')
-async remove(@Param('id') id: string) {
-  try{
-    
-    return await this.profileService.remove(id);
-
   }
-  catch(error){
-    return {message: "User not found"}
-  }
-}
 }

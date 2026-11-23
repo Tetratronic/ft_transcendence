@@ -1,23 +1,29 @@
-import type { CurrentUser } from "@/hooks/use-current-user";
+import type { GlobalRole, Permission } from "./admin-permissions";
 
-/** Called by the server page before any dashboard UI is rendered. */
+export type AdminSession = {
+  id: string;
+  username: string;
+  role: GlobalRole;
+  permissions: Permission[];
+};
+
 export async function getAdminSession(
   baseUrl: string,
   cookie: string,
   request: typeof fetch = fetch,
-): Promise<CurrentUser | null> {
+): Promise<AdminSession | null> {
   if (!cookie) return null;
   try {
-    const response = await request(`${baseUrl}/auth/me`, {
+    const response = await request(`${baseUrl}/admin/me`, {
       headers: { Cookie: cookie },
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
     if (!response.ok) return null;
     const user = await response.json();
-    return user?.role === "SUPERADMIN" &&
-      typeof user.id === "string" &&
-      typeof user.username === "string"
+    return typeof user?.id === "string" &&
+      typeof user?.username === "string" &&
+      Array.isArray(user?.permissions)
       ? user
       : null;
   } catch {

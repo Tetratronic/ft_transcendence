@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { FriendshipStatus } from '@prisma/client';
@@ -5,7 +6,7 @@ import { FriendshipStatus } from '@prisma/client';
 
 @Injectable()
 export class FriendsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
     async sendFriendRequest(requesterId: string, addresseeId: string) {
         if (requesterId === addresseeId) {
@@ -37,17 +38,28 @@ export class FriendsService {
             throw new ConflictException('A friend request or relationship already exists with this user');
         }
 
-        return this.prisma.friendship.create({
-            data: {
-                requesterId,
-                addresseeId,
-                status: FriendshipStatus.PENDING,
-            },
-            include: {
-                addressee: {
-                    select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+        return this.notifications.withNotification(async (tx) => {
+            const result = await tx.friendship.create({
+                data: {
+                    requesterId,
+                    addresseeId,
+                    status: FriendshipStatus.PENDING,
                 },
-            },
+                include: {
+                    addressee: {
+                        select: { id: true, username: true, profile: { select: { name: true, imageUrl: true } } },
+                    },
+                },
+            });
+            return {
+              result,
+              notice: {
+                  actorId: requesterId,
+                  recipientId: addresseeId,
+                  text: 'sent you a friend request.',
+                  href: '/friends?tab=requests',
+              },
+            };
         });
     }
 
@@ -68,9 +80,21 @@ export class FriendsService {
             throw new BadRequestException('Friend request is not pending');
         }
 
-        return this.prisma.friendship.update({
-            where: { id: requestId },
-            data: { status: FriendshipStatus.ACCEPTED },
+        return this.notifications.withNotification(async (tx) => {
+            const [result] = await tx.friendship.updateManyAndReturn({
+                where: { id: requestId, status: FriendshipStatus.PENDING },
+                data: { status: FriendshipStatus.ACCEPTED },
+            });
+            if (!result) throw new BadRequestException('Friend request is not pending');
+            return {
+              result,
+              notice: {
+                  actorId: userId,
+                  recipientId: request.requesterId,
+                  text: 'accepted your friend request.',
+                  href: '/friends',
+              },
+            };
         });
     }
 
@@ -114,7 +138,7 @@ export class FriendsService {
                 friendshipId: f.id,
                 status: f.status,
                 createdAt: f.createdAt,
-                friend: friend,
+                friend,
             };
         });
     }
@@ -217,34 +241,6 @@ export class FriendsService {
             createdAt: b.createdAt,
             user: b.blocked,
         }));
-    }
-
-    async searchUsers(userId: string, query: string) {
-        if (!query || query.trim() === '') {
-            return [];
-        }
-
-        return this.prisma.user.findMany({
-            where: {
-                NOT: { id: userId },
-                username: {
-                    contains: query,
-                    mode: 'insensitive',
-                },
-            },
-            select: {
-                id: true,
-                username: true,
-                profile: {
-                    select: {
-                        name: true,
-                        lastName: true,
-                        imageUrl: true,
-                    },
-                },
-            },
-            take: 10,
-        });
     }
 
     async discoverUsers(userId: string, page: number, limit: number) {
