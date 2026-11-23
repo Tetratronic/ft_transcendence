@@ -23,7 +23,7 @@ export type PostCardProps = {
   clampContent?: boolean;
   /** Current viewer owns this post. */
   isOwner?: boolean;
-  /** Content moderator/admin/superadmin: shows Edit/Delete on any post. */
+  /** Content moderator/admin: shows Edit/Delete on any post. */
   canManage?: boolean;
   onLike?: () => void;
   onComment?: () => void;
