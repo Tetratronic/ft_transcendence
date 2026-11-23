@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin-server";
 import { roleLabels } from "@/lib/admin-permissions";
 import { buttonVariants } from "@/components/ui/button";
@@ -38,20 +38,11 @@ export default async function AdminLayout({
       </a>
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary"
-            >
-              <ShieldCheck className="size-5" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold">Administration</p>
-              <p className="text-xs text-muted-foreground">
-                @{session.username} · {roleLabels[session.role]}
-              </p>
-            </div>
-            <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <p className="truncate text-sm font-semibold">
+              @{session.username}
+            </p>
+            <span className="shrink-0 text-xs text-muted-foreground">
               {roleLabels[session.role]}
             </span>
           </div>
