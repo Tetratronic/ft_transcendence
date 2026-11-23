@@ -24,10 +24,6 @@ export class AvatarController {
     return  this.avatarService.create(file, request.user.sub );
 }
 
-  @Get()
-  findAll() {
-    return this.avatarService.findAll();
-  }
   @Post('upload')
   @ImageUpload()
   upload(@UploadedFile() file: Express.Multer.File){

@@ -9,6 +9,7 @@ import { access, unlink } from 'fs/promises';
 import { join, basename } from 'path';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { error } from 'console';
 
 const UPLOAD_DIR = join(process.cwd(), '/uploads');
 
@@ -114,12 +115,22 @@ export class AvatarService {
     return { url: file.filename };
   }
 
-  findAll() {
-    return `This action returns all avatar`;
-  }
-
+  
   findOne(image: string, res: Response) {
-    return res.sendFile(basename(image), { root: UPLOAD_DIR });
+    try{
+      return  res.sendFile(basename(image), { root: UPLOAD_DIR }, (err?:NodeJS.ErrnoException & { status?: number})=>{
+      if (!err || res.headersSent)
+          return;
+        if (err.code == 'EMOENT' || err.status === 404){
+          res.status(404).json({ statusCode: 404, message: 'Avatar not found' })
+          return;
+        }
+         res.status(500).json({ statusCode: 500, message: 'Failed to load avatar' });
+
+      });
+    }catch(error){
+      throw new NotFoundException("not found")
+    }
   }
 
   async deleteMyAvatar(userId: string) {
