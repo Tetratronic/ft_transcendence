@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  ClipboardList,
   KeyRound,
   RefreshCw,
   ShieldCheck,
@@ -51,13 +50,6 @@ const shortcuts = [
     permission: "users.role.assign",
     icon: KeyRound,
   },
-  {
-    href: "/admin/audit",
-    label: "Audit log",
-    description: "Review every administrative action.",
-    permission: "audit.read",
-    icon: ClipboardList,
-  },
 ] as const;
 
 const roleCopy: Record<string, string> = {
@@ -66,7 +58,7 @@ const roleCopy: Record<string, string> = {
   ADMIN:
     "Manage members, roles below your level, sessions, and account access.",
   SUPERADMIN:
-    "Full control over people, roles, permissions, and the audit trail.",
+    "Full control over people, roles, and permissions.",
 };
 
 export function AdminOverview({ actor }: { actor: AdminSession }) {
