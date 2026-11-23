@@ -3,10 +3,7 @@
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { ConfirmAction } from "@/components/moderation/confirm-action";
-import {
-  roleLabels,
-  type GlobalRole,
-} from "@/lib/admin-permissions";
+import { roleLabels, type GlobalRole } from "@/lib/admin-permissions";
 import {
   setAdminUserBan,
   setAdminUserRole,
@@ -32,25 +29,30 @@ export function MemberActionDialog({
   const banning = action.kind === "ban" && !user.bannedAt;
   const label =
     action.kind === "role" ? "Change role" : banning ? "Ban user" : "Unban user";
-  const description =
+  const roleDescription =
     action.kind === "role"
-      ? `Their role will change from ${roleLabels[user.role]} to ${roleLabels[action.role]}.${action.role === "SUPERADMIN" ? " This grants full administrative access, including role management." : ""}`
-      : banning
-        ? "This member will immediately lose account access. Their existing content will remain."
-        : "This member will be able to sign in again.";
+      ? `Their role will change from ${roleLabels[user.role]} to ${
+          roleLabels[action.role]
+        }.${action.role === "ADMIN" ? " This grants full administrative access, including role management." : ""}`
+      : null;
+  const description =
+    roleDescription ??
+    (banning
+      ? "This member will immediately lose account access. Their existing content will remain."
+      : "This member will be able to sign in again.");
 
   return (
     <ConfirmAction
       title={`${action.kind === "role" ? "Change role for" : banning ? "Ban" : "Unban"} @${user.username}?`}
       description={description}
       label={label}
-      reason={banning || action.kind === "role"}
+      reason={banning}
       destructive={banning}
       onClose={onClose}
       onConfirm={async (reason) => {
         try {
           if (action.kind === "role")
-            await setAdminUserRole(user.id, action.role, reason);
+            await setAdminUserRole(user.id, action.role);
           else await setAdminUserBan(user.id, banning, reason);
         } catch (err) {
           toast.error(err instanceof Error ? err.message : "Could not update this account.");

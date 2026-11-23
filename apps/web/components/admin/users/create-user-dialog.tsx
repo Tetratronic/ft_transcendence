@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { createAdminUser } from "@/lib/admin-api";
 import {
@@ -36,19 +37,11 @@ export function CreateUserDialog({
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<GlobalRole>("USER");
+  const [role, setRole] = useState<GlobalRole>(() =>
+    assignable.includes("USER") ? "USER" : (assignable[0] ?? "USER"),
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setEmail("");
-    setUsername("");
-    setPassword("");
-    setRole(assignable.includes("USER") ? "USER" : (assignable[0] ?? "USER"));
-    setPending(false);
-    setError(null);
-  }, [open, assignable]);
 
   const roleOptions = Object.fromEntries(
     assignable.map((item) => [item, roleLabels[item]]),
@@ -92,60 +85,79 @@ export function CreateUserDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="create-email">Email</FieldLabel>
-              <Input
-                id="create-email"
-                type="email"
-                autoComplete="email"
-                required
-                maxLength={320}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                disabled={pending}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="create-username">Username</FieldLabel>
-              <Input
-                id="create-username"
-                autoComplete="username"
-                required
-                minLength={3}
-                maxLength={32}
-                pattern="[a-zA-Z0-9_-]+"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                disabled={pending}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="create-password">Temporary password</FieldLabel>
-              <Input
-                id="create-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={12}
-                maxLength={128}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={pending}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="create-role">Role</FieldLabel>
-              <MemberSelect
-                id="create-role"
-                label="Role"
-                value={role}
-                options={roleOptions}
-                onChange={setRole}
-                disabled={pending}
-              />
-            </Field>
-          </FieldGroup>
+          <div className="flex flex-col gap-4">
+            <h3 className="text-sm font-medium">Account</h3>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="create-email">Email</FieldLabel>
+                <Input
+                  id="create-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  maxLength={320}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  disabled={pending}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-username">Username</FieldLabel>
+                <Input
+                  id="create-username"
+                  autoComplete="username"
+                  required
+                  minLength={3}
+                  maxLength={32}
+                  pattern="[a-zA-Z0-9_-]+"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  disabled={pending}
+                />
+              </Field>
+            </FieldGroup>
+          </div>
+
+          <Separator />
+
+          <div className="flex flex-col gap-4">
+            <h3 className="text-sm font-medium">Credentials</h3>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="create-password">Temporary password</FieldLabel>
+                <Input
+                  id="create-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={12}
+                  maxLength={128}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={pending}
+                />
+              </Field>
+            </FieldGroup>
+          </div>
+
+          <Separator />
+
+          <div className="flex flex-col gap-4">
+            <h3 className="text-sm font-medium">Access</h3>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="create-role">Role</FieldLabel>
+                <MemberSelect
+                  id="create-role"
+                  label="Role"
+                  value={role}
+                  options={roleOptions}
+                  onChange={setRole}
+                  disabled={pending}
+                />
+              </Field>
+            </FieldGroup>
+          </div>
 
           {error && (
             <Alert variant="destructive">

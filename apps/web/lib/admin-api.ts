@@ -21,15 +21,7 @@ export type AdminUser = {
   createdAt: string;
   email?: string;
   emailVerified?: boolean;
-  twoFactorEnabled?: boolean;
   profile: AdminProfile | null;
-};
-
-export type AdminUserDetail = AdminUser & {
-  updatedAt: string;
-  _count: { posts: number; comments: number; likes: number };
-  oauthAccounts?: { provider: string; createdAt: string }[];
-  refreshTokens?: { id: string; createdAt: string; expiresAt: string }[];
 };
 
 export type UsersPage = {
@@ -50,7 +42,6 @@ export type AdminStats = {
 };
 
 export type RoleMatrix = {
-  role: GlobalRole;
   roles: GlobalRole[];
   assignable: GlobalRole[];
   permissions: Record<GlobalRole, Permission[]>;
@@ -68,10 +59,27 @@ export type UpdateUserInput = {
   username?: string;
   email?: string;
   emailVerified?: boolean;
+  name?: string;
+  lastName?: string;
+  headline?: string;
+  country?: string;
+  bio?: string;
+  password?: string;
 };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await apiFetch(path, init);
+  let response: Response;
+  try {
+    response = await apiFetch(path, init);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new ApiError(
+        "Could not reach the API. Make sure the API server is running, then try again.",
+        0,
+      );
+    }
+    throw error;
+  }
   if (!response.ok) {
     let message = "Could not complete this action. Please try again.";
     try {
@@ -86,7 +94,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function json(method: "POST" | "PATCH" | "DELETE", body: unknown): RequestInit {
+function json(method: "POST" | "PATCH", body: unknown): RequestInit {
   return {
     method,
     headers: { "Content-Type": "application/json" },
@@ -107,7 +115,7 @@ export function getRoleMatrix(signal?: AbortSignal) {
 }
 
 export function getAdminUser(id: string, signal?: AbortSignal) {
-  return request<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`, { signal });
+  return request<AdminUser>(`/admin/users/${encodeURIComponent(id)}`, { signal });
 }
 
 export function createAdminUser(input: CreateUserInput) {
@@ -118,17 +126,17 @@ export function updateAdminUser(id: string, input: UpdateUserInput) {
   return request<AdminUser>(`/admin/users/${encodeURIComponent(id)}`, json("PATCH", input));
 }
 
-export function deleteAdminUser(id: string, reason?: string) {
+export function deleteAdminUser(id: string) {
   return request<{ id: string; username: string }>(
     `/admin/users/${encodeURIComponent(id)}`,
-    json("DELETE", { ...(reason?.trim() && { reason: reason.trim() }) }),
+    { method: "DELETE" },
   );
 }
 
-export function setAdminUserRole(id: string, role: GlobalRole, reason?: string) {
+export function setAdminUserRole(id: string, role: GlobalRole) {
   return request<AdminUser>(
     `/admin/users/${encodeURIComponent(id)}/role`,
-    json("PATCH", { role, ...(reason?.trim() && { reason: reason.trim() }) }),
+    json("PATCH", { role }),
   );
 }
 
