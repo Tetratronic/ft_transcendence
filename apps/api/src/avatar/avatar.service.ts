@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { access, unlink } from 'fs/promises';
 import { join, basename } from 'path';
@@ -31,12 +36,16 @@ export class AvatarService {
     }
   }
 
-  async timeAvatarUpload(file: Express.Multer.File, teamId: string) {
-    if (!file) return { message: 'no file submitted' };
+  async timeAvatarUpload(
+    file: Express.Multer.File,
+    teamId: string,
+    actorId: string,
+  ) {
+    if (!file) throw new BadRequestException('No file submitted');
 
-    const current = await this.prisma.teams.findUnique({
-      where: { id: teamId },
-      select: { imageUrl: true },
+    const current = await this.prisma.teams.findFirst({
+      where: { OR: [{ id: teamId }, { slug: teamId }] },
+      select: { id: true, imageUrl: true },
     });
 
     if (!current) {
@@ -44,9 +53,22 @@ export class AvatarService {
       throw new NotFoundException('team not found');
     }
 
+    const actor = await this.prisma.teamMember.findFirst({
+      where: {
+        team_id: current.id,
+        User_id: actorId,
+        role: { in: [Role.OWNER, Role.ADMIN] },
+      },
+    });
+
+    if (!actor) {
+      await this.removeFile(file.filename); // unauthorized, drop the upload
+      throw new ForbiddenException('Only team admins can do this');
+    }
+
     try {
       await this.prisma.teams.update({
-        where: { id: teamId },
+        where: { id: current.id },
         data: { imageUrl: file.filename },
       });
     } catch (err) {
@@ -63,7 +85,7 @@ export class AvatarService {
   }
 
   async create(file: Express.Multer.File, userId: string) {
-    if (!file) return { message: 'no file submitted' };
+    if (!file) throw new BadRequestException('No file submitted');
 
     const current = await this.prisma.userProfile.findUnique({
       where: { id_user: userId },
@@ -88,7 +110,7 @@ export class AvatarService {
   }
   uploadAvatar(file: Express.Multer.File){
 
-    if (!file) return { message: 'no file submitted' };
+    if (!file) throw new BadRequestException('No file submitted');
     return { url: file.filename };
   }
 
@@ -145,12 +167,5 @@ export class AvatarService {
     }
 
     return { imageUrl: null };
-  }
-
-  // the controller now passes just the file name: this.avatarService.remove(image)
-  async remove(image: string) {
-    const deleted = await this.removeFile(image);
-    if (!deleted) throw new NotFoundException('image not found');
-    return { message: 'image deleted successfully' };
   }
 }
