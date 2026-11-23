@@ -20,7 +20,6 @@ export const ROLE_RANK: Record<GlobalRole, number> = {
   USER: 0,
   MODERATOR: 1,
   ADMIN: 2,
-  SUPERADMIN: 3,
 };
 
 const MODERATOR_PERMISSIONS: readonly Permission[] = [
@@ -47,7 +46,6 @@ export const ROLE_PERMISSIONS: Record<GlobalRole, readonly Permission[]> = {
   USER: [],
   MODERATOR: MODERATOR_PERMISSIONS,
   ADMIN: ADMIN_PERMISSIONS,
-  SUPERADMIN: Object.values(Permission),
 };
 
 export function hasPermission(
@@ -62,7 +60,7 @@ export function canManage(actor: GlobalRole, target: GlobalRole): boolean {
 }
 
 export function assignableRoles(actor: GlobalRole): GlobalRole[] {
-  if (actor === GlobalRole.SUPERADMIN) return Object.values(GlobalRole);
-  if (actor === GlobalRole.ADMIN) return [GlobalRole.USER, GlobalRole.MODERATOR];
+  if (actor === GlobalRole.ADMIN)
+    return [GlobalRole.USER, GlobalRole.MODERATOR, GlobalRole.ADMIN];
   return [];
 }

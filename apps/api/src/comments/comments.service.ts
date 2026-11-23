@@ -122,7 +122,7 @@ export class CommentsService {
         });
         if (!comment)
             throw new NotFoundException('Comment not found');
-        if (comment.authorId !== userId && ![GlobalRole.MODERATOR, GlobalRole.ADMIN, GlobalRole.SUPERADMIN].some((allowed) => allowed === role))
+        if (comment.authorId !== userId && ![GlobalRole.MODERATOR, GlobalRole.ADMIN].some((allowed) => allowed === role))
             throw new ForbiddenException('You can only delete your own comments');
         
         await this.prisma.comment.delete({

@@ -43,3 +43,32 @@ test('existing like alerts collapse per person and post, preserving read status 
     await db.close();
   }
 });
+
+test('removing the superadmin role promotes existing superadmins to admin', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(await migration('20261119232208_init'));
+    await db.exec(`
+      INSERT INTO "User" ("id", "username", "updatedAt", "role") VALUES
+        ('super1', 'super1', now(), 'SUPERADMIN'),
+        ('super2', 'super2', now(), 'SUPERADMIN'),
+        ('admin1', 'admin1', now(), 'ADMIN'),
+        ('user1', 'user1', now(), 'USER');
+    `);
+    await db.exec(await migration('20261123130000_remove_superadmin_role'));
+
+    const { rows } = await db.query('SELECT "id", "role" FROM "User" ORDER BY "id"');
+    assert.deepEqual(rows, [
+      { id: 'admin1', role: 'ADMIN' },
+      { id: 'super1', role: 'ADMIN' },
+      { id: 'super2', role: 'ADMIN' },
+      { id: 'user1', role: 'USER' },
+    ]);
+
+    await assert.rejects(
+      db.exec(`UPDATE "User" SET "role" = 'SUPERADMIN' WHERE "id" = 'user1'`),
+    );
+  } finally {
+    await db.close();
+  }
+});

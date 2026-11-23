@@ -65,7 +65,7 @@ const USERS = [
     lastName: "Admin",
     password: "Abenkaro12345",
     level: HackerLevel.EXPERT,
-    role: GlobalRole.SUPERADMIN,
+    role: GlobalRole.ADMIN,
   },
   {
     email: "hfalati@example.com",
@@ -74,7 +74,7 @@ const USERS = [
     lastName: "Admin",
     password: "Hfalati12345",
     level: HackerLevel.EXPERT,
-    role: GlobalRole.SUPERADMIN,
+    role: GlobalRole.ADMIN,
   },
   {
     email: "mhoussas@example.com",
@@ -83,7 +83,7 @@ const USERS = [
     lastName: "Admin",
     password: "Mhoussas12345",
     level: HackerLevel.EXPERT,
-    role: GlobalRole.SUPERADMIN,
+    role: GlobalRole.ADMIN,
   },
   {
     email: "zelyama@example.com",
@@ -92,7 +92,7 @@ const USERS = [
     lastName: "Admin",
     password: "Zelyama12345",
     level: HackerLevel.EXPERT,
-    role: GlobalRole.SUPERADMIN,
+    role: GlobalRole.ADMIN,
   },
   {
     email: "moderator@example.com",
