@@ -52,7 +52,6 @@ export function canManageRole(
     USER: 0,
     MODERATOR: 1,
     ADMIN: 2,
-    SUPERADMIN: 3,
   };
 
   return rank[actor] > rank[target];

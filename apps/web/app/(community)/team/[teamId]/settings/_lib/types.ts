@@ -1,8 +1,6 @@
-import { string } from "zod";
-
 export type Role = 'OWNER' | 'ADMIN' | 'USER'
 
-export type GlobalRole = 'USER' | 'MODERATOR' | 'ADMIN' | 'SUPERADMIN'
+export type GlobalRole = 'USER' | 'MODERATOR' | 'ADMIN'
 
 export type Me = { id: string; userName: string; email: string; role: GlobalRole }
 
