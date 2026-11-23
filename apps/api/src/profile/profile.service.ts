@@ -82,7 +82,10 @@ export class ProfileService {
     }
 
     try {
-      return await this.prisma.user.delete({ where: { id } });
+      return await this.prisma.user.delete({
+        where: { id },
+        select: { id: true, username: true },
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2025') throw new NotFoundException('User not found');
@@ -180,11 +183,13 @@ export class ProfileService {
       return profile;
     }
   }
-  async deleteMyProfile(user_id:string){
-
-  try {
-    return await this.prisma.user.delete({ where: { id: user_id } })
-  } catch (error) {
+  async deleteMyProfile(user_id: string) {
+    try {
+      return await this.prisma.user.delete({
+        where: { id: user_id },
+        select: { id: true, username: true },
+      });
+    } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2025') throw new NotFoundException('User not found')
       if (error.code === 'P2003')
