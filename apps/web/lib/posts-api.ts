@@ -194,8 +194,42 @@ export function updatePost(id: string, input: UpdatePostInput): Promise<Post> {
   );
 }
 
-export function getPostsByAuthor(authorId: string, signal?: AbortSignal ): Promise<Post[]> {
-  return request<Post[]>(`/posts/author/${encodeURIComponent(authorId)}`, {signal});
+export type TeamPostsResponse = {
+  items: Post[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+  nextPage: number | null;
+};
+
+export function getPostsByAuthor(
+  authorId: string,
+  input: { page?: number; limit?: number; signal?: AbortSignal } = {},
+): Promise<FeedResponse> {
+  const params = new URLSearchParams({
+    page: String(input.page ?? 1),
+    limit: String(input.limit ?? 10),
+  });
+  return request<FeedResponse>(
+    `/posts/author/${encodeURIComponent(authorId)}?${params.toString()}`,
+    { signal: input.signal },
+  );
+}
+
+export function getTeamPosts(
+  teamId: string,
+  input: { page?: number; pageSize?: number; signal?: AbortSignal } = {},
+): Promise<TeamPostsResponse> {
+  const params = new URLSearchParams({
+    page: String(input.page ?? 1),
+    pageSize: String(input.pageSize ?? 10),
+  });
+  return request<TeamPostsResponse>(
+    `/posts/team/${encodeURIComponent(teamId)}?${params.toString()}`,
+    { signal: input.signal },
+  );
 }
 
 export function relativeTime(iso: string, now = Date.now()): string {
