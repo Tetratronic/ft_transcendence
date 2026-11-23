@@ -38,7 +38,7 @@ import { Input } from "@/components/ui/input";
 export function AuthForm({
   mode,
   verificationStatus,
-  backgroundSrc = "/images/login.avif",
+  backgroundSrc = "/images/login.jpg",
 }: {
   mode: AuthMode;
   verificationStatus?: "verified" | "invalid";

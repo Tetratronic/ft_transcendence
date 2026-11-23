@@ -61,7 +61,7 @@ export function PasswordRecoveryForm({ mode, token = "" }: { mode: "forgot-passw
 
   return (
     <main className="dark relative flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
-      <Image src="/images/login.avif" alt="" fill priority sizes="100vw" className="object-cover opacity-50" />
+      <Image src="/images/login.jpg" alt="" fill priority sizes="100vw" className="object-cover opacity-50" />
       <Link href="/" className="relative font-mono">Ring Zero</Link>
       <Card className="w-full max-w-md border-primary/10 bg-card/45 backdrop-blur-xl">
         <CardHeader>
