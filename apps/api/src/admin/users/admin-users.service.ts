@@ -4,12 +4,14 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AdminActor } from '../access/actor';
 import { hasPermission, Permission } from '../access/permissions';
-import { assertCanAssignRole, assertCanManage, assertNotLastSuperadmin, assertNotSelf, isPeerSuperadmin } from '../access/policy';
-import type { CreateUserDto } from './dto/create-user.dto';
-import type { ListUsersQuery } from './dto/list-users.query';
-import type { UpdateBanDto } from './dto/update-ban.dto';
-import type { UpdateRoleDto } from './dto/update-role.dto';
-import type { UpdateUserDto } from './dto/update-user.dto';
+import { assertCanAssignRole, assertCanManage, assertNotSelf } from '../access/policy';
+import type {
+    CreateUserDto,
+    ListUsersQuery,
+    UpdateBanDto,
+    UpdateRoleDto,
+    UpdateUserDto,
+} from './admin-users.dto';
 
 const basicUserSelect = {
     id: true,
@@ -32,7 +34,6 @@ const sensitiveUserSelect = {
     ...basicUserSelect,
     email: true,
     emailVerified: true,
-    twoFactorEnabled: true,
 } satisfies Prisma.UserSelect;
 
 const profileDetailSelect = {
@@ -49,27 +50,12 @@ const profileDetailSelect = {
 
 const basicDetailSelect = {
     ...basicUserSelect,
-    updatedAt: true,
     profile: profileDetailSelect,
-    _count: {
-        select: { posts: true, comments: true, likes: true },
-    },
 } satisfies Prisma.UserSelect;
 
 const sensitiveDetailSelect = {
     ...sensitiveUserSelect,
-    updatedAt: true,
     profile: profileDetailSelect,
-    _count: {
-        select: { posts: true, comments: true, likes: true },
-    },
-    oauthAccounts: {
-        select: { provider: true, createdAt: true },
-    },
-    refreshTokens: {
-        where: { revokedAt: null },
-        select: { id: true, createdAt: true, expiresAt: true },
-    },
 } satisfies Prisma.UserSelect;
 
 @Injectable()
@@ -166,7 +152,6 @@ export class AdminUsersService {
             USER: 0,
             MODERATOR: 0,
             ADMIN: 0,
-            SUPERADMIN: 0,
         };
         for (const row of byRole) roles[row.role] = row._count._all;
 
@@ -174,7 +159,7 @@ export class AdminUsersService {
             users,
             banned,
             verified,
-            staff: roles.MODERATOR + roles.ADMIN + roles.SUPERADMIN,
+            staff: roles.MODERATOR + roles.ADMIN,
             posts,
             roles,
         };
@@ -194,7 +179,7 @@ export class AdminUsersService {
         return user;
     }
 
-    async create(actor: AdminActor, dto: CreateUserDto, ipAddress?: string) {
+    async create(actor: AdminActor, dto: CreateUserDto) {
         const role = dto.role ?? GlobalRole.USER;
         assertCanAssignRole(actor, role);
 
@@ -235,7 +220,6 @@ export class AdminUsersService {
         actor: AdminActor,
         id: string,
         dto: UpdateUserDto,
-        ipAddress?: string,
     ) {
         const target = await this.getTarget(id);
         assertCanManage(actor, target);
@@ -245,18 +229,65 @@ export class AdminUsersService {
         if (dto.email !== undefined) data.email = dto.email.trim().toLowerCase();
         if (dto.emailVerified !== undefined)
             data.emailVerified = dto.emailVerified;
+        if (dto.password !== undefined)
+            data.passwordHash = await bcrypt.hash(dto.password, 12);
 
-        if (Object.keys(data).length === 0) return this.findOne(actor, id);
+        const profile: {
+            name?: string | null;
+            lastName?: string | null;
+            headline?: string | null;
+            country?: string | null;
+            bio?: string | null;
+            email?: string;
+        } = {};
+        if (dto.name !== undefined) profile.name = dto.name.trim() || null;
+        if (dto.lastName !== undefined)
+            profile.lastName = dto.lastName.trim() || null;
+        if (dto.headline !== undefined)
+            profile.headline = dto.headline.trim() || null;
+        if (dto.country !== undefined)
+            profile.country = dto.country.trim() || null;
+        if (dto.bio !== undefined) profile.bio = dto.bio.trim() || null;
+        if (dto.email !== undefined)
+            profile.email = dto.email.trim().toLowerCase();
+
+        const hasProfileChanges = Object.keys(profile).length > 0;
+
+        if (Object.keys(data).length === 0 && !hasProfileChanges)
+            return this.findOne(actor, id);
 
         try {
             return await this.prisma.$transaction(async (tx) => {
-                const user = await tx.user.update({
+                if (Object.keys(data).length > 0) {
+                    await tx.user.update({ where: { id }, data });
+                }
+
+                if (hasProfileChanges) {
+                    await tx.userProfile.upsert({
+                        where: { id_user: id },
+                        create: {
+                            id_user: id,
+                            name: dto.username?.trim() ?? target.username,
+                            skills: [],
+                            interests: [],
+                            tools: [],
+                            ...profile,
+                        },
+                        update: profile,
+                    });
+                }
+
+                if (dto.password !== undefined) {
+                    await tx.refreshToken.updateMany({
+                        where: { userId: id, revokedAt: null },
+                        data: { revokedAt: new Date() },
+                    });
+                }
+
+                return tx.user.findUniqueOrThrow({
                     where: { id },
-                    data,
                     select: sensitiveUserSelect,
                 });
-
-                return user;
             });
         } catch (error) {
             this.handleWriteError(error);
@@ -266,18 +297,13 @@ export class AdminUsersService {
     async remove(
         actor: AdminActor,
         id: string,
-        reason?: string,
-        ipAddress?: string,
     ) {
         const target = await this.getTarget(id);
         assertCanManage(actor, target);
 
         try {
-            return await this.prisma.$transaction(async (tx) => {
-                await assertNotLastSuperadmin(tx, target, null);
-                await tx.user.delete({ where: { id } });
-                return { id, username: target.username };
-            });
+            await this.prisma.user.delete({ where: { id } });
+            return { id, username: target.username };
         } catch (error) {
             this.handleWriteError(error);
         }
@@ -287,26 +313,19 @@ export class AdminUsersService {
         actor: AdminActor,
         id: string,
         dto: UpdateRoleDto,
-        ipAddress?: string,
     ) {
         assertNotSelf(actor, id);
         const target = await this.getTarget(id);
         if (target.role === dto.role) return this.findOne(actor, id);
 
         assertCanAssignRole(actor, dto.role);
-        if (!isPeerSuperadmin(actor, target)) assertCanManage(actor, target);
+        assertCanManage(actor, target);
 
         try {
-            return await this.prisma.$transaction(async (tx) => {
-                await assertNotLastSuperadmin(tx, target, dto.role);
-
-                const user = await tx.user.update({
-                    where: { id },
-                    data: { role: dto.role },
-                    select: sensitiveUserSelect,
-                });
-
-                return user;
+            return await this.prisma.user.update({
+                where: { id },
+                data: { role: dto.role },
+                select: sensitiveUserSelect,
             });
         } catch (error) {
             this.handleWriteError(error);
@@ -317,7 +336,6 @@ export class AdminUsersService {
         actor: AdminActor,
         id: string,
         dto: UpdateBanDto,
-        ipAddress?: string,
     ) {
         const target = await this.getTarget(id);
         assertCanManage(actor, target);
@@ -343,7 +361,7 @@ export class AdminUsersService {
         });
     }
 
-    async revokeSessions(actor: AdminActor, id: string, ipAddress?: string) {
+    async revokeSessions(actor: AdminActor, id: string) {
         const target = await this.getTarget(id);
         assertCanManage(actor, target);
 

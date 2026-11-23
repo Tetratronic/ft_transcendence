@@ -15,7 +15,6 @@ enum GlobalRole {
   USER
   MODERATOR
   ADMIN
-  SUPERADMIN
 }
 enum ConversationType {
   DIRECT

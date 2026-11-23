@@ -282,8 +282,7 @@ export class PostsService{
 
     private canModerate(role: GlobalRole) {
         return role === GlobalRole.MODERATOR ||
-            role === GlobalRole.ADMIN ||
-            role === GlobalRole.SUPERADMIN;
+            role === GlobalRole.ADMIN;
     }
 
     private async canManageTeamPost(userId: string, teamId: string | null) {
