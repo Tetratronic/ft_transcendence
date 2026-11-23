@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LoaderCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
@@ -9,6 +10,8 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getPostsByAuthor, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+
+const PAGE_SIZE = 10;
 
 type ProfilePostsProps = {
   authorId: string | null | undefined;
@@ -22,13 +25,29 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
   const { user } = useCurrentUser();
   const canManagePosts = canManage || canModerateContent(user?.role);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [status, setStatus] = useState<Status>("loading");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
 
+  const loadingMoreRef = useRef(false);
+  const loadMoreAbortRef = useRef<AbortController | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
+    loadMoreAbortRef.current?.abort();
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setMoreError(null);
+    setPosts([]);
+    setPage(1);
+    setHasMore(false);
+
     if (!authorId) {
       setStatus("ready");
       return;
@@ -38,10 +57,12 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
     setStatus("loading");
     setLikeError(null);
 
-    getPostsByAuthor(authorId, controller.signal)
-      .then((data) => {
+    getPostsByAuthor(authorId, { page: 1, limit: PAGE_SIZE, signal: controller.signal })
+      .then((response) => {
         if (controller.signal.aborted) return;
-        setPosts(data);
+        setPosts(response.data);
+        setPage(response.page);
+        setHasMore(response.hasMore);
         setStatus("ready");
       })
       .catch(() => {
@@ -49,8 +70,68 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
         setStatus("error");
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      loadMoreAbortRef.current?.abort();
+    };
   }, [authorId, attempt]);
+
+  const loadMore = useCallback(async () => {
+    if (!authorId || loadingMoreRef.current || !hasMore) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setMoreError(null);
+
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
+
+    try {
+      const response = await getPostsByAuthor(authorId, {
+        page: page + 1,
+        limit: PAGE_SIZE,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+
+      setPosts((current) => {
+        const ids = new Set(current.map((item) => item.id));
+        return [
+          ...current,
+          ...response.data.filter((item) => !ids.has(item.id)),
+        ];
+      });
+      setPage(response.page);
+      setHasMore(response.hasMore);
+    } catch (err: unknown) {
+      if (controller.signal.aborted) return;
+      setMoreError(
+        err instanceof Error ? err.message : "Could not load more posts.",
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [authorId, hasMore, page]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || status !== "ready" || !hasMore || moreError) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMore();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore, moreError, status]);
 
   async function handleLike(post: Post) {
     const wasLiked = post.likedByMe;
@@ -210,6 +291,38 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
                 />
               );
             })}
+
+            {moreError && (
+              <div className="flex flex-col items-center gap-2 py-3 text-center">
+                <p className="text-sm text-red-500">{moreError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadMore()}
+                  className="rounded-full bg-post-blue px-4 py-1.5 text-sm font-bold text-post-white"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {hasMore && (
+              <div ref={sentinelRef} className="flex justify-center py-3">
+                {loadingMore ? (
+                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    Loading more posts...
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void loadMore()}
+                    className="text-sm font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    Load more
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
         </CardContent>

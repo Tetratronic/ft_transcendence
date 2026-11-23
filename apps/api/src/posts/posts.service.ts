@@ -109,90 +109,121 @@ export class PostsService{
         return attachCounts([post])[0];
     }
 
-    async findByAuthor(authorId: string, userId?: string) {
+    async findByAuthor(authorId: string, userId?: string, page = 1, limit = 10) {
         const author = await this.prisma.user.findUnique({
-            where: { id: authorId },    
+            where: { id: authorId },
             select: { id: true },
         });
         if (!author) {
             throw new NotFoundException('Author not found');
         }
-        const posts = await this.prisma.post.findMany({
-            where: {authorId, teamId: null},
-            orderBy: {createdAt: 'desc'},
-            include: {
-                author: 
-                    {select: {
-                        id: true,
-                        username: true,
-                        profile: { select: {
-                            id: true,
-                            name: true,
-                            lastName: true,
-                            imageUrl: true,
-                        }},
-                    }},
-                category: true,
-                _count: {
-                    select: {likes: true, comments: true},
-                },
-                likes: {
-                    where: {userId: {in: userId ? [userId] : []}},
-                    select: {id: true},
-                    take: 1,
-                },
-                team: {select: {
-                    id: true,
-                    name: true,
-                    slug: true,
-                    imageUrl: true,
-                }}
-            },
-        });
-        return attachCounts(posts)
-    }
-    async teamPosts(teamId: string, userId?: string, page = 1, pageSize = 10) {
-            const team = await this.prisma.teams.findUnique({ where: { id: teamId }, select: { id: true } });
-            if (!team) throw new NotFoundException('Team not found');
 
-            const safePage = Math.max(1, Math.floor(page) || 1);
-            const take = Math.min(Math.max(1, Math.floor(pageSize) || 10), 50);
+        const safePage = Math.max(1, Math.floor(page) || 1);
+        const take = Math.min(Math.max(1, Math.floor(limit) || 10), 50);
+        const skip = (safePage - 1) * take;
+        const where = { authorId, teamId: null };
 
-            const where = { teamId };
-            const [total, posts] = await Promise.all([
-                this.prisma.post.count({ where }),
-                this.prisma.post.findMany({
+        const [total, posts] = await Promise.all([
+            this.prisma.post.count({ where }),
+            this.prisma.post.findMany({
                 where,
-                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], // stable order across pages
-                skip: (safePage - 1) * take,
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                skip,
                 take,
                 include: {
                     author: {
-                    select: {
-                        id: true,
-                        username: true,
-                        profile: { select: { id: true, name: true, lastName: true, imageUrl: true } },
+                        select: {
+                            id: true,
+                            username: true,
+                            profile: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                    lastName: true,
+                                    imageUrl: true,
+                                },
+                            },
+                        },
                     },
+                    category: true,
+                    _count: {
+                        select: { likes: true, comments: true },
+                    },
+                    likes: {
+                        where: { userId: { in: userId ? [userId] : [] } },
+                        select: { id: true },
+                        take: 1,
+                    },
+                    team: {
+                        select: {
+                            id: true,
+                            name: true,
+                            slug: true,
+                            imageUrl: true,
+                        },
+                    },
+                },
+            }),
+        ]);
+
+        const hasMore = skip + posts.length < total;
+        return {
+            data: attachCounts(posts),
+            page: safePage,
+            limit: take,
+            total,
+            totalPages: Math.ceil(total / take),
+            hasMore,
+            nextPage: hasMore ? safePage + 1 : null,
+        };
+    }
+
+    async teamPosts(teamId: string, userId?: string, page = 1, pageSize = 10) {
+        const team = await this.prisma.teams.findUnique({ where: { id: teamId }, select: { id: true } });
+        if (!team) throw new NotFoundException('Team not found');
+
+        const safePage = Math.max(1, Math.floor(page) || 1);
+        const take = Math.min(Math.max(1, Math.floor(pageSize) || 10), 50);
+        const skip = (safePage - 1) * take;
+
+        const where = { teamId };
+        const [total, posts] = await Promise.all([
+            this.prisma.post.count({ where }),
+            this.prisma.post.findMany({
+                where,
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], // stable order across pages
+                skip,
+                take,
+                include: {
+                    author: {
+                        select: {
+                            id: true,
+                            username: true,
+                            profile: { select: { id: true, name: true, lastName: true, imageUrl: true } },
+                        },
                     },
                     category: true,
                     _count: { select: { likes: true, comments: true } },
                     likes: {
-                    where: { userId: { in: userId ? [userId] : [] } },
-                    select: { id: true },
-                    take: 1,
+                        where: { userId: { in: userId ? [userId] : [] } },
+                        select: { id: true },
+                        take: 1,
                     },
                     team: { select: { id: true, name: true, slug: true, imageUrl: true } },
                 },
-                }),
-            ]);
+            }),
+        ]);
 
-            return {
-                items: attachCounts(posts),
-                page: safePage,
-                pageSize: take,
-                total,
-                totalPages: Math.max(1, Math.ceil(total / take)),
-            };
+        const hasMore = skip + posts.length < total;
+        return {
+            items: attachCounts(posts),
+            page: safePage,
+            pageSize: take,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / take)),
+            hasMore,
+            nextPage: hasMore ? safePage + 1 : null,
+        };
     }
     async remove(userId: string, postId: string, role: GlobalRole = GlobalRole.USER) {
         const post = await this.prisma.post.findUnique( {
