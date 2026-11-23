@@ -1,3 +1,4 @@
+import { withMutationToast } from "@/lib/mutation-notifications";
 import { apiFetch } from "@/lib/api-client";
 
 export type AuthorProfile = { id?: string | null; name: string | null; lastName: string | null; imageUrl: string | null};
@@ -137,17 +138,26 @@ export function getCategories(signal?: AbortSignal): Promise<Category[]> {
 }
 
 export function createPost(input: CreatePostInput) {
-  return request<{ id: string }>("/posts", json("POST", input));
+  return withMutationToast(
+    request<{ id: string }>("/posts", json("POST", input)),
+    "Post published.",
+  );
 }
  // need to check
 export function uploadPostImage(file: File) {
   const form = new FormData();
   form.append("file", file);
-  return request<UploadedImage>("/posts/image", { method: "POST", body: form });
+  return withMutationToast(
+    request<UploadedImage>("/posts/image", { method: "POST", body: form }),
+    "Image uploaded.",
+  );
 }
 
 export function deletePost(id: string): Promise<{ id: string }> {
-  return request<{ id: string }>(`/posts/${id}`, { method: "DELETE" });
+  return withMutationToast(
+    request<{ id: string }>(`/posts/${id}`, { method: "DELETE" }),
+    "Post deleted.",
+  );
 }
 
 export function likePost(postId: string): Promise<LikeResult> {
@@ -164,15 +174,24 @@ export function getComments(postId: string, page = 1, signal?: AbortSignal) {
 }
 
 export function createComment(postId: string, content: string): Promise<CreatedComment> {
-  return request<CreatedComment>(`/posts/${postId}/comments`, json("POST", { content }));
+  return withMutationToast(
+    request<CreatedComment>(`/posts/${postId}/comments`, json("POST", { content })),
+    "Comment added.",
+  );
 }
 
 export function deleteComment(postId: string, commentId: string): Promise<DeletedComment> {
-  return request<DeletedComment>(`/posts/${postId}/comments/${commentId}`, { method: "DELETE" });
+  return withMutationToast(
+    request<DeletedComment>(`/posts/${postId}/comments/${commentId}`, { method: "DELETE" }),
+    "Comment deleted.",
+  );
 }
 
 export function updatePost(id: string, input: UpdatePostInput): Promise<Post> {
-  return request<Post>(`/posts/${id}`, json("PATCH", input));
+  return withMutationToast(
+    request<Post>(`/posts/${id}`, json("PATCH", input)),
+    "Post updated.",
+  );
 }
 
 export function getPostsByAuthor(authorId: string, signal?: AbortSignal ): Promise<Post[]> {

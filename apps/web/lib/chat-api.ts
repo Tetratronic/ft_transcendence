@@ -26,7 +26,7 @@ export type ChatConversation = {
   updatedAt: string;
   unreadCount: number;
   lastMessage: ChatMessagePreview | null;
-  participant: ChatUser | null;
+  participant: (ChatUser & { isOnline: boolean }) | null;
 };
 
 export type ChatConversationPage = {

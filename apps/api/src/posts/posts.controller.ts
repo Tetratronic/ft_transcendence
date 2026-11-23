@@ -75,6 +75,6 @@ export class PostsController {
     @UseGuards(JwtAuthGuard)
     @Patch(':id')
     update(@Req() req: any, @Param('id') id: string, @Body() dto: UpdatePostDto ) {
-        return this.postsService.update(req.user.sub, id, dto);
+        return this.postsService.update(req.user.sub, id, dto, req.user.role);
     }
 }

@@ -41,7 +41,7 @@ export interface ChatConversationSummary {
   updatedAt: Date;
   unreadCount: number;
   lastMessage: ChatMessagePreview | null;
-  participant: ChatUserSummary | null;
+  participant: (ChatUserSummary & { isOnline: boolean }) | null;
 }
 
 export interface ChatConversationPage {

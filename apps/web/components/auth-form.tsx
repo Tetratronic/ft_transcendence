@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { Controller, useForm } from "react-hook-form";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import Image from "next/image";
 
+import { LegalLinks } from "@/components/legal-links";
 import { ResendVerificationForm } from "@/components/resend-verification-form";
 import { API_URL } from "@/lib/api";
 import {
@@ -36,7 +38,7 @@ import { Input } from "@/components/ui/input";
 export function AuthForm({
   mode,
   verificationStatus,
-  backgroundSrc = "/images/login.avif",
+  backgroundSrc = "/images/login.jpg",
 }: {
   mode: AuthMode;
   verificationStatus?: "verified" | "invalid";
@@ -49,7 +51,12 @@ export function AuthForm({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const form = useForm<AuthValues>({
     resolver: zodResolver(createAuthSchema(mode)),
-    defaultValues: { email: "", username: "", password: "" },
+    defaultValues: {
+      email: "",
+      username: "",
+      password: "",
+      confirmPassword: "",
+    },
   });
   // React Hook Form tracks this while the async submit handler is running.
   const { isSubmitting, errors } = form.formState;
@@ -60,11 +67,14 @@ export function AuthForm({
     form.clearErrors("root");
     setSuccessMessage(null);
     setResendEmail(null);
-    const payload = {
-      email: data.email,
-      password: data.password,
-      ...(isRegister ? { username: data.username } : {}),
-    };
+    const payload = isRegister
+      ? {
+          email: data.email,
+          username: data.username,
+          password: data.password,
+          confirmPassword: data.confirmPassword,
+        }
+      : { email: data.email, password: data.password };
 
     try {
       const response = await fetch(`${API_URL}/auth/${mode}`, {
@@ -84,6 +94,7 @@ export function AuthForm({
         if (!isRegister && typeof body === "object" && body !== null && "code" in body && body.code === "EMAIL_NOT_VERIFIED") {
           setResendEmail(data.email.trim().toLowerCase());
         }
+        toast.error(message);
         form.setError("root.server", { message });
         return;
       }
@@ -98,21 +109,23 @@ export function AuthForm({
             ? body.message
             : "Account created. Check your email to confirm it.";
 
+        toast.success(message);
         setSuccessMessage(message);
         setResendEmail(data.email.trim().toLowerCase());
         return;
       }
+      toast.success("Signed in.");
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      form.setError("root.server", {
-        message: "The authentication service is unavailable. Please try again.",
-      });
+      const message = "The authentication service is unavailable. Please try again.";
+      toast.error(message);
+      form.setError("root.server", { message });
     }
   }
 
   return (
-    <main className="dark flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
+    <main className="dark relative flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
        <Image
         src={backgroundSrc}
         alt=""
@@ -121,7 +134,7 @@ export function AuthForm({
         sizes="100vw"
         className="object-cover opacity-50"
         />
-      <Link href="/" className="font-mono text-md">
+      <Link href="/" className="relative font-mono text-md">
         Ring Zero
       </Link>
       <Card className="w-full max-w-md border-primary/10 bg-card/45  backdrop-blur-xl">
@@ -276,6 +289,38 @@ export function AuthForm({
                   </Field>
                 )}
               />
+              {isRegister && (
+                <Controller
+                  name="confirmPassword"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor={`${formId}-confirm-password`} className="text-base">
+                        Confirm password
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id={`${formId}-confirm-password`}
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        disabled={isSubmitting}
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={
+                          fieldState.invalid
+                            ? `${formId}-confirm-password-error`
+                            : undefined
+                        }
+                      />
+                      {fieldState.invalid && (
+                        <FieldError
+                          id={`${formId}-confirm-password-error`}
+                          errors={[fieldState.error]}
+                        />
+                      )}
+                    </Field>
+                  )}
+                />
+              )}
               {errors.root?.server?.message && (
                 <p role="alert" className="text-sm text-destructive">
                   {errors.root.server.message}
@@ -336,6 +381,9 @@ export function AuthForm({
           </p>
         </CardFooter>
       </Card>
+      <div className="relative">
+        <LegalLinks />
+      </div>
     </main>
   );
 }

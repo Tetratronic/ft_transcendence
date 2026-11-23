@@ -1,68 +1,7 @@
-// lib/users.ts
-// Temporary data layer with fake users.
-// Replace the two functions below with real database queries (Prisma, Supabase, SQL...).
-
-import { API_URL } from "./api";
-
 export type User = {
-  name: string;       // unique handle, used in the URL: /u/zel-yama
-  lastName:  string | null;
-  imageUrl: string | null;         // image path
-  country     :string | null;
-  id:string;
+  name: string;
+  lastName: string | null;
+  imageUrl: string | null;
+  country: string | null;
+  id: string;
 };
-
-export async function getUserByUsername(username: string): Promise<User | null> {
-  try{
-    username = encodeURIComponent(username)
-    const response =  await fetch(`${API_URL}/profile/user?user=${username}`)
-    if (!response.ok){
-    
-      throw new Error("error in getting user by name ")
-    }
-    return  await response.json() as User;
-  }catch(error){
-    
-  }
-  return null;
-  // return USERS.find((u) => u.username.toLowerCase() === username.toLowerCase()) ?? null;
-}
-// Search users by display name OR username (used by the search page).
-// Case-insensitive, matches any part of the name.
-export async function searchUsers(query: string): Promise<User[]> {
- try{
-    query = encodeURIComponent(query)
-    const response =  await fetch(`${API_URL}/profile/search?name=${query}`)
-    if (!response.ok){
-     
-      throw new Error("error in getting user by name ")
-    }
-    return  await response.json() as User[];
-
-
-  }catch(error){
-   
-  }
-  const users: User[] = []
-  return users;
-  // return USERS
-}
-
-export async function  findAll(): Promise<User[]> {
- try{
-  
-    const response =  await fetch(`${API_URL}/profile/all`)
-    if (!response.ok){
-     
-      throw new Error("error in getting user by name ")
-    }
-    return  await response.json() as User[];
-
-
-  }catch(error){
-    
-  }
-  const users: User[] = []
-  return users;
-  // return USERS
-}

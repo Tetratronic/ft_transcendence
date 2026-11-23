@@ -201,7 +201,11 @@ export class PostsService{
         if (!post) {
             throw new NotFoundException('Post not found');
         }
-        if (post.authorId !== userId && ![GlobalRole.MODERATOR, GlobalRole.ADMIN, GlobalRole.SUPERADMIN].some((allowed) => allowed === role)) {
+        if (
+            post.authorId !== userId &&
+            !this.canModerate(role) &&
+            !(await this.canManageTeamPost(userId, post.teamId))
+        ) {
             throw new ForbiddenException('You cannot delete someone else post');
         }
         
@@ -216,15 +220,20 @@ export class PostsService{
         return { imageUrl: `${UPLOAD_URL_PREFIX}${file.filename}`, size: file.size }
     }
 
-    async update(userId: string, postId: string, dto: UpdatePostDto) {
+    async update(userId: string, postId: string, dto: UpdatePostDto, role: GlobalRole = GlobalRole.USER) {
         const post = await this.prisma.post.findUnique({
             where: {id: postId},
-            select: {id: true, authorId: true, imageUrl: true},
+            select: {id: true, authorId: true, imageUrl: true, teamId: true},
         });
         if (!post)
             throw new NotFoundException('post not found');
-        if (post.authorId !== userId)
+        if (
+            post.authorId !== userId &&
+            !this.canModerate(role) &&
+            !(await this.canManageTeamPost(userId, post.teamId))
+        ) {
             throw new ForbiddenException('You cannot edit someone else post');
+        }
 
         const data: {
             content?: string;
@@ -269,5 +278,19 @@ export class PostsService{
             await deleteImageFile(post.imageUrl);
 
         return this.findById(postId, userId);
+    }
+
+    private canModerate(role: GlobalRole) {
+        return role === GlobalRole.MODERATOR ||
+            role === GlobalRole.ADMIN;
+    }
+
+    private async canManageTeamPost(userId: string, teamId: string | null) {
+        if (!teamId) return false;
+        const member = await this.prisma.teamMember.findUnique({
+            where: { User_id_team_id: { User_id: userId, team_id: teamId } },
+            select: { role: true },
+        });
+        return member?.role === 'OWNER' || member?.role === 'ADMIN';
     }
 }

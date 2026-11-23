@@ -20,7 +20,7 @@ export default async function LoginPage({
       <AuthForm
         mode="login"
         verificationStatus={verificationStatus}
-        backgroundSrc="/images/login.avif"
+        backgroundSrc="/images/login.jpg"
       />
     </GuestOnly>
   );

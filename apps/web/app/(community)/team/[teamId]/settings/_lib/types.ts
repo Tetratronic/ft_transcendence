@@ -1,8 +1,8 @@
-import { string } from "zod";
-
 export type Role = 'OWNER' | 'ADMIN' | 'USER'
 
-export type Me = { id: string; userName: string; email: string }
+export type GlobalRole = 'USER' | 'MODERATOR' | 'ADMIN'
+
+export type Me = { id: string; userName: string; email: string; role: GlobalRole }
 
 export type Team = {
   id: string
@@ -48,12 +48,13 @@ export type TeamStatus = 'OWNER' | 'ADMIN' | 'USER'
 
 export type TeamMember = {
   id: string
+  profileId?: string | null
+  username?: string
   name: string
   lastname: string
   imageUrl: string
   role: Role
   User_id: string
-  
 }
 
 // A user returned by the search endpoint.
@@ -104,6 +105,7 @@ export type CurrentUser = {
   id: string
   userName: string
   email: string
+  role: GlobalRole
 }
 
 

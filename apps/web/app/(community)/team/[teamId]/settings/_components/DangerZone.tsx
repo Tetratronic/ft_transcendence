@@ -26,7 +26,7 @@ type Props = {
   team: Team
 }
 
-// Owner only: delete the team.
+// Team owner or global admin: delete the team.
 export default function DangerZone({ team }: Props) {
   const router = useRouter()
   const [confirmName, setConfirmName] = useState('')

@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Loader2, Trash2, Upload } from 'lucide-react'
 
-import { apiFetch } from '@/lib/api-client'
+import { teamApi } from '../_lib/teamApi'
 import { API_URL } from '@/lib/api'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -21,7 +22,6 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 
-import InputImage from '@/components/inputImage'
 import SpecializationMultiSelect from '../../../components/checkboxChoices' // adjust path
 import CountrySelect from '../../../components/countrySelection' // adjust path
 import SelectOption from '../../../components/selectOptions' // adjust path
@@ -72,19 +72,22 @@ type Props = {
   initialValues: FormValues
   // Receives the cleaned payload. Throw an Error to show it in the form.
   onSubmit: (payload: ReturnType<typeof buildPayload>) => Promise<void>
+  onDeleteImage?: () => Promise<void>
   onCancel?: () => void
 }
 
 // One form used by both "Create team" and "Team settings".
 export default function TeamForm(props: Props) {
-  const { title, description, submitLabel, initialValues, onSubmit, onCancel } = props
+  const { title, description, submitLabel, initialValues, onSubmit, onDeleteImage, onCancel } = props
 
   const [values, setValues] = useState<FormValues>(initialValues)
   const [errors, setErrors] = useState<FormErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [imageStatus, setImageStatus] = useState<ImageStatus>('idle')
+  const [deletingImage, setDeletingImage] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
 
   // Editing an existing team: keep its slug (it is part of the URL).
   const [slugEdited, setSlugEdited] = useState(Boolean(initialValues.slug))
@@ -128,17 +131,34 @@ export default function TeamForm(props: Props) {
     }
 
     setImageStatus('uploading')
-    const form = new FormData()
-    form.append('image', file)
     try {
-      const response = await apiFetch('/avatar/upload', { method: 'POST', body: form })
-      if (!response.ok) throw new Error('Upload failed')
-      const json = await response.json()
-      setField('imageUrl', json.url ?? '')
+      const imageUrl = await teamApi.uploadImage(file)
+      setField('imageUrl', imageUrl)
       setImageStatus('done')
     } catch {
       setImageStatus('error')
       setImageError('Upload failed, please try again')
+    }
+  }
+
+  function handleFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (file) void uploadImage(file)
+  }
+
+  async function handleDeleteImage() {
+    if (!values.imageUrl || deletingImage) return
+    setImageError(null)
+    setDeletingImage(true)
+    try {
+      if (onDeleteImage) await onDeleteImage()
+      setField('imageUrl', '')
+      setImageStatus('idle')
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : 'Could not delete the image.')
+    } finally {
+      setDeletingImage(false)
     }
   }
 
@@ -245,22 +265,64 @@ export default function TeamForm(props: Props) {
 
           <Separator />
 
-          <div className="space-y-2">
-            <InputImage
-              placeHolder="put image"
-              previewUrl={values.imageUrl ? `${API_URL}/avatar/${values.imageUrl}` : undefined}
-              textContent="Team image"
-              id="image"
-              onFileSelect={uploadImage}
-              forH=""
-            />
-            {imageStatus === 'uploading' && (
-              <p className="text-sm text-muted-foreground">Uploading...</p>
-            )}
+          <div className="space-y-3">
+            <Label>Team photo</Label>
+            <div className="flex items-center gap-4">
+              <Avatar className="size-20">
+                <AvatarImage
+                  src={values.imageUrl ? `${API_URL}/avatar/${values.imageUrl}` : undefined}
+                  alt={values.name ? `${values.name} photo` : 'Team photo'}
+                />
+                <AvatarFallback>
+                  {values.name.trim().slice(0, 2).toUpperCase() || 'TM'}
+                </AvatarFallback>
+              </Avatar>
+
+              <div className="space-y-2">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleFileChosen}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={imageStatus === 'uploading' || deletingImage}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    {imageStatus === 'uploading' ? <Loader2 className="animate-spin" /> : <Upload />}
+                    {imageStatus === 'uploading'
+                      ? 'Uploading…'
+                      : values.imageUrl
+                        ? 'Replace photo'
+                        : 'Upload photo'}
+                  </Button>
+                  {values.imageUrl && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={imageStatus === 'uploading' || deletingImage}
+                      onClick={() => void handleDeleteImage()}
+                    >
+                      {deletingImage ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                      {deletingImage ? 'Deleting…' : 'Delete photo'}
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  JPG, PNG, or WebP. {MAX_IMAGE_SIZE_MB} MB maximum.
+                </p>
+              </div>
+            </div>
             {imageStatus === 'done' && (
-              <p className="text-sm text-green-600">✓ Photo uploaded successfully</p>
+              <p className="text-sm text-green-600">Photo uploaded. Save changes to apply it.</p>
             )}
-            {imageError && <p className="text-sm text-destructive">{imageError || "error in image upload"}</p>}
+            {imageError && <p className="text-sm text-destructive">{imageError}</p>}
           </div>
 
           {serverError && (

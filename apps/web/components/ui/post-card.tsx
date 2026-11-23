@@ -21,8 +21,10 @@ export type PostCardProps = {
   commentCount: number;
   liked: boolean;
   clampContent?: boolean;
-  /** Current viewer owns this post: shows Edit/Delete in the menu. */
+  /** Current viewer owns this post. */
   isOwner?: boolean;
+  /** Content moderator/admin: shows Edit/Delete on any post. */
+  canManage?: boolean;
   onLike?: () => void;
   onComment?: () => void;
   onShare?: () => void;
@@ -30,9 +32,9 @@ export type PostCardProps = {
   onOpen?: () => void;
   /** Opens the author's profile. Also powers the "View profile" menu item. */
   onViewProfile?: () => void;
-  /** Only rendered when `isOwner` is true. */
+  /** Rendered when the viewer owns or can moderate the post. */
   onEdit?: () => void;
-  /** Only rendered when `isOwner` is true. */
+  /** Rendered when the viewer owns or can moderate the post. */
   onDelete?: () => void;
   /** Opens the team page. Also powers the team badge. */
   onOpenTeam?: () => void;
@@ -121,6 +123,7 @@ export function PostCard({
   liked,
   clampContent = true,
   isOwner = false,
+  canManage = false,
   onLike,
   onComment,
   onShare,
@@ -139,9 +142,12 @@ export function PostCard({
   const displayHandle = team?.slug ?? username;
   const displayInitials = (team?.name ?? username).slice(0, 2).toUpperCase();
   const [menuOpen, setMenuOpen] = useState(false);
+  const canManagePost = isOwner || canManage;
+  const canEdit = canManagePost && Boolean(onEdit);
+  const canDelete = canManagePost && Boolean(onDelete);
   const hasMenu = team
-  ? Boolean(onOpenTeam || onOpen)
-  : Boolean(onViewProfile || onOpen || (isOwner && (onEdit || onDelete)));
+  ? Boolean(onOpenTeam || onOpen || canEdit || canDelete)
+  : Boolean(onViewProfile || onOpen || canEdit || canDelete);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!onOpen || event.target !== event.currentTarget) return;
@@ -273,29 +279,30 @@ export function PostCard({
                       />
                     )}
 
-                    {isOwner && onEdit && (
-                      <MenuItem
-                        icon={Pencil}
-                        label="Edit post"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onEdit();
-                        }}
-                      />
-                    )}
-
-                    {isOwner && onDelete && (
-                      <MenuItem
-                        icon={Trash2}
-                        label="Delete post"
-                        danger
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onDelete();
-                        }}
-                      />
-                    )}
                   </>
+                )}
+
+                {canEdit && (
+                  <MenuItem
+                    icon={Pencil}
+                    label="Edit post"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onEdit?.();
+                    }}
+                  />
+                )}
+
+                {canDelete && (
+                  <MenuItem
+                    icon={Trash2}
+                    label="Delete post"
+                    danger
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete?.();
+                    }}
+                  />
                 )}
               </PopoverContent>
             </Popover>

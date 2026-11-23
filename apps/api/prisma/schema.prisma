@@ -15,7 +15,6 @@ enum GlobalRole {
   USER
   MODERATOR
   ADMIN
-  SUPERADMIN
 }
 enum ConversationType {
   DIRECT
@@ -78,6 +77,8 @@ model User {
   sentMessages               Message[]                @relation("MessageSender")
   messageReadStates          MessageReadState[]
   
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
   posts            Post[]
   likes            Like[]
   comments         Comment[]
@@ -418,4 +419,21 @@ model Comment {
 
   @@index([postId, createdAt])
   @@index([authorId])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  recipientId String
+  actorId     String
+  likedPostId String?
+  text        String
+  href        String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  recipient User @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, read, createdAt])
+  @@unique([recipientId, actorId, likedPostId])
 }
