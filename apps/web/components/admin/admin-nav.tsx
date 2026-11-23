@@ -9,7 +9,6 @@ const items = [
   { href: "/admin", label: "Overview", permission: "admin.access" },
   { href: "/admin/users", label: "Users", permission: "users.read" },
   { href: "/admin/roles", label: "Roles", permission: "users.role.assign" },
-  { href: "/admin/audit", label: "Audit log", permission: "audit.read" },
 ] as const satisfies ReadonlyArray<{
   href: string;
   label: string;

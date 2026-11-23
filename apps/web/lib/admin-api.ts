@@ -56,28 +56,6 @@ export type RoleMatrix = {
   permissions: Record<GlobalRole, Permission[]>;
 };
 
-export type AuditEntry = {
-  id: string;
-  actorId: string;
-  actorUsername: string;
-  actorRole: GlobalRole;
-  action: string;
-  targetUserId: string | null;
-  targetUsername: string | null;
-  reason: string | null;
-  metadata: unknown;
-  ipAddress: string | null;
-  createdAt: string;
-};
-
-export type AuditPage = {
-  data: AuditEntry[];
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-};
-
 export type CreateUserInput = {
   email: string;
   username: string;
@@ -166,8 +144,4 @@ export function revokeAdminUserSessions(id: string) {
     `/admin/users/${encodeURIComponent(id)}/sessions/revoke`,
     { method: "POST" },
   );
-}
-
-export function getAuditLog(params: URLSearchParams, signal?: AbortSignal) {
-  return request<AuditPage>(`/admin/audit?${params}`, { signal });
 }
