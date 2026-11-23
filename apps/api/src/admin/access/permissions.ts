@@ -11,7 +11,6 @@ export enum Permission {
   UsersBan = 'users.ban',
   UsersRoleAssign = 'users.role.assign',
   UsersSessionsRevoke = 'users.sessions.revoke',
-  AuditRead = 'audit.read',
   ContentModerate = 'content.moderate',
   TeamsManage = 'teams.manage',
   TeamsDelete = 'teams.delete',
