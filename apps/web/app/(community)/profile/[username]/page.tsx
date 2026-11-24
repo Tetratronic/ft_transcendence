@@ -226,8 +226,8 @@ export default function ProfilePage() {
     return <Message title="Profile unavailable" description="We could not load this profile. Refresh the page to try again." />
   }
 
-  const displayUsername = profile.username ?? username
-  const fullName = [profile.name, profile.lastName].filter(Boolean).join(' ') || displayUsername
+  const displayUsername = profile.username
+  const fullName = [profile.name, profile.lastName].filter(Boolean).join(' ') || displayUsername || 'Unnamed user'
   const initials = `${profile.name?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || '?'
   const time = profile.timezone ? localTime(profile.timezone) : null
   const visibleLinks = LINKS.filter(({ key }) => profile[key])
@@ -253,7 +253,7 @@ export default function ProfilePage() {
                 <h1 className="text-2xl font-semibold tracking-tight">{fullName}</h1>
                 {profile.level && <Badge>{LEVEL_LABELS[profile.level]}</Badge>}
               </div>
-              <p className="text-sm text-muted-foreground">@{displayUsername}</p>
+              {displayUsername && <p className="text-sm text-muted-foreground">@{displayUsername}</p>}
               {profile.headline && <p className="text-muted-foreground">{profile.headline}</p>}
             </div>
 
