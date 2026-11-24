@@ -1,5 +1,7 @@
 import { API_URL } from "./api";
 
+const AUTH_ACTION_PATH_REGEX = /^\/auth\/(login|register|logout|refresh|2fa\/verify)\/?$/;
+
 // Browser requests in the same tab share refresh-token rotation.
 let refreshAttempt: Promise<boolean> | null = null;
 let refreshVersion = 0;
@@ -39,7 +41,7 @@ function refreshSession(requestVersion: number): Promise<boolean> {
       signal: AbortSignal.timeout(5_000),
     });
     if (response.status === 401 || response.status === 403) return false;
-    if (!response.ok) throw new Error("Unable to refresh your session. Please try again.");
+    if (!response.ok) throw new Error("Could not refresh your session. Try again.");
     return true;
   })().finally(() => {
     refreshing = false;
@@ -51,16 +53,16 @@ function refreshSession(requestVersion: number): Promise<boolean> {
 /** Make a browser API request and retry once after an expired session. */
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const version = refreshVersion;
+  const isAuthAction = AUTH_ACTION_PATH_REGEX.test(path.split("?")[0]);
   const request = new Request(apiUrl(path), {
     ...options,
     credentials: "include",
     cache: "no-store",
   });
-  // Clone before fetch consumes the body, including JSON and file uploads.
-  const retry = request.clone();
+  // Clone before fetch consumes the body, only when a 401 retry is possible.
+  const retry = !isAuthAction && !loggingOut ? request.clone() : null;
   const response = await fetch(request);
-  const isAuthAction = /^\/auth\/(login|register|logout|refresh|2fa\/verify)\/?$/.test(path.split("?")[0]);
-  if (response.status !== 401 || isAuthAction || loggingOut) return response;
+  if (response.status !== 401 || !retry || loggingOut) return response;
 
   request.signal.throwIfAborted();
   if (!(await refreshSession(version)) || loggingOut) return response;
@@ -79,7 +81,7 @@ export async function logoutSession(): Promise<void> {
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
-    if (!response.ok) throw new Error("Unable to sign out. Please try again.");
+    if (!response.ok) throw new Error("Could not sign out. Try again.");
   } finally {
     refreshVersion += 1;
     refreshAttempt = Promise.resolve(false);
