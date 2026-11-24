@@ -20,6 +20,7 @@ import { MailService } from '../mail/mail.service';
 
 const VERIFICATION_LIFETIME_MS = 60 * 60 * 1000;
 const VERIFICATION_COOLDOWN_MS = 60_000;
+const CHALLENGE_EXPIRED_MSG = 'Two-factor authentication session expired. Sign in again.';
 
 const hashToken = (token: string) =>
   createHash('sha256').update(token).digest('hex');
@@ -31,12 +32,20 @@ interface RefreshTokenPayload {
   sessionId: string;
 }
 
-
+interface TwoFactorChallengePayload {
+  sub: string;
+  username: string;
+  scope?: string;
+}
 
 export interface AuthSession {
   accessToken: string;
   refreshToken: string;
 }
+
+export type LoginResult =
+  | { requiresTwoFactor: true; challengeToken: string }
+  | { requiresTwoFactor: false; session: AuthSession };
 
 @Injectable()
 export class AuthService {
@@ -198,7 +207,7 @@ export class AuthService {
     return { message: 'Password reset successfully. You can now sign in with your new password.' };
   }
 
-  async login(dto: LoginDto): Promise<AuthSession> {
+  async login(dto: LoginDto): Promise<LoginResult> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
     });
@@ -207,6 +216,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    if (user.bannedAt) throw new UnauthorizedException('This account is unavailable.');
     if (!user.emailVerified) {
       throw new UnauthorizedException({
         statusCode: 401,
@@ -215,7 +225,36 @@ export class AuthService {
       });
     }
 
-    return this.createSession(user.id, user.username);
+    if (user.twoFactorEnabled) {
+      return {
+        requiresTwoFactor: true,
+        challengeToken: await this.createTwoFactorChallenge(user.id, user.username),
+      };
+    }
+
+    return { requiresTwoFactor: false, session: await this.createSession(user.id, user.username) };
+  }
+
+  async createTwoFactorChallenge(userId: string, username: string): Promise<string> {
+    await this.assertNotBanned(userId);
+    return this.jwtService.signAsync(
+      { sub: userId, username, scope: '2fa' },
+      { secret: this.accessSecret, expiresIn: '5m' },
+    );
+  }
+
+  async verifyTwoFactorChallenge(token: string | undefined): Promise<{ userId: string; username: string }> {
+    if (!token) throw new UnauthorizedException(CHALLENGE_EXPIRED_MSG);
+    let payload: TwoFactorChallengePayload;
+    try {
+      payload = await this.jwtService.verifyAsync<TwoFactorChallengePayload>(token, { secret: this.accessSecret });
+    } catch {
+      throw new UnauthorizedException(CHALLENGE_EXPIRED_MSG);
+    }
+    if (payload.scope !== '2fa' || typeof payload.sub !== 'string' || !payload.sub) {
+      throw new UnauthorizedException(CHALLENGE_EXPIRED_MSG);
+    }
+    return { userId: payload.sub, username: payload.username };
   }
 
   async refresh(refreshToken: string | undefined): Promise<AuthSession> {
@@ -376,6 +415,15 @@ export class AuthService {
 
   return { message: 'Email confirmed. You can now log in.' };
 }
+
+  private get accessSecret(): string {
+    return this.configService.getOrThrow<string>('JWT_ACCESS_SECRET');
+  }
+
+  private async assertNotBanned(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { bannedAt: true } });
+    if (!user || user.bannedAt) throw new UnauthorizedException('This account is unavailable.');
+  }
 
   private async uniqueGitHubUsername(login: string, githubId: string): Promise<string> {
     const base = login.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'github';
