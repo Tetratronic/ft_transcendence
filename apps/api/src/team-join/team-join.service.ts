@@ -12,6 +12,18 @@ import { PrismaService } from '../prisma/prisma.service';
 export class TeamJoinService {
   constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
+  private async resolveTeam(
+    idOrSlug: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const team = await db.teams.findFirst({
+      where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
+      select: { id: true, name: true },
+    });
+    if (!team) throw new NotFoundException('Team not found');
+    return team;
+  }
+
   // Only OWNER or ADMIN of THIS team. Pass `tx` to run inside a transaction.
   
   private async assertCanManage(
@@ -28,12 +40,12 @@ export class TeamJoinService {
   }
 
   // ---------- User asks to join ----------
-  async create(teamId: string, userId: string) {
+  async create(teamIdOrSlug: string, userId: string) {
     const EXPIRE_DAYS = 9;
     const DAY_MS = 24 * 60 * 60 * 1000;
   
-    const team = await this.prisma.teams.findUnique({ where: { id: teamId } });
-    if (!team) throw new NotFoundException('Team not found');
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
     // One-team rule (delete these 3 lines if users may join several teams)
     const inTeam = await this.prisma.teamMember.findFirst({ where: { User_id: userId } });
   
@@ -69,7 +81,10 @@ export class TeamJoinService {
   }
 
   // ---------- Admin lists requests ----------
-  async findAll(teamId: string, actorId: string, status: RequestType = RequestType.PENDING) {
+  async findAll(teamIdOrSlug: string, actorId: string, status: RequestType = RequestType.PENDING) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
+
     await this.assertCanManage(teamId, actorId);
 
     return this.prisma.teamJoin.findMany({
@@ -85,8 +100,11 @@ export class TeamJoinService {
   }
 
   // ---------- Admin accepts ----------
-  async acceptJoin( requestId: string, teamId: string, actorId: string) {
+  async acceptJoin( requestId: string, teamIdOrSlug: string, actorId: string) {
     return this.notifications.withNotification(async (tx) => {
+      const team = await this.resolveTeam(teamIdOrSlug, tx);
+      const teamId = team.id;
+
       await this.assertCanManage(teamId, actorId, tx);
 
       const request = await tx.teamJoin.findUnique({ where: { id: requestId }, include: { team: { select: { name: true } } } });
@@ -130,7 +148,10 @@ export class TeamJoinService {
   }
 
   // ---------- Admin rejects ----------
-  async rejectRequest(teamId: string, requestId: string, actorId: string) {
+  async rejectRequest(teamIdOrSlug: string, requestId: string, actorId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
+
     await this.assertCanManage(teamId, actorId);
 
     return this.notifications.withNotification(async (tx) => {
@@ -153,7 +174,10 @@ export class TeamJoinService {
   }
 
 
-async cancelRequest(teamId: string, userId: string) {
+async cancelRequest(teamIdOrSlug: string, userId: string) {
+  const team = await this.resolveTeam(teamIdOrSlug);
+  const teamId = team.id;
+
   const request = await this.prisma.teamJoin.findUnique({
     where: { teamId_senderId: { teamId, senderId: userId } },
   });
