@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { GitHubStrategy } from './github.strategy';
 import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
 import { JwtStrategy } from './jwt.strategy';
+import { TwoFactorService } from './two-factor.service';
 import { UsersModule } from '../users/users.module';
 import { MailModule } from '../mail/mail.module';
 
@@ -13,6 +14,7 @@ import { MailModule } from '../mail/mail.module';
   controllers: [AuthController],
   providers: [
     AuthService,
+    TwoFactorService,
     JwtStrategy,
     GitHubStrategy,
     GitHubLoginGuard,
