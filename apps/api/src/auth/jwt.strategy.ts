@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export interface AccessTokenPayload {
   sub: string;
   username: string;
+  scope?: string;
 }
 
 export interface AuthenticatedUser extends AccessTokenPayload {
@@ -32,7 +33,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: AccessTokenPayload): Promise<AuthenticatedUser> {
-    if (typeof payload.sub !== 'string' || !payload.sub) {
+    if (
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      payload.scope !== undefined
+    ) {
       throw new UnauthorizedException();
     }
 
