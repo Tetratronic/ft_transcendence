@@ -318,7 +318,7 @@ model TeamJoin{
   teamId      String 
   team  Teams @relation(fields: [teamId], references: [id], onDelete: Cascade)
   senderId    String 
-  sender User @relation("sender", fields: [senderId], references: [id]) 
+  sender User @relation("sender", fields: [senderId], references: [id], onDelete: Cascade)
   @@unique([teamId, senderId])
 
 }

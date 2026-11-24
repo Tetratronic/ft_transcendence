@@ -47,11 +47,15 @@ const PUBLIC_PROFILE_SELECT = {
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
 
- async findOne(id: string) {
-    return await this.prisma.userProfile.findUnique({
-      where: { id},
-      omit: {email: true}
+  async findOne(id: string) {
+    const profile = await this.prisma.userProfile.findFirst({
+      where: {
+        OR: [{ id }, { id_user: id }, { auth: { username: id } }],
+      },
+      select: PUBLIC_PROFILE_SELECT,
     });
+    if (!profile) throw new NotFoundException('Profile not found');
+    return profile;
   }
 
   async update(id: string, updateProfileDto: UpdateProfileDto, actorId: string) {

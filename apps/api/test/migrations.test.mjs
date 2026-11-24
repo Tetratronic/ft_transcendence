@@ -43,3 +43,25 @@ test('existing like alerts collapse per person and post, preserving read status 
     await db.close();
   }
 });
+
+test('deleting a user cascades their TeamJoin requests', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(await migration('20261119232208_init'));
+    await db.exec(await migration('20261123142500_team_join_sender_cascade'));
+    await db.exec(`
+      INSERT INTO "User" ("id", "username", "updatedAt") VALUES
+        ('owner', 'owner', now()), ('sender', 'sender', now());
+      INSERT INTO "Teams" ("id", "bio", "category", "name", "slug", "updated", "Owner_id") VALUES
+        ('team-1', 'bio', ARRAY['CTF'], 'Alpha', 'alpha', now(), 'owner');
+      INSERT INTO "TeamJoin" ("id", "expireDate", "teamId", "senderId") VALUES
+        ('join-1', now() + interval '9 days', 'team-1', 'sender');
+    `);
+
+    await db.exec(`DELETE FROM "User" WHERE "id" = 'sender';`);
+    const { rows } = await db.query('SELECT "id" FROM "TeamJoin" WHERE "senderId" = \'sender\'');
+    assert.equal(rows.length, 0);
+  } finally {
+    await db.close();
+  }
+});
