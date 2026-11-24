@@ -11,6 +11,8 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getFeed, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { FeedResponse } from "@/lib/posts-api";
+import { SearchPagination } from "@/components/search/search-pagination";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -25,6 +27,8 @@ export default function DashboardPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageInfo, setPageInfo] = useState<Pick<FeedResponse, "total" | "totalPages" | "hasMore"> | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -33,20 +37,25 @@ export default function DashboardPage() {
     setLikeError(null);
     setPosts([]);
 
-    getFeed({ page: 1, category, signal: controller.signal })
+    getFeed({ page, category, signal: controller.signal })
       .then((response) => {
-        if (!controller.signal.aborted) setPosts(response.data);
+        if (controller.signal.aborted)
+          return;
+        setPosts(response.data);
+        setPageInfo(response);
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted)
+          return;
         setError(err instanceof Error ? err.message : "Could not load posts.");
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted)
+          setLoading(false);
       });
 
     return () => controller.abort();
-  }, [category, attempt]);
+  }, [category, page, attempt]);
 
   async function handleLike(post: Post) {
     const wasLiked = post.likedByMe;
@@ -98,12 +107,22 @@ export default function DashboardPage() {
     const message = post.authorId === currentUser?.id
       ? "Delete this post? This cannot be undone."
       : "You are deleting another member's post as a moderator. This cannot be undone.";
-    if (!window.confirm(message)) return;
+
+    if (!window.confirm(message))
+      return;
 
     setActionError(null);
     try {
       await deletePost(post.id);
       setPosts((current) => current.filter((item) => item.id !== post.id));
+      setPageInfo((info) =>
+        info
+          ? { ...info, total: Math.max(0, info.total - 1) }
+          : info
+      );
+      if (posts.length === 1 && page > 1) {
+        setPage(page - 1);
+      }
     } catch (err: unknown) {
       setActionError(
         err instanceof Error ? err.message : "Could not delete this post.",
@@ -111,9 +130,14 @@ export default function DashboardPage() {
     }
   }
 
+  function changePage(next: number) {
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: "smooth"})
+  }
+
   return (
     <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
-      <CategoryTabs value={category} onChange={setCategory} />
+      <CategoryTabs value={category} onChange={(next) => { setCategory(next); setPage(1) }} />
 
       <div
         id="compose"
@@ -206,6 +230,18 @@ export default function DashboardPage() {
               />
             );
           })}
+          {pageInfo && (
+            <SearchPagination
+              result={{
+                ...pageInfo,
+                data: posts,
+                page,
+                limit: 10,
+                nextPage: pageInfo.hasMore ? page + 1 : null,
+              }}
+              onPage={changePage}
+            />
+          )}
         </div>
       )}
 
@@ -215,6 +251,7 @@ export default function DashboardPage() {
           onCreated={() => {
             setComposerOpen(false);
             setCategory(null);
+            setPage(1);
             setAttempt((value) => value + 1);
           }}
         />
