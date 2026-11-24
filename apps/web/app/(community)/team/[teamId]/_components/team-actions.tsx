@@ -4,6 +4,17 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Settings } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { leaveTeam, sendJoinRequest } from "../_lib/team-api"
 import type { Team, ViewerRole } from "../settings/_lib/types"
@@ -24,6 +35,8 @@ export default function TeamActions({
   const router = useRouter()
   const [requestSent, setRequestSent] = useState(false)
   const [message, setMessage] = useState("")
+  const [leaveOpen, setLeaveOpen] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
   async function handleJoin() {
     try {
@@ -35,13 +48,18 @@ export default function TeamActions({
   }
 
   async function handleLeave() {
-    if (!window.confirm("Leave this team?")) return
+    if (leaving) return
+    setLeaving(true)
+    setMessage("")
 
     try {
       await leaveTeam(team.id)
+      setLeaveOpen(false)
       router.push("/team")
     } catch {
+      setLeaveOpen(false)
       setMessage("Could not leave the team. Try again.")
+      setLeaving(false)
     }
   }
   
@@ -58,9 +76,34 @@ export default function TeamActions({
       )}
 
       {role === "member" && (
-        <Button variant="outline" onClick={handleLeave}>
-          Leave team
-        </Button>
+        <AlertDialog
+          open={leaveOpen}
+          onOpenChange={(open) => {
+            if (!leaving) setLeaveOpen(open)
+          }}
+        >
+          <AlertDialogTrigger render={<Button variant="outline" disabled={leaving} />}>
+            {leaving ? "Leaving…" : "Leave team"}
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Leave {team.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to leave <strong>{team.name}</strong>? You will need a new invite or join request to return.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={leaving}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={leaving}
+                onClick={() => void handleLeave()}
+              >
+                {leaving ? "Leaving…" : "Leave team"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
 
       {!canManage && role === "visitor" && team.status && (

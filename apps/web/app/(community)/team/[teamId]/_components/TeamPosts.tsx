@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, MessageSquare } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/teamPostCard";
@@ -38,6 +48,8 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
   const [moreError, setMoreError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ postId: string; authorId: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadingMoreRef = useRef(false);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
@@ -135,17 +147,23 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
     return () => observer.disconnect();
   }, [hasMore, loadMore, loading, moreError]);
 
-  async function handleDelete(postId: string, authorId: string) {
+  function handleDelete(postId: string, authorId: string) {
     if (!canManage) return;
-    const message = authorId === user?.id
-      ? "Delete this post? This cannot be undone."
-      : "You are deleting another member's post as a moderator. This cannot be undone.";
-    if (!window.confirm(message)) return;
+    setPendingDelete({ postId, authorId });
+  }
+
+  async function confirmDelete() {
+    if (!canManage || !pendingDelete || deleting) return;
+    setDeleting(true);
     try {
-      await deletePost(postId);
-      setPosts((current) => current.filter((item) => item.id !== postId));
+      await deletePost(pendingDelete.postId);
+      setPosts((current) => current.filter((item) => item.id !== pendingDelete.postId));
+      setPendingDelete(null);
     } catch (e) {
+      setPendingDelete(null);
       setError(e instanceof Error ? e.message : "Could not delete post");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -218,7 +236,7 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
               canManage={canManage}
               onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
               onEdit={canManage ? () => void handleEdit(post.id) : undefined}
-              onDelete={canManage ? () => void handleDelete(post.id, post.author.id) : undefined}
+              onDelete={canManage ? () => handleDelete(post.id, post.author.id) : undefined}
               onLike={() => router.push(`/dashboard/posts/${post.id}`)} // replace with your like handler
               onComment={() => router.push(`/dashboard/posts/${post.id}#comments`)}
               onViewProfile={p?.id ? () => router.push(`/profile/${p.id}`) : undefined}
@@ -271,6 +289,34 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
           }}
         />
       )}
+
+      <AlertDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete post?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDelete?.authorId === user?.id
+                ? "Delete this post? This cannot be undone."
+                : "You are deleting another member's post as a moderator. This cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={() => void confirmDelete()}
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
