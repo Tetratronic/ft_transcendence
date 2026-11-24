@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { ArrowUpRight, Clock3, Globe, MapPin, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -23,7 +24,7 @@ function formatDuration(hours: number) {
   return hours % 24 ? `${days}d ${hours % 24}h` : `${days}d`;
 }
 
-export function EventCard({ event }: { event: CtfEvent }) {
+export const EventCard = memo(function EventCard({ event }: { event: CtfEvent }) {
   const live = event.status === "live";
   const initials = event.title.trim().slice(0, 2).toUpperCase() || "CT";
 
@@ -33,7 +34,7 @@ export function EventCard({ event }: { event: CtfEvent }) {
       role="article"
       aria-labelledby={`ctf-${event.id}-title`}
       className={cn(
-        "gap-0 py-0 transition-colors",
+        "gap-0 py-0 transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_96px]",
         live
           ? "bg-card/65 ring-primary/45 hover:ring-primary/70"
           : "bg-card/40 hover:bg-card/60",
@@ -43,27 +44,27 @@ export function EventCard({ event }: { event: CtfEvent }) {
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <Avatar size="sm" aria-hidden="true" className="shrink-0">
-              {event.logo && (
+              {event.logo ? (
                 <AvatarImage
                   src={event.logo}
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
                 />
-              )}
+              ) : null}
               <AvatarFallback className="font-mono text-[10px]">
                 {initials}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <h2
+              <h3
                 id={`ctf-${event.id}-title`}
                 className="truncate font-heading text-sm font-semibold leading-snug"
               >
                 {event.title}
-              </h2>
+              </h3>
               <p className="truncate text-xs text-muted-foreground">
-                {event.organizers.length
+                {event.organizers.length > 0
                   ? event.organizers.join(", ")
                   : "Organizer not listed"}
               </p>
@@ -71,11 +72,11 @@ export function EventCard({ event }: { event: CtfEvent }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {live && (
+            {live ? (
               <Badge variant="default" className="font-mono text-[10px] uppercase">
                 Live
               </Badge>
-            )}
+            ) : null}
             <time
               dateTime={event.start}
               className="font-mono text-xs text-muted-foreground tabular-nums"
@@ -85,11 +86,11 @@ export function EventCard({ event }: { event: CtfEvent }) {
           </div>
         </div>
 
-        {event.description && (
+        {event.description ? (
           <p className="line-clamp-1 text-xs text-muted-foreground">
             {event.description}
           </p>
-        )}
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
@@ -108,11 +109,11 @@ export function EventCard({ event }: { event: CtfEvent }) {
               <Users className="size-3" aria-hidden="true" />
               {event.participants.toLocaleString()}
             </span>
-            {event.weight > 0 && (
+            {event.weight > 0 ? (
               <span className="font-mono text-[11px] tabular-nums">
                 {event.weight.toFixed(1)} wt
               </span>
-            )}
+            ) : null}
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
@@ -132,7 +133,7 @@ export function EventCard({ event }: { event: CtfEvent }) {
               CTFtime
               <ArrowUpRight data-icon="inline-end" />
             </Button>
-            {event.url && (
+            {event.url ? (
               <Button
                 variant={live ? "default" : "secondary"}
                 size="xs"
@@ -145,13 +146,13 @@ export function EventCard({ event }: { event: CtfEvent }) {
                 Site
                 <ArrowUpRight data-icon="inline-end" />
               </Button>
-            )}
+            ) : null}
           </div>
         </div>
       </CardContent>
     </Card>
   );
-}
+});
 
 export function EventSkeleton() {
   return (

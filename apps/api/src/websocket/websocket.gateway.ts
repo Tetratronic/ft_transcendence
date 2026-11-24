@@ -111,7 +111,11 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
       secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
     });
 
-    if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+    if (
+      typeof payload.sub !== 'string' ||
+      payload.sub.length === 0 ||
+      payload.scope !== undefined
+    ) {
       throw new Error('Invalid access token payload');
     }
 

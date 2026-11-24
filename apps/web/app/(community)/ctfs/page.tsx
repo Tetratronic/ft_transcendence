@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { CircleAlert, Clock3, RefreshCw, Search, X } from "lucide-react";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -39,28 +39,49 @@ const WINDOWS = [
   { value: "90", label: "Next 90 days" },
 ];
 
+const EVENT_SKELETONS = [0, 1, 2, 3].map((index) => <EventSkeleton key={index} />);
+
 export default function CtfsPage() {
   const [days, setDays] = useState("30");
   const [status, setStatus] = useState<Status>("upcoming");
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
 
   const { data, error, loading, reload } = useApiResource<CtfListResponse>(
     `/ctfs?status=all&days=${days}&limit=200`,
   );
 
-  const events = data?.events ?? [];
-  const search = query.trim().toLowerCase();
-  const visible = events.filter(
-    (event) =>
-      (status === "all" || event.status === status) &&
-      (!search ||
-        [event.title, event.format, event.location ?? "", ...event.organizers].some(
-          (text) => text.toLowerCase().includes(search),
-        )),
-  );
+  const { indexedEvents, liveCount, upcomingCount } = useMemo(() => {
+    const events = data?.events ?? [];
+    let live = 0;
+    const indexed: Array<{ event: (typeof events)[number]; searchText: string }> = [];
+    for (const event of events) {
+      if (event.status === "live") live += 1;
+      indexed.push({
+        event,
+        searchText: [event.title, event.format, event.location ?? "", ...event.organizers]
+          .join("\n")
+          .toLowerCase(),
+      });
+    }
+    return {
+      indexedEvents: indexed,
+      liveCount: live,
+      upcomingCount: events.length - live,
+    };
+  }, [data?.events]);
 
-  const liveCount = events.filter((event) => event.status === "live").length;
-  const upcomingCount = events.length - liveCount;
+  const visible = useMemo(() => {
+    const search = deferredQuery.trim().toLowerCase();
+    return indexedEvents
+      .filter(
+        ({ event, searchText }) =>
+          (status === "all" || event.status === status) &&
+          (!search || searchText.includes(search)),
+      )
+      .map(({ event }) => event);
+  }, [indexedEvents, status, deferredQuery]);
+
   const ready = !loading && !error;
 
   const resetFilters = () => {
@@ -72,7 +93,7 @@ export default function CtfsPage() {
     <main className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">CTF Calendar</h1>
+          <h2 className="text-2xl font-semibold tracking-tight">CTF Calendar</h2>
           <p className="text-sm text-muted-foreground">
             Live and upcoming competitions from CTFtime.
           </p>
@@ -109,7 +130,7 @@ export default function CtfsPage() {
               <TabsTrigger value="all" className="gap-1.5 px-2.5 after:bg-primary">
                 All
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {ready ? events.length : "—"}
+                  {ready ? indexedEvents.length : "—"}
                 </span>
               </TabsTrigger>
             </TabsList>
@@ -129,7 +150,7 @@ export default function CtfsPage() {
             <InputGroupAddon>
               <Search aria-hidden="true" />
             </InputGroupAddon>
-            {query && (
+            {query ? (
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   size="icon-xs"
@@ -139,7 +160,7 @@ export default function CtfsPage() {
                   <X />
                 </InputGroupButton>
               </InputGroupAddon>
-            )}
+            ) : null}
           </InputGroup>
 
           <Select
@@ -166,7 +187,7 @@ export default function CtfsPage() {
       </div>
 
       <section aria-busy={loading} className="flex flex-col gap-2.5">
-        {ready && data?.stale && (
+        {ready && data?.stale ? (
           <Alert role="status">
             <Clock3 />
             <AlertTitle>Showing the last saved calendar</AlertTitle>
@@ -174,11 +195,11 @@ export default function CtfsPage() {
               CTFtime did not respond. Events may be out of date.
             </AlertDescription>
           </Alert>
-        )}
+        ) : null}
 
-        {loading && [0, 1, 2, 3].map((index) => <EventSkeleton key={index} />)}
+        {loading ? EVENT_SKELETONS : null}
 
-        {error && (
+        {error ? (
           <Alert variant="destructive">
             <CircleAlert />
             <AlertTitle>Couldn’t load events</AlertTitle>
@@ -189,9 +210,9 @@ export default function CtfsPage() {
               </Button>
             </AlertDescription>
           </Alert>
-        )}
+        ) : null}
 
-        {ready && visible.length === 0 && (
+        {ready && visible.length === 0 ? (
           <Empty className="border py-10">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -208,10 +229,11 @@ export default function CtfsPage() {
               </Button>
             </EmptyContent>
           </Empty>
-        )}
+        ) : null}
 
-        {ready &&
-          visible.map((event) => <EventCard key={event.id} event={event} />)}
+        {ready
+          ? visible.map((event) => <EventCard key={event.id} event={event} />)
+          : null}
       </section>
     </main>
   );
