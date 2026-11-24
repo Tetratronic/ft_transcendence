@@ -43,8 +43,7 @@ export default function PrivacyPage() {
           Ring Zero uses cookies to recognize your session. The access cookie
           lasts 15 minutes, and a second cookie can renew your session for up
           to 30 days. Signing out clears both from your browser. GitHub sign-in
-          uses a temporary cookie to verify the sign-in request. A separate
-          cookie remembers whether your sidebar is open.
+          uses a temporary cookie to verify the sign-in request.
         </p>
       </section>
       <section>
