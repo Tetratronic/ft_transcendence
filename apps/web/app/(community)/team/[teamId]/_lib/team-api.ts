@@ -4,8 +4,6 @@ import { API_URL } from "@/lib/api"
 import type { CurrentUser, JoinRequest, teamInvitations } from "../settings/_lib/types"
 
 
-// Where your NestJS serves uploaded images
-export const IMAGE_BASE = "http://localhost:3001/avatar/"
 
 // All backend paths in one place (API_URL is added for you)
 export const endpoints = {

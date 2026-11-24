@@ -18,7 +18,7 @@ export class TeamJoinService {
   ) {
     const team = await db.teams.findFirst({
       where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
-      select: { id: true, name: true },
+      select: { id: true, name: true, status: true},
     });
     if (!team) throw new NotFoundException('Team not found');
     return team;
@@ -47,6 +47,8 @@ export class TeamJoinService {
     const team = await this.resolveTeam(teamIdOrSlug);
     const teamId = team.id;
     // One-team rule (delete these 3 lines if users may join several teams)
+    if (!team.status)
+        throw new ConflictException("This team is closed and not accepting join requests ");
     const inTeam = await this.prisma.teamMember.findFirst({ where: { User_id: userId } });
   
     if (inTeam?.team_id == team.id) throw new ConflictException('You are already in a team');
