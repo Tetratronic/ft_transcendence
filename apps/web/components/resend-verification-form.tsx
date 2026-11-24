@@ -45,18 +45,18 @@ export function ResendVerificationForm({
       });
       if (response.status === 429) {
         setCooldown(60);
-        throw new Error("Too many requests. Please wait a minute before trying again.");
+        throw new Error("Too many requests. Wait 1 minute and try again.");
       }
-      if (!response.ok) throw new Error("Unable to send a verification link. Please try again.");
+      if (!response.ok) throw new Error("Could not send a verification link. Try again.");
       setCooldown(60);
       toast.success("Verification email requested.");
       setMessage(
-        "If this email belongs to an account awaiting verification, a verification link will be sent. Check your inbox and spam folder. Only the latest link will work.",
+        "If this email belongs to an unverified account, we will send a verification link. Check your inbox and spam folder. Only the latest link works.",
       );
     } catch (err) {
       const message = err instanceof Error && !(err instanceof TypeError)
         ? err.message
-        : "The authentication service is unavailable. Please try again.";
+        : "The authentication service is unavailable. Try again.";
       toast.error(message);
       setError(message);
     } finally {
@@ -95,19 +95,19 @@ export function ResendVerificationForm({
           {pending
             ? "Sending…"
             : cooldown > 0
-              ? `Resend available in ${cooldown}s`
+              ? `Resend in ${cooldown} seconds`
               : "Resend verification email"}
         </Button>
-        {message && (
+        {message ? (
           <p role="status" className="text-sm text-muted-foreground">
             {message}
           </p>
-        )}
-        {error && (
+        ) : null}
+        {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
-        )}
+        ) : null}
       </FieldGroup>
     </form>
   );
