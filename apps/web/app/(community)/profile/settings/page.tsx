@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { API_URL } from '@/lib/api'
 
+import { TwoFactorSettings } from '@/components/two-factor-settings'
 import { BIO_MAX, LEVELS, LINKS, type Level } from './config'
 import { Field, TagInput, TextField } from './form-parts'
 import { useProfileForm } from './use-profile-form'
@@ -274,10 +275,12 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
-          <div>
-            <DangerZone Profile={user}/>
-          </div>
       </form>
+
+      <div className="mt-6 space-y-6">
+        <TwoFactorSettings />
+        <DangerZone Profile={user} />
+      </div>
     </main>
   )
 }

@@ -260,3 +260,16 @@
 .app-theme * {
   scrollbar-color: color-mix(in oklch, var(--primary) 45%, transparent) transparent;
 }
+
+@keyframes border-beam {
+  from {
+    offset-distance: var(--border-beam-from, 0%);
+  }
+  to {
+    offset-distance: var(--border-beam-to, 100%);
+  }
+}
+
+.animate-border-beam {
+  animation: border-beam var(--border-beam-duration, 6s) linear var(--border-beam-delay, 0s) infinite;
+}

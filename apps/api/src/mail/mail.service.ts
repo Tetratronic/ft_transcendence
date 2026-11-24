@@ -33,7 +33,7 @@ export class MailService {
             from: this.configService.getOrThrow<string>('SMTP_FROM'),
             to: email,
             subject: 'Reset your Ring Zero password',
-            text: `Click this link to reset your NULL ISLAND password:\n${url}\n\nThis link expires in one hour and can be used once. If you did not request this, you can ignore this email.`,
+            text: `Open this link to reset your Ring Zero password:\n${url}\n\nThis link expires in 1 hour and works once. If you did not request a reset, ignore this email.`,
         });
     }
 
@@ -41,13 +41,8 @@ export class MailService {
         await this.transporter.sendMail({
             from: this.configService.getOrThrow<string>('SMTP_FROM'),
             to: email,
-            subject: 'Confirm your Ring Zero email',
-            text: `Welcome to Ring Zero!
-
-                Click this link to confirm your email:
-                ${url}
-
-                This link expires in one hour.`,
+            subject: 'Verify your Ring Zero email',
+            text: `Welcome to Ring Zero.\n\nOpen this link to verify your email:\n${url}\n\nThis link expires in 1 hour.`,
         });
     }
 }
