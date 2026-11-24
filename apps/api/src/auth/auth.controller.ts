@@ -14,21 +14,34 @@ import {
   Header,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Request, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import { AuthService, type AuthSession } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { DisableTwoFactorDto, TwoFactorCodeDto } from './dto/two-factor.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
 import type { AccessTokenPayload } from './jwt.strategy';
+import { TwoFactorService } from './two-factor.service';
 import { Throttle } from '@nestjs/throttler';
+
+const CHALLENGE_COOKIE = 'two_factor_challenge';
+const ACCESS_TTL_MS = 15 * 60 * 1000;
+const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+
+type AuthedRequest = Request & { user: AccessTokenPayload };
+type GitHubRequest = Request & {
+  user: { id: string; username: string; twoFactorEnabled?: boolean; bannedAt?: Date | null };
+};
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
+    private readonly twoFactorService: TwoFactorService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -40,11 +53,77 @@ export class AuthController {
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
   @Post('login')
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) response: Response) {
-    const session = await this.authService.login(dto);
+    const result = await this.authService.login(dto);
+    if (result.requiresTwoFactor) {
+      this.clearSessionCookies(response);
+      this.setChallengeCookie(response, result.challengeToken);
+      return { requiresTwoFactor: true, message: 'Two-factor authentication required' };
+    }
+    this.clearChallengeCookie(response);
+    this.setSessionCookies(response, result.session);
+    return { requiresTwoFactor: false, message: 'Login successful' };
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('2fa/verify')
+  async verifyTwoFactor(
+    @Body() dto: TwoFactorCodeDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    let challenge: { userId: string; username: string };
+    try {
+      challenge = await this.authService.verifyTwoFactorChallenge(request.cookies?.[CHALLENGE_COOKIE]);
+    } catch (error) {
+      this.clearChallengeCookie(response);
+      throw error;
+    }
+
+    const username = await this.twoFactorService.verify(challenge.userId, dto.code);
+    const session = await this.authService.createSession(challenge.userId, username);
+    this.clearChallengeCookie(response);
     this.setSessionCookies(response, session);
     return { message: 'Login successful' };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
+  @Get('2fa/status')
+  twoFactorStatus(@Req() request: AuthedRequest) {
+    return this.twoFactorService.getStatus(request.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Header('Cache-Control', 'no-store')
+  @Post('2fa/setup')
+  setupTwoFactor(@Req() request: AuthedRequest) {
+    return this.twoFactorService.setup(request.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('2fa/enable')
+  async enableTwoFactor(@Req() request: AuthedRequest, @Body() dto: TwoFactorCodeDto) {
+    await this.twoFactorService.enable(request.user.sub, dto.code);
+    return { message: 'Two-factor authentication enabled.' };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('2fa/disable')
+  async disableTwoFactor(@Req() request: AuthedRequest, @Body() dto: DisableTwoFactorDto) {
+    await this.twoFactorService.disable(request.user.sub, dto.password, dto.code);
+    return { message: 'Two-factor authentication disabled.' };
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -69,7 +148,7 @@ export class AuthController {
   @Post('reset-password')
   async resetPassword(@Body() dto: ResetPasswordDto, @Res({ passthrough: true }) response: Response) {
     const result = await this.authService.resetPassword(dto);
-    this.clearSessionCookies(response);
+    this.clearAllCookies(response);
     return result;
   }
 
@@ -85,7 +164,7 @@ export class AuthController {
   @Post('logout')
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     await this.authService.logout(request.cookies?.refresh_token);
-    this.clearSessionCookies(response);
+    this.clearAllCookies(response);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -103,13 +182,25 @@ export class AuthController {
 
   @UseGuards(GitHubCallbackGuard)
   @Get('github/callback')
-  async githubCallback(
-    @Req() request: Request & { user: { id: string; username: string } },
-    @Res() response: Response,
-  ) {
+  async githubCallback(@Req() request: GitHubRequest, @Res() response: Response) {
+    const webOrigin = this.configService.getOrThrow<string>('WEB_ORIGIN');
+    response.setHeader('Cache-Control', 'no-store');
+
+    if (request.user.bannedAt) {
+      this.clearAllCookies(response);
+      return response.redirect(`${webOrigin}/login`);
+    }
+    if (request.user.twoFactorEnabled) {
+      const token = await this.authService.createTwoFactorChallenge(request.user.id, request.user.username);
+      this.clearSessionCookies(response);
+      this.setChallengeCookie(response, token);
+      return response.redirect(`${webOrigin}/login?twoFactor=1`);
+    }
+
     const session = await this.authService.createSession(request.user.id, request.user.username);
+    this.clearChallengeCookie(response);
     this.setSessionCookies(response, session);
-    response.redirect(`${this.configService.getOrThrow<string>('WEB_ORIGIN')}/dashboard`);
+    return response.redirect(`${webOrigin}/dashboard`);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -140,32 +231,36 @@ export class AuthController {
     return response.redirect(303, loginUrl.toString());
   }
 
+  private cookieOptions(path: string, maxAge?: number): CookieOptions {
+    return {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path,
+      ...(maxAge !== undefined ? { maxAge } : {}),
+    };
+  }
+
   private setSessionCookies(response: Response, session: AuthSession) {
-    const secure = process.env.NODE_ENV === 'production';
-    response.cookie('access_token', session.accessToken, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      maxAge: 15 * 60 * 1000,
-      path: '/',
-    });
-    response.cookie('refresh_token', session.refreshToken, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-      path: '/auth',
-    });
+    response.cookie('access_token', session.accessToken, this.cookieOptions('/', ACCESS_TTL_MS));
+    response.cookie('refresh_token', session.refreshToken, this.cookieOptions('/auth', REFRESH_TTL_MS));
   }
 
   private clearSessionCookies(response: Response) {
-    const secure = process.env.NODE_ENV === 'production';
-    response.clearCookie('access_token', { httpOnly: true, secure, sameSite: 'lax', path: '/' });
-    response.clearCookie('refresh_token', {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/auth',
-    });
+    response.clearCookie('access_token', this.cookieOptions('/'));
+    response.clearCookie('refresh_token', this.cookieOptions('/auth'));
+  }
+
+  private setChallengeCookie(response: Response, token: string) {
+    response.cookie(CHALLENGE_COOKIE, token, this.cookieOptions('/auth', CHALLENGE_TTL_MS));
+  }
+
+  private clearChallengeCookie(response: Response) {
+    response.clearCookie(CHALLENGE_COOKIE, this.cookieOptions('/auth'));
+  }
+
+  private clearAllCookies(response: Response) {
+    this.clearSessionCookies(response);
+    this.clearChallengeCookie(response);
   }
 }
