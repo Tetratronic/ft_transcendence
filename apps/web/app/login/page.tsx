@@ -5,8 +5,13 @@ import { redirectIfAuthenticated } from "@/lib/auth";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ verified?: string; verification?: string }>;
+  searchParams: Promise<{
+    verified?: string;
+    verification?: string;
+    twoFactor?: string;
+  }>;
 }) {
+  await redirectIfAuthenticated();
   const params = await searchParams;
   const verificationStatus =
     params.verified === "1"
@@ -14,12 +19,13 @@ export default async function LoginPage({
       : params.verification === "invalid"
         ? "invalid"
         : undefined;
-  await redirectIfAuthenticated();
+
   return (
     <GuestOnly>
       <AuthForm
         mode="login"
         verificationStatus={verificationStatus}
+        initialTwoFactor={params.twoFactor === "1"}
         backgroundSrc="/images/login.jpg"
       />
     </GuestOnly>
