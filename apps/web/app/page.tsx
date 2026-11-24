@@ -26,11 +26,6 @@ import { cn } from "@/lib/utils";
 
 const BRAND = "Ring Zero";
 
-const ROUTES = {
-  login: "/login",
-  register: "/register",
-};
-
 type Feature = {
   icon: LucideIcon;
   title: string;
@@ -143,12 +138,12 @@ function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <Link
-            href={ROUTES.login}
+            href="/login"
             className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
             Log in
           </Link>
-          <Link href={ROUTES.register} className={buttonVariants({ size: "sm" })}>
+          <Link href="/register" className={buttonVariants({ size: "sm" })}>
             Sign up
           </Link>
         </div>
@@ -180,9 +175,8 @@ function Hero() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-
           <Link
-            href={ROUTES.register}
+            href="/register"
             className={cn(
               buttonVariants({ size: "lg", variant: "secondary" }),
               "relative bg-card/80 md:bg-card/55 md:backdrop-blur-xl",
@@ -197,7 +191,7 @@ function Hero() {
             />
           </Link>
           <Link
-            href={ROUTES.login}
+            href="/login"
             className={cn(
               buttonVariants({ size: "lg", variant: "outline" }),
               "relative bg-background/30 md:bg-background/5 md:backdrop-blur-xl",
@@ -312,7 +306,7 @@ function FinalCta() {
               Present day. Present time. Start now.
             </p>
           </div>
-          <Link href={ROUTES.register} className={buttonVariants({ size: "lg" })}>
+          <Link href="/register" className={buttonVariants({ size: "lg" })}>
             Get started <ArrowRight className="size-4" />
           </Link>
         </CardContent>
