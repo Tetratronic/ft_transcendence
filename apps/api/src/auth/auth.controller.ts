@@ -1,31 +1,31 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   Req,
   Res,
   UnauthorizedException,
   UseGuards,
-  Body,
-  Query,
-  BadRequestException,
-  Header,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
 import { AuthService, type AuthSession } from './auth.service';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { DisableTwoFactorDto, TwoFactorCodeDto } from './dto/two-factor.dto';
-import { JwtAuthGuard } from './jwt-auth.guard';
 import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
+import { JwtAuthGuard } from './jwt-auth.guard';
 import type { AccessTokenPayload } from './jwt.strategy';
 import { TwoFactorService } from './two-factor.service';
-import { Throttle } from '@nestjs/throttler';
 
 const CHALLENGE_COOKIE = 'two_factor_challenge';
 const ACCESS_TTL_MS = 15 * 60 * 1000;
@@ -47,8 +47,8 @@ export class AuthController {
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('register')
-  async register(@Body() dto: RegisterDto) {
-     return this.authService.register(dto);
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -169,8 +169,7 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  async me(@Req() request: Request & { user: AccessTokenPayload }) {
-
+  async me(@Req() request: AuthedRequest) {
     const user = await this.authService.getCurrentUser(request.user.sub);
     if (!user) throw new UnauthorizedException();
     return user;
@@ -206,28 +205,19 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Get('verify-email')
   async verifyEmail(@Query('token') token: unknown, @Res() response: Response) {
-    const loginUrl = new URL(
-      "/login",
-      this.configService.getOrThrow<string>("FRONTEND_URL"),
-    );
-
-    response.setHeader("Cache-Control", "no-store");
+    const loginUrl = new URL('/login', this.configService.getOrThrow<string>('FRONTEND_URL'));
+    response.setHeader('Cache-Control', 'no-store');
 
     try {
-      if (typeof token !== "string" || token.length !== 64) {
-        throw new BadRequestException("Invalid token");
+      if (typeof token !== 'string' || token.length !== 64) {
+        throw new BadRequestException('Invalid token');
       }
-
       await this.authService.verifyEmail(token);
-
-      loginUrl.searchParams.set("verified", "1");
+      loginUrl.searchParams.set('verified', '1');
     } catch (error) {
-      if (!(error instanceof BadRequestException)) {
-        throw error;
-      }
-
-    loginUrl.searchParams.set("verification", "invalid");
-  }
+      if (!(error instanceof BadRequestException)) throw error;
+      loginUrl.searchParams.set('verification', 'invalid');
+    }
     return response.redirect(303, loginUrl.toString());
   }
 
