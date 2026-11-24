@@ -13,6 +13,16 @@ function apiUrl(path: string): string {
   ).href;
 }
 
+/** Extract a readable message from an API JSON error response. */
+export function extractApiMessage(body: unknown, fallback: string): string {
+  if (typeof body === "object" && body !== null && "message" in body) {
+    const { message } = body;
+    if (Array.isArray(message) && message.length > 0) return String(message[0]);
+    if (typeof message === "string" && message.length > 0) return message;
+  }
+  return fallback;
+}
+
 function refreshSession(requestVersion: number): Promise<boolean> {
   // A late 401 may belong to a request sent before the last refresh finished.
   if (refreshAttempt && (refreshing || requestVersion !== refreshVersion)) {
@@ -49,7 +59,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   // Clone before fetch consumes the body, including JSON and file uploads.
   const retry = request.clone();
   const response = await fetch(request);
-  const isAuthAction = /^\/auth\/(login|register|logout|refresh)\/?$/.test(path.split("?")[0]);
+  const isAuthAction = /^\/auth\/(login|register|logout|refresh|2fa\/verify)\/?$/.test(path.split("?")[0]);
   if (response.status !== 401 || isAuthAction || loggingOut) return response;
 
   request.signal.throwIfAborted();
