@@ -28,7 +28,7 @@ export function useProfileForm() {
   const dirty = JSON.stringify(form) !== JSON.stringify(initial) // unsaved changes?
   const errors = useMemo(() => validate(form), [form])
   const errorCount = Object.keys(errors).length
-  console.log(errorCount, "error count ");
+  
   const hasErrors = errorCount > 0
 
   /* ---------- Editing ---------- */

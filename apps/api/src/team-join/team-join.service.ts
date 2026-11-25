@@ -43,43 +43,70 @@ export class TeamJoinService {
   async create(teamIdOrSlug: string, userId: string) {
     const EXPIRE_DAYS = 9;
     const DAY_MS = 24 * 60 * 60 * 1000;
-  
+
     const team = await this.resolveTeam(teamIdOrSlug);
     const teamId = team.id;
-    // One-team rule (delete these 3 lines if users may join several teams)
-    if (!team.status)
-        throw new ConflictException("This team is closed and not accepting join requests ");
-    const inTeam = await this.prisma.teamMember.findFirst({ where: { User_id: userId } });
-  
-    if (inTeam?.team_id == team.id) throw new ConflictException('You are already in a team');
 
-    const existing = await this.prisma.teamJoin.findUnique({
-      where: { teamId_senderId: { teamId, senderId: userId } },
-    });
-    if (existing?.status === RequestType.PENDING) {
-      throw new ConflictException('Request already sent');
+    if (!team.status) {
+      throw new ConflictException('This team is closed and not accepting join requests');
     }
 
+    const inTeam = await this.prisma.teamMember.findUnique({
+      where: { User_id_team_id: { User_id: userId, team_id: teamId } },
+    });
+    if (inTeam) throw new ConflictException('You are already in this team');
+
+    const now = new Date();
+    const expireDate = new Date(now.getTime() + DAY_MS * EXPIRE_DAYS);
+    const select = {
+      id: true,
+      status: true,
+      createdAt: true,
+      expireDate: true,
+      team: { select: { id: true, name: true } },
+      sender: { select: { id: true, username: true } },
+    };
+
     try {
-      return await this.prisma.teamJoin.upsert({
-        where: { teamId_senderId: { teamId, senderId: userId } },
-        update: { status: RequestType.PENDING, createdAt: new Date() },
-        create: { teamId, senderId: userId, expireDate: new Date(Date.now() + DAY_MS * EXPIRE_DAYS) }, 
-        select: {
-          id: true,
-          status: true,
-          createdAt: true,
-          team: { select: { id: true, name: true } },        // check the real column name on Teams
-          sender: { select: { id: true, username: true } },
+      const [renewed] = await this.prisma.teamJoin.updateManyAndReturn({
+        where: {
+          teamId,
+          senderId: userId,
+          OR: [{ status: { not: RequestType.PENDING } }, { expireDate: { lte: now } }],
         },
+        data: { status: RequestType.PENDING, createdAt: now, expireDate },
+        select,
+      });
+
+      if (renewed) return renewed;
+
+      return await this.prisma.teamJoin.create({
+        data: { teamId, senderId: userId, expireDate },
+        select,
       });
     } catch (e) {
-      // two simultaneous clicks: the unique constraint catches the second one
+      // already has an active PENDING request, or two simultaneous clicks hit @@unique([teamId, senderId])
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new ConflictException('Request already sent');
       }
       throw e;
     }
+  }
+
+  // ---------- Current user's own request status ----------
+  async getMyRequest(teamIdOrSlug: string, userId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const request = await this.prisma.teamJoin.findUnique({
+      where: { teamId_senderId: { teamId: team.id, senderId: userId } },
+      select: { id: true, status: true, createdAt: true, expireDate: true },
+    });
+
+    if (!request) return null;
+
+    return {
+      ...request,
+      expired: request.expireDate.getTime() <= Date.now(),
+    };
   }
 
   // ---------- Admin lists requests ----------
@@ -118,8 +145,10 @@ export class TeamJoinService {
         throw new ConflictException('this request is expired')
       }
 
-      const inTeam = await tx.teamMember.findFirst({ where: { User_id: request.senderId } });
-      if (inTeam) throw new ConflictException('This user is already in a team');
+      const inTeam = await tx.teamMember.findUnique({
+        where: { User_id_team_id: { User_id: request.senderId, team_id: teamId } },
+      });
+      if (inTeam) throw new ConflictException('This user is already in this team');
 
       const { count } = await tx.teamJoin.updateMany({
         where: { id: requestId, status: RequestType.PENDING },
