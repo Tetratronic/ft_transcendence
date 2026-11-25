@@ -1,11 +1,7 @@
 import Link from "next/link";
 import { Terminal } from "lucide-react";
 
-export function BrandMark({
-  compact = false,
-}: {
-  compact?: boolean;
-}) {
+export function BrandMark() {
   return (
     <Link
       href="/"
@@ -19,17 +15,14 @@ export function BrandMark({
         <Terminal className="size-6" />
       </span>
 
-      {!compact && (
-        <span className="flex flex-col">
-          <span className="text-lg leading-tight font-bold tracking-tight">
-            Ring Zero<span className="text-primary">.</span>
-          </span>
-          <span className="mt-1 text-xs font-medium tracking-wide text-muted-foreground">
-            Security community
-          </span>
+      <span className="flex flex-col">
+        <span className="text-lg leading-tight font-bold tracking-tight">
+          Ring Zero<span className="text-primary">.</span>
         </span>
-      )}
+        <span className="mt-1 text-xs font-medium tracking-wide text-muted-foreground">
+          Security community
+        </span>
+      </span>
     </Link>
   );
 }
-

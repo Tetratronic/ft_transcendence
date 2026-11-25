@@ -14,7 +14,6 @@ export const PERMISSIONS = [
   "users.ban",
   "users.role.assign",
   "users.sessions.revoke",
-  "audit.read",
   "content.moderate",
   "teams.manage",
   "teams.delete",
@@ -33,7 +32,6 @@ export const permissionLabels: Record<Permission, string> = {
   "users.ban": "Ban Users",
   "users.role.assign": "Assign User Roles",
   "users.sessions.revoke": "Revoke User Sessions",
-  "audit.read": "View Audit Logs",
   "content.moderate": "Moderate Content",
   "teams.manage": "Manage Teams",
   "teams.delete": "Delete Teams",
@@ -54,7 +52,6 @@ export function canManageRole(
     USER: 0,
     MODERATOR: 1,
     ADMIN: 2,
-    SUPERADMIN: 3,
   };
 
   return rank[actor] > rank[target];

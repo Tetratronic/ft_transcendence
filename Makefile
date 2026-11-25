@@ -13,8 +13,9 @@ POSTGRES_PORT     ?= 5432
 export DATABASE_URL        ?= postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?schema=public
 # These are development-only defaults; Compose requires real secrets.
 export NODE_ENV             := development
-export JWT_ACCESS_SECRET    := $(or $(JWT_ACCESS_SECRET),dev-access-secret)
-export JWT_REFRESH_SECRET   := $(or $(JWT_REFRESH_SECRET),dev-refresh-secret)
+export JWT_ACCESS_SECRET         := $(or $(JWT_ACCESS_SECRET),dev-access-secret)
+export JWT_REFRESH_SECRET        := $(or $(JWT_REFRESH_SECRET),dev-refresh-secret)
+export TWO_FACTOR_ENCRYPTION_KEY := $(or $(TWO_FACTOR_ENCRYPTION_KEY),AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=)
 export GITHUB_CLIENT_ID     := $(or $(GITHUB_CLIENT_ID),local)
 export GITHUB_CLIENT_SECRET := $(or $(GITHUB_CLIENT_SECRET),local)
 export GITHUB_CALLBACK_URL  := http://localhost:3001/auth/github/callback

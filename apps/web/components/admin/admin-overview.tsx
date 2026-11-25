@@ -3,31 +3,20 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  ClipboardList,
-  KeyRound,
-  RefreshCw,
-  ShieldCheck,
-  Users,
-  UsersRound,
-} from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { ApiError } from "@/lib/posts-api";
 import { getAdminStats, type AdminStats as Stats } from "@/lib/admin-api";
-import { hasPermission, roleLabels } from "@/lib/admin-permissions";
-import type { AdminSession } from "@/lib/admin-session";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  hasPermission,
+  roleLabels,
+} from "@/lib/admin-permissions";
+import type { AdminSession } from "@/lib/admin-session";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { AdminStats } from "./admin-stats";
+import { AdminPageHeader, AdminSectionHeader } from "./admin-headers";
 
 const shortcuts = [
   {
@@ -35,28 +24,18 @@ const shortcuts = [
     label: "Manage users",
     description: "View accounts, roles, bans, and access.",
     permission: "users.read",
-    icon: Users,
   },
   {
     href: "/team",
     label: "Manage teams",
     description: "Open any team to edit or delete it.",
     permission: "teams.manage",
-    icon: UsersRound,
   },
   {
     href: "/admin/roles",
     label: "Roles and permissions",
     description: "See what every role can do and who you can promote.",
     permission: "users.role.assign",
-    icon: KeyRound,
-  },
-  {
-    href: "/admin/audit",
-    label: "Audit log",
-    description: "Review every administrative action.",
-    permission: "audit.read",
-    icon: ClipboardList,
   },
 ] as const;
 
@@ -64,9 +43,7 @@ const roleCopy: Record<string, string> = {
   MODERATOR:
     "Review the community, find members, and restrict abusive accounts.",
   ADMIN:
-    "Manage members, roles below your level, sessions, and account access.",
-  SUPERADMIN:
-    "Full control over people, roles, permissions, and the audit trail.",
+    "Manage members, roles, sessions, and account access.",
 };
 
 export function AdminOverview({ actor }: { actor: AdminSession }) {
@@ -106,34 +83,31 @@ export function AdminOverview({ actor }: { actor: AdminSession }) {
   );
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col items-start gap-3">
-          <Badge variant="secondary">{roleLabels[actor.role]} workspace</Badge>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Community overview
-          </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            {roleCopy[actor.role] ??
-              "Manage people, permissions, and community access."}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          disabled={loading}
-          onClick={() => {
-            setLoading(true);
-            setRefreshCount((count) => count + 1);
-          }}
-        >
-          {loading ? (
-            <Spinner data-icon="inline-start" />
-          ) : (
-            <RefreshCw data-icon="inline-start" aria-hidden="true" />
-          )}
-          Refresh
-        </Button>
-      </div>
+    <div className="flex flex-col gap-10">
+      <AdminPageHeader
+        title="Community overview"
+        description={
+          roleCopy[actor.role] ??
+          "Manage people, permissions, and community access."
+        }
+        actions={
+          <Button
+            variant="outline"
+            disabled={loading}
+            onClick={() => {
+              setLoading(true);
+              setRefreshCount((count) => count + 1);
+            }}
+          >
+            {loading ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCw data-icon="inline-start" aria-hidden="true" />
+            )}
+            Refresh
+          </Button>
+        }
+      />
 
       {error && (
         <Alert variant="destructive">
@@ -144,52 +118,99 @@ export function AdminOverview({ actor }: { actor: AdminSession }) {
       <AdminStats stats={stats} />
 
       <section aria-labelledby="shortcuts-title" className="flex flex-col gap-4">
-        <h2 id="shortcuts-title" className="text-xl font-semibold tracking-tight">
-          Your workspace
-        </h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleShortcuts.map(({ href, label, description, icon: Icon }) => (
-            <Card key={href} size="sm">
-              <CardHeader>
-                <CardTitle>{label}</CardTitle>
-                <CardDescription>{description}</CardDescription>
-                <div className="mt-2 flex size-9 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
-                  <Icon aria-hidden="true" />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <Button
-                  variant="outline"
-                  render={<Link href={href} />}
-                  nativeButton={false}
-                >
-                  Open
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              </CardContent>
-            </Card>
+        <AdminSectionHeader
+          id="shortcuts-title"
+          title="Workspace"
+          description={`Sections available to ${roleLabels[actor.role]}.`}
+        />
+        <ul className="divide-y divide-border border-b border-border">
+          {visibleShortcuts.map(({ href, label, description }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className={cn(
+                  "group flex flex-col gap-1 py-4",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                )}
+              >
+                <span className="text-sm font-medium group-hover:underline group-hover:underline-offset-4">
+                  {label}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {description}
+                </span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
-
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck aria-hidden="true" />
-            Your permissions
-          </CardTitle>
-          <CardDescription>
-            Actions outside these permissions are rejected by the API.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {actor.permissions.map((permission) => (
-            <Badge key={permission} variant="outline">
-              {permission}
-            </Badge>
-          ))}
-        </CardContent>
-      </Card>
     </div>
+  );
+}
+
+type MetricKey = "users" | "posts" | "staff" | "banned";
+
+const metrics: ReadonlyArray<{
+  key: MetricKey;
+  label: string;
+  detail: string;
+  alert?: boolean;
+}> = [
+  {
+    key: "users",
+    label: "Community members",
+    detail: "All registered accounts",
+  },
+  {
+    key: "posts",
+    label: "Published posts",
+    detail: "Conversations in the community",
+  },
+  {
+    key: "staff",
+    label: "Staff members",
+    detail: "Moderators and administrators",
+  },
+  {
+    key: "banned",
+    label: "Banned accounts",
+    detail: "Access currently restricted",
+    alert: true,
+  },
+];
+
+function AdminStats({ stats }: { stats: Stats | null }) {
+  return (
+    <section aria-label="Community statistics">
+      <dl className="grid grid-cols-2 gap-px border-t border-border bg-border xl:grid-cols-4">
+        {metrics.map(({ key, label, detail, alert }) => {
+          const value = stats?.[key];
+          const highlight = alert && typeof value === "number" && value > 0;
+          return (
+            <div
+              key={key}
+              className="flex flex-col gap-1 bg-background py-5 pr-5"
+            >
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="flex flex-col gap-1">
+                {stats ? (
+                  <span
+                    className={cn(
+                      "text-3xl font-semibold tabular-nums sm:text-4xl",
+                      highlight && "text-destructive",
+                    )}
+                  >
+                    {stats[key].toLocaleString()}
+                  </span>
+                ) : (
+                  <Skeleton className="h-9 w-20" />
+                )}
+                <span className="text-xs text-muted-foreground">{detail}</span>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
   );
 }

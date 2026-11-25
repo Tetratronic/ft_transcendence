@@ -2,8 +2,9 @@ import { Globe } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { IMAGE_BASE } from "../_lib/team-api"
+
 import type { Team } from "../settings/_lib/types"
+import { API_URL } from "@/lib/api"
 
 // Top box: logo, name, tagline, country flag and categories
 export default function TeamHeader({ team }: { team: Team }) {
@@ -14,7 +15,7 @@ export default function TeamHeader({ team }: { team: Team }) {
         <div className="flex items-center gap-4">
           <Avatar className="h-14 w-14">
             
-            {team.imageUrl && <AvatarImage src={`${IMAGE_BASE}${team.imageUrl}`} alt={team.name} />}
+            {team.imageUrl && <AvatarImage src={`${API_URL}/avatar/${team.imageUrl}`} alt={team.name} />}
             <AvatarFallback>{team.name.slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
 

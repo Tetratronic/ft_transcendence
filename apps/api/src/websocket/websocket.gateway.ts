@@ -1,6 +1,13 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import {
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  OnGatewayInit,
+  WebSocketGateway,
+  WebSocketServer,
+} from '@nestjs/websockets';
+import { FriendshipStatus } from '@prisma/client';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 import type { AccessTokenPayload } from '../auth/jwt.strategy';
 import { PrismaService } from '../prisma/prisma.service';
@@ -14,8 +21,9 @@ export type AuthenticatedSocket = Socket<
 >;
 
 @WebSocketGateway(websocketOptions)
-export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
+export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() private server!: Server;
+  private readonly connectionsByUserId = new Map<string, Set<string>>();
 
   constructor(
     private readonly jwtService: JwtService,
@@ -31,8 +39,36 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
     });
   }
 
-  handleConnection(client: AuthenticatedSocket) {
-    return client.join(`user:${client.data.userId}`);
+  async handleConnection(client: AuthenticatedSocket) {
+    const userConnections = this.connectionsByUserId.get(client.data.userId) ?? new Set<string>();
+    const wasOnline = userConnections.size > 0;
+    userConnections.add(client.id);
+    this.connectionsByUserId.set(client.data.userId, userConnections);
+
+    await client.join(`user:${client.data.userId}`);
+
+    if (!wasOnline && this.isUserOnline(client.data.userId)) {
+      await this.broadcastPresence(client.data.userId, true);
+    }
+  }
+
+  async handleDisconnect(client: AuthenticatedSocket) {
+    const userConnections = this.connectionsByUserId.get(client.data.userId);
+    if (!userConnections) {
+      return;
+    }
+
+    userConnections.delete(client.id);
+    if (userConnections.size > 0) {
+      return;
+    }
+
+    this.connectionsByUserId.delete(client.data.userId);
+    await this.broadcastPresence(client.data.userId, false);
+  }
+
+  isUserOnline(userId: string): boolean {
+    return (this.connectionsByUserId.get(userId)?.size ?? 0) > 0;
   }
 
   notifyUser(userId: string, href?: string) {
@@ -41,6 +77,28 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
 
   emitToRoom(room: string, event: string, payload: unknown) {
     this.server.to(room).emit(event, payload);
+  }
+
+  private async broadcastPresence(userId: string, isOnline: boolean) {
+    const friendships = await this.prisma.friendship.findMany({
+      where: {
+        status: FriendshipStatus.ACCEPTED,
+        OR: [{ requesterId: userId }, { addresseeId: userId }],
+      },
+      select: { requesterId: true, addresseeId: true },
+    });
+
+    // A reconnect can race the database lookup triggered by the prior disconnect.
+    if (this.isUserOnline(userId) !== isOnline) {
+      return;
+    }
+
+    for (const friendship of friendships) {
+      const friendId = friendship.requesterId === userId
+        ? friendship.addresseeId
+        : friendship.requesterId;
+      this.server.to(`user:${friendId}`).emit('friends.presence.changed', { userId, isOnline });
+    }
   }
 
   private async authenticate(client: Socket) {
@@ -53,7 +111,11 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
       secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
     });
 
-    if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+    if (
+      typeof payload.sub !== 'string' ||
+      payload.sub.length === 0 ||
+      payload.scope !== undefined
+    ) {
       throw new Error('Invalid access token payload');
     }
 

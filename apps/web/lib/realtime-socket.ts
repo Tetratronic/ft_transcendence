@@ -4,6 +4,7 @@ import type { ChatMessage, ChatReadState } from "@/lib/chat-api";
 
 export type ServerEvents = {
   "notifications.changed": (href?: string) => void;
+  "friends.presence.changed": (payload: { userId: string; isOnline: boolean }) => void;
   "chat.connected": (payload: { userId: string }) => void;
   "conversation.joined": (payload: { conversationId: string }) => void;
   "conversation.left": (payload: { conversationId: string }) => void;
