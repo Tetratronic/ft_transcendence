@@ -27,7 +27,7 @@ export function CategoryTabs({ value, onChange, className }: CategoryTabsProps) 
       role="tablist"
       aria-label="Feed categories"
       className={cn(
-        "sticky top-16 z-20 flex h-[53px] shrink-0 border-b border-post-border bg-post-bg/95 md:bg-post-bg/85 md:backdrop-blur-sm",
+        "sticky top-16 z-20 flex h-14 border-b border-gray-800 bg-gray-950",
         className,
       )}
     >
@@ -41,20 +41,11 @@ export function CategoryTabs({ value, onChange, className }: CategoryTabsProps) 
             aria-selected={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "flex flex-1 items-center justify-center text-[15px] text-post-dim transition-colors hover:bg-post-hover",
-              active && "font-bold text-post-text",
+              "flex flex-1 items-center justify-center border-b-2 border-transparent text-base text-gray-400 hover:bg-gray-900",
+              active && "border-red-500 font-bold text-white",
             )}
           >
-            <span className="relative flex h-full items-center px-2">
-              {tab.label}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute inset-x-0 bottom-0 h-1 rounded-full bg-post-blue",
-                  active ? "opacity-100" : "opacity-0",
-                )}
-              />
-            </span>
+            {tab.label}
           </button>
         );
       })}

@@ -34,9 +34,10 @@ type Page = { items: TeamPost[]; page: number; total: number; totalPages: number
 type Props = {
   teamId: string;
   viewerRole: ViewerRole; // "admin" (owner/admin) | "member" | "visitor"
+  refreshKey?: number; // bump this to reload the list after creating a post
 };
 
-export default function TeamPosts({ teamId, viewerRole }: Props) {
+export default function TeamPosts({ teamId, viewerRole, refreshKey = 0 }: Props) {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [page, setPage] = useState(1);
@@ -69,10 +70,10 @@ export default function TeamPosts({ teamId, viewerRole }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [teamId, page]);
+  }, [teamId, page, refreshKey]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setPage(1); }, [teamId]);
+  useEffect(() => { setPage(1); }, [teamId, refreshKey]);
 
   async function handleDelete(postId: string, authorId: string) {
     if (!canManage) return;
