@@ -144,41 +144,41 @@ export default function PostDetailPage() {
     : null;
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
-      <div className="sticky top-16 z-20 flex h-[53px] items-center gap-4 border-b border-post-border bg-post-bg/95 md:bg-post-bg/85 px-4 md:backdrop-blur-sm">
+    <div className="min-h-screen w-full bg-gray-950 text-white">
+      <div className="sticky top-16 z-20 flex h-14 items-center gap-4 border-b border-gray-800 bg-gray-950 px-4">
         <button
           type="button"
           onClick={() => router.back()}
           aria-label="Back"
-          className="grid size-9 place-items-center rounded-full text-post-text transition-colors hover:bg-post-hover"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-gray-800"
         >
-          <ArrowLeft className="size-5" aria-hidden="true" />
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
-        <h1 className="text-xl font-bold text-post-text">Post</h1>
+        <h1 className="text-xl font-bold text-white">Post</h1>
         <div className="flex-1" />
       </div>
 
       <div className="p-4">
         {loading ? (
-          <div className="h-64 animate-pulse rounded-3xl bg-post-card" />
+          <div className="h-64 rounded-xl bg-gray-900" />
         ) : notFound ? (
           <div className="flex flex-col items-center gap-3 p-10 text-center">
-            <p className="text-sm text-post-dim">This post doesn&apos;t exist.</p>
+            <p className="text-sm text-gray-400">This post doesn&apos;t exist.</p>
             <button
               type="button"
               onClick={() => router.push("/dashboard")}
-              className="rounded-full bg-post-blue px-4 py-1.5 text-sm font-bold text-post-white"
+              className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
             >
               Back to feed
             </button>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center gap-3 p-10 text-center">
-            <p className="text-sm text-post-dim">{error}</p>
+            <p className="text-sm text-gray-400">{error}</p>
             <button
               type="button"
               onClick={() => setAttempt((value) => value + 1)}
-              className="rounded-full bg-post-blue px-4 py-1.5 text-sm font-bold text-post-white"
+              className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
             >
               Retry
             </button>
@@ -254,8 +254,8 @@ export default function PostDetailPage() {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed left-1/2 top-[8.5rem] z-50 -translate-x-1/2 rounded-full bg-post-blue px-4 py-2 text-sm font-bold text-post-white shadow-lg transition-all duration-300 ${
-          copied ? "translate-y-0 opacity-100" : "-translate-y-4 opacity-0"
+        className={`fixed bottom-4 right-4 z-50 rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white ${
+          copied ? "block" : "hidden"
         }`}
       >
         Link copied!
