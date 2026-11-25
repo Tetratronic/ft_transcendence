@@ -38,9 +38,7 @@ export function AppShell({ children }: AppShellProps) {
   const closeNav = useCallback(() => setNavOpen(false), []);
 
   return (
-    <div className="dark app-theme relative isolate min-h-dvh bg-background font-sans text-foreground">
-      <div aria-hidden="true" className="app-backdrop pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh" />
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-40 h-px bg-linear-to-r from-transparent via-primary/80 to-transparent" />
+    <div className="dark app-theme relative isolate min-h-screen bg-gray-950 font-sans text-white">
       <a
         href="#app-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
@@ -54,7 +52,7 @@ export function AppShell({ children }: AppShellProps) {
         </aside>
 
         <Sheet open={navOpen} onOpenChange={setNavOpen}>
-          <SheetContent side="left" className="dark app-theme w-72! max-w-[calc(100vw-1rem)] border-r-border/70 bg-background p-0">
+          <SheetContent side="left" className="dark app-theme w-72 max-w-full border-r border-gray-800 bg-gray-950 p-0">
             <SheetHeader className="sr-only">
               <SheetTitle>Navigation</SheetTitle>
               <SheetDescription>Find your feed, CTFs, teams, and profile.</SheetDescription>
@@ -66,9 +64,9 @@ export function AppShell({ children }: AppShellProps) {
         <div
           id="app-content"
           tabIndex={-1}
-          className="flex min-w-0 flex-col border-x border-border/70 bg-background/60 outline-none"
+          className="flex min-w-0 flex-col border-x border-gray-800 bg-gray-950 outline-none"
         >
-          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/70 bg-background/95 px-4 sm:px-6 md:bg-background/80 md:backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-gray-800 bg-gray-950 px-4 sm:px-6">
             <Button
               variant="ghost"
               size="icon-sm"
@@ -79,7 +77,7 @@ export function AppShell({ children }: AppShellProps) {
               <PanelLeft aria-hidden="true" />
             </Button>
             <div className="min-w-0 flex-1">
-              <h1 className="truncate font-display text-lg font-bold tracking-tight">{pageTitle}</h1>
+              <h1 className="truncate text-lg font-bold text-white">{pageTitle}</h1>
             </div>
             <NotificationBell />
             <Button
@@ -100,7 +98,7 @@ export function AppShell({ children }: AppShellProps) {
         </aside>
 
         <Sheet open={exploreOpen} onOpenChange={setExploreOpen}>
-          <SheetContent className="dark app-theme w-96! max-w-[calc(100vw-1rem)] overflow-y-auto border-l-border/70 bg-background/95">
+          <SheetContent className="dark app-theme w-96 max-w-full overflow-y-auto border-l border-gray-800 bg-gray-950">
             <SheetHeader>
               <SheetTitle className="font-display">Explore the community</SheetTitle>
               <SheetDescription>Your next challenge. Your next crew.</SheetDescription>
