@@ -36,8 +36,8 @@ export function GuestOnly({ children }: { children: ReactNode }) {
 
   if (!isGuest) {
     return (
-      <main className="grid min-h-[100dvh] place-items-center">
-        <p role="status" className="text-fg-secondary">Checking your session…</p>
+      <main className="dark grid min-h-dvh place-items-center bg-background text-muted-foreground">
+        <p role="status" className="text-sm">Checking your session…</p>
       </main>
     );
   }

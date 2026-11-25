@@ -60,6 +60,7 @@ test('.env.example documents required secrets and .gitignore excludes .env', asy
     'POSTGRES_PASSWORD',
     'JWT_ACCESS_SECRET',
     'JWT_REFRESH_SECRET',
+    'TWO_FACTOR_ENCRYPTION_KEY',
     'GITHUB_CLIENT_ID',
     'GITHUB_CLIENT_SECRET',
     'SMTP_HOST',

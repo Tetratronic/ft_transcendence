@@ -1,32 +1,30 @@
-export type GlobalRole = "USER" | "MODERATOR" | "ADMIN" | "SUPERADMIN";
+export type GlobalRole = "USER" | "MODERATOR" | "ADMIN";
 
 const rank: Record<GlobalRole, number> = {
   USER: 0,
   MODERATOR: 1,
   ADMIN: 2,
-  SUPERADMIN: 3,
 };
 export const roleLabels: Record<GlobalRole, string> = {
   USER: "Member",
   MODERATOR: "Moderator",
   ADMIN: "Admin",
-  SUPERADMIN: "Superadmin",
 };
 
 export function canModerateContent(role: unknown): boolean {
-  return role === "MODERATOR" || role === "ADMIN" || role === "SUPERADMIN";
+  return role === "MODERATOR" || role === "ADMIN";
 }
 
 export function canAccessAdmin(role: unknown): boolean {
-  return role === "MODERATOR" || role === "ADMIN" || role === "SUPERADMIN";
+  return role === "MODERATOR" || role === "ADMIN";
 }
 
 export function canManageTeams(role: unknown): boolean {
-  return role === "MODERATOR" || role === "ADMIN" || role === "SUPERADMIN";
+  return role === "MODERATOR" || role === "ADMIN";
 }
 
 export function canDeleteTeams(role: unknown): boolean {
-  return role === "ADMIN" || role === "SUPERADMIN";
+  return role === "ADMIN";
 }
 
 export function canBanUser(

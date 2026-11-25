@@ -225,16 +225,21 @@ export class ChatService {
     );
 
     return {
-      conversations: page.map((participant) => ({
-        conversationId: participant.conversationId,
-        type: participant.conversation.type,
-        title: participant.conversation.title,
-        lastMessageAt: participant.conversation.lastMessageAt,
-        updatedAt: participant.conversation.updatedAt,
-        unreadCount: unreadCounts.get(participant.conversationId) ?? 0,
-        lastMessage: participant.conversation.messages[0] ?? null,
-        participant: participant.conversation.participants[0]?.user ?? null,
-      })),
+      conversations: page.map((participant) => {
+        const otherUser = participant.conversation.participants[0]?.user;
+        return {
+          conversationId: participant.conversationId,
+          type: participant.conversation.type,
+          title: participant.conversation.title,
+          lastMessageAt: participant.conversation.lastMessageAt,
+          updatedAt: participant.conversation.updatedAt,
+          unreadCount: unreadCounts.get(participant.conversationId) ?? 0,
+          lastMessage: participant.conversation.messages[0] ?? null,
+          participant: otherUser
+            ? { ...otherUser, isOnline: this.sockets.isUserOnline(otherUser.id) }
+            : null,
+        };
+      }),
       nextCursor: hasMore ? page[page.length - 1]?.conversationId ?? null : null,
       hasMore,
     };

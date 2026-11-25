@@ -15,7 +15,6 @@ enum GlobalRole {
   USER
   MODERATOR
   ADMIN
-  SUPERADMIN
 }
 enum ConversationType {
   DIRECT
@@ -42,10 +41,15 @@ model User {
   bannedAt         DateTime?
   banReason        String?
   passwordHash     String?
-  twoFactorEnabled Boolean        @default(false)
-  twoFactorSecret  String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  twoFactorEnabled      Boolean   @default(false)
+  twoFactorSecret       String?
+  twoFactorLastUsedStep Int?
+  twoFactorAttemptCount Int       @default(0)
+  twoFactorAttemptStart DateTime?
+  twoFactorFailures     Int       @default(0)
+  twoFactorLockedUntil  DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
   // profile_id        String  
   JoinReq          TeamJoin[] @relation("sender")
   profile          userProfile?
@@ -422,23 +426,6 @@ model Comment {
   @@index([authorId])
 }
 
-model AdminAuditLog {
-  id             String     @id @default(cuid())
-  actorId        String
-  actorUsername  String
-  actorRole      GlobalRole
-  action         String
-  targetUserId   String?
-  targetUsername String?
-  reason         String?
-  metadata       Json?
-  ipAddress      String?
-  createdAt      DateTime   @default(now())
-
-  @@index([actorId, createdAt])
-  @@index([targetUserId, createdAt])
-  @@index([action, createdAt])
-}
 model Notification {
   id          String   @id @default(cuid())
   recipientId String

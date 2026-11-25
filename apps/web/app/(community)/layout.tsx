@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { RealtimeProvider } from "@/components/realtime-provider";
+import { requireAuthenticated } from "@/lib/auth";
 
-export default function CommunityLayout({ children }: { children: ReactNode }) {
-  return <RealtimeProvider><AppShell>{children}</AppShell></RealtimeProvider>;
+export default async function CommunityLayout({ children }: { children: ReactNode }) {
+  const user = await requireAuthenticated();
+  return (
+    <RealtimeProvider initialUser={user}>
+      <AppShell>{children}</AppShell>
+    </RealtimeProvider>
+  );
 }

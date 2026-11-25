@@ -114,7 +114,18 @@ export function ConversationList({
                 </Avatar>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium">{name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-sm font-medium">{name}</span>
+                      {participant && (
+                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <span
+                            aria-hidden="true"
+                            className={`size-2 rounded-full ${participant.isOnline ? "bg-emerald-500" : "bg-muted-foreground/50"}`}
+                          />
+                          {participant.isOnline ? "Online" : "Offline"}
+                        </span>
+                      )}
+                    </span>
                     <time className="shrink-0 text-[11px] text-muted-foreground">
                       {formatTime(conversation.lastMessageAt)}
                     </time>

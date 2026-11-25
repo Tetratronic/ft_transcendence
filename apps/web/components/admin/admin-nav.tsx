@@ -9,7 +9,6 @@ const items = [
   { href: "/admin", label: "Overview", permission: "admin.access" },
   { href: "/admin/users", label: "Users", permission: "users.read" },
   { href: "/admin/roles", label: "Roles", permission: "users.role.assign" },
-  { href: "/admin/audit", label: "Audit log", permission: "audit.read" },
 ] as const satisfies ReadonlyArray<{
   href: string;
   label: string;
@@ -42,9 +41,11 @@ export function AdminNav({
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative shrink-0 px-3 py-3 text-sm font-medium text-muted-foreground transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              active &&
-                "text-foreground after:bg-primary",
+              "relative shrink-0 px-3 py-3 text-sm font-medium text-muted-foreground",
+              "transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-0.5",
+              "after:bg-transparent hover:text-foreground focus-visible:outline-2",
+              "focus-visible:outline-offset-2 focus-visible:outline-ring",
+              active && "text-foreground after:bg-primary",
             )}
           >
             {item.label}

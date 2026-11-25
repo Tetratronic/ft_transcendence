@@ -14,7 +14,7 @@ import Image from "next/image";
 import { LegalLinks } from "@/components/legal-links";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import {BorderBeam} from "@/components/ui/border-beam";
+import { BorderBeam } from "@/components/ui/border-beam";
 import {
   Card,
   CardContent,
@@ -25,13 +25,6 @@ import {
 import { cn } from "@/lib/utils";
 
 const BRAND = "Ring Zero";
-
-const ROUTES = {
-  login: "/login",
-  register: "/register",
-};
-
-const CATEGORIES = ["web", "pwn", "crypto", "rev", "forensics", "osint"];
 
 type Feature = {
   icon: LucideIcon;
@@ -45,18 +38,18 @@ const FEATURES: Feature[] = [
     icon: FileCode2,
     title: "Writeups & posts",
     description:
-      "Share solves, payloads and notes in posts built for code, not just captions.",
+      "Share your solves, findings and notes, or just general discussions.",
     className: "md:col-span-2",
   },
   {
     icon: Users,
     title: "Teams",
-    description: "Build a squad, set roles and recruit for the next CTF.",
+    description: "Build a cyber team, get ready for the next CTF.",
   },
   {
     icon: MessageSquare,
     title: "Real-time chat",
-    description: "Direct messages with live updates, read receipts and persistent history.",
+    description: "Chat with your friends, teammates and the community in real time.",
   },
   {
     icon: ShieldCheck,
@@ -69,11 +62,11 @@ const FEATURES: Feature[] = [
 
 const STEPS = [
   {
-    title: "Claim your handle",
+    title: "Create an account",
     description: "Sign up with email or GitHub, verify your account and set up your profile.",
   },
   {
-    title: "Find your people",
+    title: "Build your community",
     description: "Connect with friends, join a team or start your own.",
   },
   {
@@ -90,7 +83,7 @@ export default function LandingPage() {
           when the mobile browser toolbar shows or hides. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh transform-gpu">
         <Image
-          src="/images/photo-1649061658110-b239d2cd1a51.avif"
+          src="/images/landing.jpg"
           alt=""
           fill
           priority
@@ -99,6 +92,14 @@ export default function LandingPage() {
         />
         <div className="absolute inset-0 bg-linear-to-b from-background/5 via-background/30 to-background/95" />
       </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 opacity-[0.07] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(0deg, #fff 0px, #fff 1px, transparent 1px, transparent 3px)",
+        }}
+      />
       <SiteHeader />
       <main>
         <Hero />
@@ -137,12 +138,12 @@ function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <Link
-            href={ROUTES.login}
+            href="/login"
             className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
             Log in
           </Link>
-          <Link href={ROUTES.register} className={buttonVariants({ size: "sm" })}>
+          <Link href="/register" className={buttonVariants({ size: "sm" })}>
             Sign up
           </Link>
         </div>
@@ -168,15 +169,14 @@ function Hero() {
             Where hackers <span className="text-primary">share the hunt</span>.
           </h1>
           <p className="max-w-lg text-pretty text-lg text-muted-foreground">
-            Post writeups, form CTF teams and talk shop in real time. A social
-            platform built around the craft of security.
+            Post writeups, form CTF teams and interact in real time.
+            A social platform built around the craft of cybersecurity.
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-
           <Link
-            href={ROUTES.register}
+            href="/register"
             className={cn(
               buttonVariants({ size: "lg", variant: "secondary" }),
               "relative bg-card/80 md:bg-card/55 md:backdrop-blur-xl",
@@ -191,7 +191,7 @@ function Hero() {
             />
           </Link>
           <Link
-            href={ROUTES.login}
+            href="/login"
             className={cn(
               buttonVariants({ size: "lg", variant: "outline" }),
               "relative bg-background/30 md:bg-background/5 md:backdrop-blur-xl",
@@ -201,17 +201,6 @@ function Hero() {
           </Link>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {CATEGORIES.map((category) => (
-            <Badge
-              key={category}
-              variant="secondary"
-              className="font-mono font-normal"
-            >
-              #{category}
-            </Badge>
-          ))}
-        </div>
       </div>
     </section>
   );
@@ -242,9 +231,9 @@ function Features() {
       className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6"
     >
       <SectionHeading
-        eyebrow="// features"
-        title="Everything a security crew needs"
-        description="Built around how security people actually work: solving, sharing and teaming up."
+        eyebrow="// layer_01 · features"
+        title="Everyone is already connected"
+        description="Solve, share and team up. Everything your team needs is on the other side."
       />
 
       <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -277,7 +266,7 @@ function HowItWorks() {
       className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6"
     >
       <SectionHeading
-        eyebrow="// how it works"
+        eyebrow="// layer_02 · how it works"
         title="From signup to first solve"
         description="Three steps, no gatekeeping."
       />
@@ -308,16 +297,16 @@ function FinalCta() {
         <CardContent className="flex flex-col items-start gap-6 p-8 md:flex-row md:items-center md:justify-between md:p-12">
           <div className="space-y-2">
             <p className="font-mono text-sm text-muted-foreground">
-              <span className="text-primary">$</span> ./join --handle you
+              <span className="text-primary">$</span> JOIN #ring-zero
             </p>
             <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Ready to drop in?
+              Ready to jump in?
             </h2>
             <p className="text-muted-foreground">
-              Your next teammate is probably already here.
+              Present day. Present time. Start now.
             </p>
           </div>
-          <Link href={ROUTES.register} className={buttonVariants({ size: "lg" })}>
+          <Link href="/register" className={buttonVariants({ size: "lg" })}>
             Get started <ArrowRight className="size-4" />
           </Link>
         </CardContent>

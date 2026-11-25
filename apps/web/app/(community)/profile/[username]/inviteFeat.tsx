@@ -27,7 +27,7 @@ type FriendRelation =
   | { status: 'error' }
 
 export default function InviteFeat({ targetUserId }: { targetUserId: string | null }) {
-  const { user: currentUser, loading: currentUserLoading } = useCurrentUser()
+  const { user: currentUser } = useCurrentUser()
   const [relationState, setRelationState] = useState<{
     key: string
     relation: FriendRelation
@@ -40,7 +40,7 @@ export default function InviteFeat({ targetUserId }: { targetUserId: string | nu
 
   const isOwnProfile = Boolean(currentUser && targetUserId && currentUser.id === targetUserId)
   const relationKey =
-    !currentUserLoading && currentUser && targetUserId && !isOwnProfile
+    currentUser && targetUserId && !isOwnProfile
       ? `${currentUser.id}:${targetUserId}`
       : null
 
@@ -152,10 +152,7 @@ export default function InviteFeat({ targetUserId }: { targetUserId: string | nu
   }
 
   const showFriendAction =
-    !currentUserLoading &&
-    Boolean(currentUser) &&
-    Boolean(targetUserId) &&
-    !isOwnProfile &&
+    relationKey !== null &&
     (friendRelation.status === 'none' ||
       friendRelation.status === 'friends' ||
       friendRelation.status === 'outgoing' ||

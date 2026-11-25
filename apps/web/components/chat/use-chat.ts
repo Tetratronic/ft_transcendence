@@ -2,10 +2,13 @@
 
 import { withMutationToast } from "@/lib/mutation-notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRealtime } from "@/components/realtime-provider";
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
 import { createDirectConversation, getChatMessages, getChatUnreadSummary, listChatConversations, markChatConversationRead, sendChatMessage, type ChatConversation, type ChatDisplayMessage, type ChatMessage, type ChatReadState, type ChatUnreadSummary } from "@/lib/chat-api";
 import { getErrorMessage, type ConversationListState, type MessageState } from "./chat-utils";
 import { useChatRealtime } from "./use-chat-realtime";
+
+type ChatFriendUser = FriendUser & { isOnline?: boolean };
 
 export function useChat(
   initialConversationState: ConversationListState = "loading",
@@ -19,7 +22,7 @@ export function useChat(
   const [hasMoreConversations, setHasMoreConversations] = useState(false);
   const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const [selectedFriend, setSelectedFriend] = useState<FriendUser | null>(null);
+  const [selectedFriend, setSelectedFriend] = useState<ChatFriendUser | null>(null);
   const [messages, setMessages] = useState<ChatDisplayMessage[]>([]);
   const [messageState, setMessageState] = useState<MessageState>("idle");
   const [messageError, setMessageError] = useState<string | null>(null);
@@ -36,6 +39,7 @@ export function useChat(
     totalUnread: 0,
     conversations: [],
   });
+  const { socket } = useRealtime();
   const seenMessageIds = useRef(new Set<string>());
   const conversationRequestId = useRef(0);
   const olderRequestId = useRef(0);
@@ -271,6 +275,29 @@ export function useChat(
     onConversationRead,
     refreshChat,
   });
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const onPresenceChanged = ({ userId: onlineUserId, isOnline }: { userId: string; isOnline: boolean }) => {
+      setConversations((current) => current.map((conversation) =>
+        conversation.participant?.id === onlineUserId
+          ? {
+              ...conversation,
+              participant: { ...conversation.participant, isOnline },
+            }
+          : conversation,
+      ));
+      setSelectedFriend((current) =>
+        current?.id === onlineUserId ? { ...current, isOnline } : current,
+      );
+    };
+
+    socket.on("friends.presence.changed", onPresenceChanged);
+    return () => {
+      socket.off("friends.presence.changed", onPresenceChanged);
+    };
+  }, [socket]);
 
   useEffect(() => {
     setPeerReadMessageId(null);

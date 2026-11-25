@@ -44,23 +44,55 @@ test('existing like alerts collapse per person and post, preserving read status 
   }
 });
 
-test('deleting a user cascades their TeamJoin requests', async () => {
+test('removing the superadmin role promotes existing superadmins to admin', async () => {
   const db = new PGlite();
   try {
     await db.exec(await migration('20261119232208_init'));
-    await db.exec(await migration('20261123142500_team_join_sender_cascade'));
     await db.exec(`
-      INSERT INTO "User" ("id", "username", "updatedAt") VALUES
-        ('owner', 'owner', now()), ('sender', 'sender', now());
-      INSERT INTO "Teams" ("id", "bio", "category", "name", "slug", "updated", "Owner_id") VALUES
-        ('team-1', 'bio', ARRAY['CTF'], 'Alpha', 'alpha', now(), 'owner');
-      INSERT INTO "TeamJoin" ("id", "expireDate", "teamId", "senderId") VALUES
-        ('join-1', now() + interval '9 days', 'team-1', 'sender');
+      INSERT INTO "User" ("id", "username", "updatedAt", "role") VALUES
+        ('super1', 'super1', now(), 'SUPERADMIN'),
+        ('super2', 'super2', now(), 'SUPERADMIN'),
+        ('admin1', 'admin1', now(), 'ADMIN'),
+        ('user1', 'user1', now(), 'USER');
+    `);
+    await db.exec(await migration('20261123130000_remove_superadmin_role'));
+
+    const { rows } = await db.query('SELECT "id", "role" FROM "User" ORDER BY "id"');
+    assert.deepEqual(rows, [
+      { id: 'admin1', role: 'ADMIN' },
+      { id: 'super1', role: 'ADMIN' },
+      { id: 'super2', role: 'ADMIN' },
+      { id: 'user1', role: 'USER' },
+    ]);
+
+    await assert.rejects(
+      db.exec(`UPDATE "User" SET "role" = 'SUPERADMIN' WHERE "id" = 'user1'`),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('two-factor migration adds replay and lockout columns to User', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(await migration('20261119232208_init'));
+    await db.exec(await migration('20261123190000_two_factor_auth'));
+    await db.exec(`
+      INSERT INTO "User" ("id", "username", "updatedAt") VALUES ('alice', 'alice', now());
     `);
 
-    await db.exec(`DELETE FROM "User" WHERE "id" = 'sender';`);
-    const { rows } = await db.query('SELECT "id" FROM "TeamJoin" WHERE "senderId" = \'sender\'');
-    assert.equal(rows.length, 0);
+    const { rows } = await db.query(
+      'SELECT "twoFactorAttemptCount", "twoFactorFailures", "twoFactorLastUsedStep", "twoFactorLockedUntil" FROM "User" WHERE "id" = \'alice\'',
+    );
+    assert.deepEqual(rows, [
+      {
+        twoFactorAttemptCount: 0,
+        twoFactorFailures: 0,
+        twoFactorLastUsedStep: null,
+        twoFactorLockedUntil: null,
+      },
+    ]);
   } finally {
     await db.close();
   }

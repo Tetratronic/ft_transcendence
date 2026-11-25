@@ -4,12 +4,13 @@ import { Throttle } from '@nestjs/throttler';
 import { assignableRoles, Permission, ROLE_PERMISSIONS } from '../access/permissions';
 import { RequirePermissions } from '../access/permissions.decorator';
 import { AdminUsersService } from './admin-users.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import { DeleteUserDto } from './dto/delete-user.dto';
-import { ListUsersQuery } from './dto/list-users.query';
-import { UpdateBanDto } from './dto/update-ban.dto';
-import { UpdateRoleDto } from './dto/update-role.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import {
+    CreateUserDto,
+    ListUsersQuery,
+    UpdateBanDto,
+    UpdateRoleDto,
+    UpdateUserDto,
+} from './admin-users.dto';
 
 @Controller('admin/users')
 export class AdminUsersController {
@@ -34,7 +35,6 @@ export class AdminUsersController {
     @RequirePermissions(Permission.AdminAccess)
     roles(@Req() req: any) {
         return {
-            role: req.user.role,
             roles: Object.values(GlobalRole),
             assignable: assignableRoles(req.user.role),
             permissions: ROLE_PERMISSIONS,
@@ -52,7 +52,7 @@ export class AdminUsersController {
     @Throttle({ default: { limit: 20, ttl: 60_000 } })
     @RequirePermissions(Permission.UsersCreate)
     create(@Req() req: any, @Body() dto: CreateUserDto) {
-        return this.adminUsersService.create(req.user, dto, req.ip);
+        return this.adminUsersService.create(req.user, dto);
     }
 
     @Patch(':id')
@@ -63,7 +63,7 @@ export class AdminUsersController {
         @Param('id') id: string,
         @Body() dto: UpdateUserDto,
     ) {
-        return this.adminUsersService.update(req.user, id, dto, req.ip);
+        return this.adminUsersService.update(req.user, id, dto);
     }
 
     @Delete(':id')
@@ -72,9 +72,8 @@ export class AdminUsersController {
     remove(
         @Req() req: any,
         @Param('id') id: string,
-        @Body() dto: DeleteUserDto,
     ) {
-        return this.adminUsersService.remove(req.user, id, dto?.reason, req.ip);
+        return this.adminUsersService.remove(req.user, id);
     }
 
     @Patch(':id/role')
@@ -85,7 +84,7 @@ export class AdminUsersController {
         @Param('id') id: string,
         @Body() dto: UpdateRoleDto,
     ) {
-        return this.adminUsersService.updateRole(req.user, id, dto, req.ip);
+        return this.adminUsersService.updateRole(req.user, id, dto);
     }
 
     @Patch(':id/ban')
@@ -96,7 +95,7 @@ export class AdminUsersController {
         @Param('id') id: string,
         @Body() dto: UpdateBanDto,
     ) {
-        return this.adminUsersService.setBan(req.user, id, dto, req.ip);
+        return this.adminUsersService.setBan(req.user, id, dto);
     }
 
     @Post(':id/sessions/revoke')
@@ -104,6 +103,6 @@ export class AdminUsersController {
     @Throttle({ default: { limit: 20, ttl: 60_000 } })
     @RequirePermissions(Permission.UsersSessionsRevoke)
     revokeSessions(@Req() req: any, @Param('id') id: string) {
-        return this.adminUsersService.revokeSessions(req.user, id, req.ip);
+        return this.adminUsersService.revokeSessions(req.user, id);
     }
 }
