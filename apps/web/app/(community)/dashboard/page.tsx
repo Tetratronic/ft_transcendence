@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PenLine } from "lucide-react";
 import { CategoryTabs, type FeedCategory } from "@/components/posts/category-tabs";
-import { Button } from "@/components/ui/button";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -100,7 +99,8 @@ export default function DashboardPage() {
 
   function handleShare(post: Post) {
     const url = `${window.location.origin}/dashboard/posts/${post.id}`;
-    if (navigator.clipboard) void navigator.clipboard.writeText(url);
+    if (navigator.clipboard)
+      navigator.clipboard.writeText(url);
   }
 
   async function handleDelete(post: Post) {
@@ -136,26 +136,24 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
+    <div className="min-h-screen w-full bg-gray-950 text-white">
       <CategoryTabs value={category} onChange={(next) => { setCategory(next); setPage(1) }} />
 
       <div
-        id="compose"
-        className="flex scroll-mt-32 items-center justify-between border-b border-post-border px-4 py-3"
+        className="flex items-center justify-between border-b border-gray-800 px-4 py-3"
       >
-        <h1 className="text-[15px] font-bold text-post-text">Latest posts</h1>
-        <Button
-          size="lg"
+        <h1 className="text-base font-bold text-white">Latest posts</h1>
+        <button
+          type="button"
           onClick={() => setComposerOpen(true)}
-          className="rounded-full bg-post-blue px-4 font-bold text-post-white hover:bg-post-blue/90"
+          className="flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-base font-bold text-white hover:bg-red-700"
         >
-          <PenLine aria-hidden="true" />
           Create post
-        </Button>
+        </button>
       </div>
 
       {(likeError || actionError) && (
-        <p className="border-b border-post-border px-4 py-2 text-sm text-red-500">
+        <p className="border-b border-gray-800 px-4 py-2 text-sm text-red-500">
           {likeError ?? actionError}
         </p>
       )}
@@ -163,25 +161,22 @@ export default function DashboardPage() {
       {loading ? (
         <div className="flex flex-col gap-3 p-4">
           {[0, 1, 2].map((item) => (
-            <div
-              key={item}
-              className="h-44 animate-pulse rounded-3xl bg-post-card"
-            />
+            <div key={item} className="h-44 rounded-xl bg-gray-900" />
           ))}
         </div>
       ) : error ? (
         <div className="flex flex-col items-center gap-3 p-10 text-center">
-          <p className="text-sm text-post-dim">{error}</p>
+          <p className="text-sm text-gray-400">{error}</p>
           <button
             type="button"
             onClick={() => setAttempt((value) => value + 1)}
-            className="rounded-full bg-post-blue px-4 py-1.5 text-sm font-bold text-post-white"
+            className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
           >
             Retry
           </button>
         </div>
       ) : posts.length === 0 ? (
-        <p className="p-10 text-center text-sm text-post-dim">No posts yet.</p>
+        <p className="p-10 text-center text-sm text-gray-400">No posts yet.</p>
       ) : (
         <div className="flex flex-col gap-3 p-4">
           {posts.map((post) => {

@@ -151,20 +151,20 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
     // Dark background: clicking it closes the popup
     <div
       onClick={close}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-post-overlay p-4 pt-20"
+      className="fixed top-0 left-0 z-50 flex h-full w-full items-start justify-center overflow-y-auto bg-black/70 p-4 pt-20"
     >
       {/* The popup itself: clicking inside must not close it */}
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[600px] rounded-2xl bg-post-card p-4 text-post-text shadow-2xl"
+        className="w-full max-w-xl rounded-xl bg-gray-900 p-4 text-white"
       >
         {/* Top bar */}
         <div className="flex items-center justify-between">
-          <button type="button" onClick={close} className="grid size-9 place-items-center rounded-full hover:bg-post-hover">
-            <X className="size-5" />
+          <button type="button" onClick={close} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-gray-800">
+            <X className="h-5 w-5" />
           </button>
-          <span className="text-[15px] font-bold text-post-blue">{editing ? "Edit post" : "Create post "}</span>
+          <span className="text-base font-bold text-red-500">{editing ? "Edit post" : "Create post "}</span>
         </div>
 
         <div className="mt-3 flex gap-3">
@@ -177,7 +177,7 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
               maxLength={50000}
               required
               disabled={submitting}
-              className="mt-2 min-h-32 w-full resize-none bg-transparent text-xl outline-none placeholder:text-post-dim"
+              className="mt-2 min-h-32 w-full resize-none bg-transparent text-xl outline-none placeholder:text-gray-500"
             />
 
             {/* Image preview with a remove button */}
@@ -186,32 +186,32 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
                 <img
                   src={`${API_URL}${imageUrl}`}
                   alt="Selected upload"
-                  className="max-h-80 rounded-2xl border border-post-border object-cover"
+                  className="max-h-80 rounded-xl border border-gray-800 object-cover"
                 />
                 <button
                   type="button"
                   onClick={() => setImageUrl(null)}
-                  className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/70 text-post-white"
+                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black text-white"
                 >
-                  <X className="size-4" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             )}
 
             {/* Category dropdown (locked to "Team" for team posts) */}
             {teamContext ? (
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-post-blue/40 bg-post-blue/10 px-4 py-1 text-sm font-bold text-post-blue">
-                <Globe className="size-4" />
+              <div className="mt-3 flex items-center gap-2 rounded-full border border-red-500 bg-gray-800 px-4 py-1 text-sm font-bold text-red-500">
+                <Globe className="h-4 w-4" />
                 Team
               </div>
             ) : (
-              <div className="relative mt-3 inline-flex items-center">
-                <Globe className="pointer-events-none absolute left-3 size-4 text-post-blue" />
+              <div className="relative mt-3 flex items-center">
+                <Globe className="pointer-events-none absolute left-3 h-4 w-4 text-red-500" />
                 <select
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
                   disabled={categoriesLoading || submitting || categories.length === 0}
-                  className="appearance-none rounded-full border border-post-blue/40 bg-post-blue/10 py-1 pl-9 pr-8 text-sm font-bold text-post-blue outline-none disabled:opacity-50"
+                  className="rounded-full border border-red-500 bg-gray-800 py-1 pl-9 pr-8 text-sm font-bold text-red-500 outline-none disabled:text-gray-500"
                 >
                   <option value="" disabled>
                     {categoriesLoading ? "Loading..." : "Category"}
@@ -222,7 +222,7 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute right-2 size-4 text-post-blue" />
+                <ChevronDown className="pointer-events-none absolute right-2 h-4 w-4 text-red-500" />
               </div>
             )}
 
@@ -240,15 +240,15 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
         {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
 
         {/* Bottom bar: image button and submit button */}
-        <div className="mt-3 flex items-center justify-between border-t border-post-border pt-3">
+        <div className="mt-3 flex items-center justify-between border-t border-gray-800 pt-3">
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
               disabled={uploading || submitting}
-              className="grid size-9 place-items-center rounded-full text-post-blue hover:bg-post-blue/10 disabled:opacity-50"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-red-500 hover:bg-gray-800 disabled:text-gray-500"
             >
-              {uploading ? <LoaderCircle className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
+              {uploading ? <LoaderCircle className="h-5 w-5" /> : <ImagePlus className="h-5 w-5" />}
             </button>
 
             {/* Hidden file input, opened by the image button */}
@@ -265,11 +265,11 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
             type="submit"
             disabled={!canSubmit}
             className={
-              "flex items-center gap-2 rounded-full px-4 py-1.5 text-[15px] font-bold " +
-              (canSubmit ? "bg-post-blue text-post-white" : "cursor-not-allowed bg-post-disabled text-post-dim")
+              "flex items-center gap-2 rounded-full px-4 py-2 text-base font-bold " +
+              (canSubmit ? "bg-red-600 text-white hover:bg-red-700" : "cursor-not-allowed bg-gray-700 text-gray-400")
             }
           >
-            {submitting && <LoaderCircle className="size-4 animate-spin" />}
+            {submitting && <LoaderCircle className="h-4 w-4" />}
             {submitting ? (editing ? "Saving..." : "Posting...") : editing ? "Save" : "Post"}
           </button>
         </div>
