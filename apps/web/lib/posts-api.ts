@@ -66,7 +66,7 @@ export type UploadedImage = { imageUrl: string; size: number };
 
 export type CreatePostInput = {
   content: string;
-  categoryId: string;
+  categoryId?: string;
   imageUrl?: string;
   teamId?: string;
 };

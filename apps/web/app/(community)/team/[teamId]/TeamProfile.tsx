@@ -7,7 +7,8 @@ import { ChevronLeft } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import JoinRequests from "./_components/join-requests"
 import MemberList from "./_components/member-list"
-import PostForm from "./_components/post-form"
+import { CreatePost } from "@/components/ui/create-post"
+import { Button } from "@/components/ui/button"
 import TeamActions from "./_components/team-actions"
 import TeamHeader from "./_components/team-header"
 import TeamInfo from "./_components/team-info"
@@ -28,6 +29,8 @@ export default function TeamProfile({
 }) {
   const router = useRouter()
   const [user, setUser] = useState<CurrentUser | null>(null)
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [postsVersion, setPostsVersion] = useState(0)
 
   // get the logged in user, if not logged in go to login
   useEffect(() => {
@@ -77,7 +80,7 @@ export default function TeamProfile({
 
             {canPost && (
               <TabsContent value="posts">
-                <PostForm teamId={team.id} />
+                <Button onClick={() => setComposerOpen(true)}>Create post</Button>
               </TabsContent>
             )}
            
@@ -99,7 +102,20 @@ export default function TeamProfile({
         </div>
       </div>
       <TeamInfo team={team || null} memberCount={members.length} />
-      {(canPost || canManage) && <TeamPosts teamId={team.id} viewerRole={role} />}
+      {(canPost || canManage) && (
+        <TeamPosts teamId={team.id} viewerRole={role} refreshKey={postsVersion} />
+      )}
+
+      {composerOpen && (
+        <CreatePost
+          teamId={team.id}
+          onClose={() => setComposerOpen(false)}
+          onCreated={() => {
+            setComposerOpen(false)
+            setPostsVersion((v) => v + 1)
+          }}
+        />
+      )}
     </div>
   )
 }

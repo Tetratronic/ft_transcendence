@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer'
-import { IsNotEmpty, IsOptional, IsString, MaxLength, Matches} from "class-validator";
+import { IsNotEmpty, IsOptional, IsString, MaxLength, Matches, ValidateIf} from "class-validator";
 
 export class CreatePostDto {
 
@@ -13,8 +13,9 @@ export class CreatePostDto {
     })
     imageUrl?: string;
 
+    @ValidateIf((o) => !o.teamId)
     @IsString() @IsNotEmpty()
-    categoryId!: string;
+    categoryId?: string;
 
     @IsOptional()
     @IsString()
