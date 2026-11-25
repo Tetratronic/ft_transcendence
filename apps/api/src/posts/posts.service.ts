@@ -15,18 +15,30 @@ export class PostsService{
     constructor(private readonly prisma: PrismaService) {}
 
     async create(userId: string, dto: CreatePostDto) {
-        const category = await this.prisma.category.findUnique({
-            where: { id: dto.categoryId },
-        });
+        let categoryId = dto.categoryId;
+
+        if (dto.teamId) {
+            const teamCategory = await this.prisma.category.findUnique({
+                where: { slug: 'team' },
+            });
+            if (!teamCategory)
+                throw new NotFoundException('Team category not found');
+            categoryId = teamCategory.id;
+        } else {
+            if (!categoryId)
+                throw new BadRequestException('categoryId is required');
+            const category = await this.prisma.category.findUnique({
+                where: { id: categoryId },
+            });
+            if (!category)
+                throw new NotFoundException('Category not found');
+        }
         if(dto.teamId) {
             const membership = await this.prisma.teamMember.findUnique({
                 where: {User_id_team_id: {User_id: userId, team_id: dto.teamId}}
             })
             if (!membership)
                 throw new ForbiddenException('You are not a member of this team')
-        }
-        if (!category){
-            throw new NotFoundException('Category not found');
         }
         if(dto.imageUrl) {
             const filePath = resolveUploadPath(dto.imageUrl)
@@ -43,7 +55,7 @@ export class PostsService{
                 content: dto.content,
                 imageUrl: dto.imageUrl ?? null,
                 authorId: userId,
-                categoryId: dto.categoryId,
+                categoryId: categoryId!,
                 teamId: dto.teamId ?? null,
             },
             include: {
@@ -243,7 +255,7 @@ export class PostsService{
 
         if (dto.content !== undefined)
             data.content = dto.content;
-        if (dto.categoryId !== undefined) {
+        if (dto.categoryId !== undefined && !post.teamId) {
             const category = await this.prisma.category.findUnique({
                 where: {id: dto.categoryId},
                 select: {id: true},

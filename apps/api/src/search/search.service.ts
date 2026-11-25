@@ -133,7 +133,6 @@ export class SearchService {
                         { username: { contains: q, mode: 'insensitive' } },
                         { profile: { is: { name: { contains: q, mode: 'insensitive' } } } },
                         { profile: { is: { lastName: { contains: q, mode: 'insensitive' } } } },
-                        { profile: { is: { headline: { contains: q, mode: 'insensitive' } } } },
                     ],
                 }
                 : {}),
@@ -172,12 +171,7 @@ export class SearchService {
 
         const where: Prisma.TeamsWhereInput = q
             ? {
-                OR: [
-                    { name: { contains: q, mode: 'insensitive' } },
-                    { slug: { contains: q, mode: 'insensitive' } },
-                    { tagline: { contains: q, mode: 'insensitive' } },
-                    { bio: { contains: q, mode: 'insensitive' } },
-                ],
+                name: { contains: q, mode: 'insensitive' },
             }
             : {};
 
