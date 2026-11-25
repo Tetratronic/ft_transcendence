@@ -11,25 +11,8 @@ import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { canModerateContent } from "@/lib/moderation-permissions";
-import {
-  deletePost,
-  getCategories,
-  likePost,
-  relativeTime,
-  unlikePost,
-  type Category,
-  type Post,
-} from "@/lib/posts-api";
-import {
-  searchPosts,
-  searchTeams,
-  searchUsers,
-  type SearchPage,
-  type SearchResponse,
-  type SearchSort,
-  type SearchSource,
-  type TeamSearchResponse,
-  type UserSearchResponse} from "@/lib/search-api";
+import { deletePost, getCategories, likePost, relativeTime, unlikePost, type Category, type Post } from "@/lib/posts-api";
+import { searchPosts, searchTeams, searchUsers, type SearchPage, type SearchResponse,type SearchSort, type SearchSource, type TeamSearchResponse, type UserSearchResponse} from "@/lib/search-api";
 import TeamCard from "../team/components/TeamCard";
 
 const SORTS: { label: string; value: SearchSort }[] = [
@@ -59,6 +42,15 @@ const TAB_LABELS: Record<SearchTab, { one: string; many: string }> = {
   teams: { one: "team", many: "teams" },
 };
 
+type AppliedSearch = {
+  tab: SearchTab;
+  q: string;
+  category: string;
+  source: SearchSource;
+  sort: SearchSort;
+  hasImage: boolean;
+};
+
 export default function SearchPage() {
   const router = useRouter();
   const { user: currentUser } = useCurrentUser();
@@ -66,7 +58,6 @@ export default function SearchPage() {
 
   const [tab, setTab] = useState<SearchTab>("posts");
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [category, setCategory] = useState("");
   const [source, setSource] = useState<SearchSource>("all");
   const [sort, setSort] = useState<SearchSort>("newest");
@@ -77,12 +68,26 @@ export default function SearchPage() {
   const [postResult, setPostResult] = useState<SearchResponse | null>(null);
   const [userResult, setUserResult] = useState<UserSearchResponse | null>(null);
   const [teamResult, setTeamResult] = useState<TeamSearchResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
+
+  const [applied, setApplied] = useState<AppliedSearch | null>(null);
+
+  function applyFilters() {
+    const q = query.trim();
+
+    if (tab !== "posts" && q === "") {
+      setError("Type something to search.");
+      return;
+    }
+
+    setPage(1);
+    setApplied({ tab, q, category, source, sort, hasImage });
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,15 +102,15 @@ export default function SearchPage() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(query.trim());
-      setPage(1);
-    }, 300);
+    if (!applied) {
+      setPostResult(null);
+      setUserResult(null);
+      setTeamResult(null);
+      setLoading(false);
+      setError(null);
+      return;
+    }
 
-    return () => clearTimeout(timer);
-  }, [query]);
-
-  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -114,27 +119,27 @@ export default function SearchPage() {
 
     void (async () => {
       try {
-        if (tab === "posts") {
+        if (applied.tab === "posts") {
           const response = await searchPosts({
-            q: debouncedQuery,
+            q: applied.q,
             page,
-            category,
-            source,
-            sort,
-            hasImage,
+            category: applied.category,
+            source: applied.source,
+            sort: applied.sort,
+            hasImage: applied.hasImage,
             signal: controller.signal,
           });
           if (!controller.signal.aborted) setPostResult(response);
-        } else if (tab === "people") {
+        } else if (applied.tab === "people") {
           const response = await searchUsers({
-            q: debouncedQuery,
+            q: applied.q,
             page,
             signal: controller.signal,
           });
           if (!controller.signal.aborted) setUserResult(response);
         } else {
           const response = await searchTeams({
-            q: debouncedQuery,
+            q: applied.q,
             page,
             signal: controller.signal,
           });
@@ -149,14 +154,13 @@ export default function SearchPage() {
     })();
 
     return () => controller.abort();
-  }, [tab, debouncedQuery, category, source, sort, hasImage, page, attempt]);
+  }, [applied, page, attempt]);
 
   function changeTab(nextTab: SearchTab) {
     if (nextTab === tab) return;
 
     setTab(nextTab);
     setPage(1);
-    setLoading(true);
     setError(null);
     setLikeError(null);
     setActionError(null);
@@ -265,7 +269,13 @@ export default function SearchPage() {
   const teams = teamResult?.data ?? [];
 
   const activeResult: SearchPage<unknown> | null =
-    tab === "posts" ? postResult : tab === "people" ? userResult : teamResult;
+    applied?.tab === tab
+      ? tab === "posts"
+        ? postResult
+        : tab === "people"
+          ? userResult
+          : teamResult
+      : null;
 
   return (
     <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
@@ -284,6 +294,12 @@ export default function SearchPage() {
             autoComplete="off"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                applyFilters();
+              }
+            }}
             className="h-10 w-full rounded-full border border-post-border bg-post-card pl-9 pr-10 text-[15px] text-post-text outline-none placeholder:text-post-dim focus:border-post-blue"
           />
 
@@ -317,13 +333,23 @@ export default function SearchPage() {
           ))}
         </div>
 
+        {tab !== "posts" && (
+          <button
+            type="button"
+            onClick={applyFilters}
+            disabled={query.trim() === ""}
+            className="mt-2 h-9 rounded-full bg-post-blue px-4 text-sm font-bold text-post-white disabled:opacity-50"
+          >
+            Search
+          </button>
+        )}
+
         {tab === "posts" && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <select
               value={category}
               onChange={(event) => {
                 setCategory(event.target.value);
-                setPage(1);
               }}
               aria-label="Category"
               className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
@@ -340,7 +366,6 @@ export default function SearchPage() {
               value={source}
               onChange={(event) => {
                 setSource(event.target.value as SearchSource);
-                setPage(1);
               }}
               aria-label="Source"
               className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
@@ -356,7 +381,6 @@ export default function SearchPage() {
               value={sort}
               onChange={(event) => {
                 setSort(event.target.value as SearchSort);
-                setPage(1);
               }}
               aria-label="Sort by"
               className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
@@ -374,12 +398,19 @@ export default function SearchPage() {
                 checked={hasImage}
                 onChange={(event) => {
                   setHasImage(event.target.checked);
-                  setPage(1);
                 }}
                 className="size-4 accent-post-blue"
               />
               With image
             </label>
+
+            <button
+              type="button"
+              onClick={applyFilters}
+              className="h-9 rounded-full bg-post-blue px-4 text-sm font-bold text-post-white"
+            >
+              Apply filters
+            </button>
           </div>
         )}
       </div>
@@ -403,7 +434,13 @@ export default function SearchPage() {
         </p>
       )}
 
-      {loading ? (
+      {!applied || applied.tab !== tab ? (
+        <p className="p-10 text-center text-sm text-post-dim">
+          {tab === "posts"
+            ? "Choose your filters and press Apply."
+            : `Type to search ${tab} and press Search.`}
+        </p>
+      ) : loading ? (
         <div className="flex flex-col gap-3 p-4">
           {[0, 1, 2].map((item) => (
             <div
@@ -430,8 +467,8 @@ export default function SearchPage() {
       ) : tab === "posts" ? (
         posts.length === 0 ? (
           <p className="p-10 text-center text-sm text-post-dim">
-            {debouncedQuery
-              ? `No posts found for "${debouncedQuery}".`
+            {applied?.q
+              ? `No posts found for "${applied.q}".`
               : "No posts match these filters."}
           </p>
         ) : (
@@ -510,8 +547,8 @@ export default function SearchPage() {
       ) : tab === "people" ? (
         people.length === 0 ? (
           <p className="p-10 text-center text-sm text-post-dim">
-            {debouncedQuery
-              ? `No people found for "${debouncedQuery}".`
+            {applied?.q
+              ? `No people found for "${applied.q}".`
               : "No people found."}
           </p>
         ) : (
@@ -529,8 +566,8 @@ export default function SearchPage() {
         )
       ) : teams.length === 0 ? (
         <p className="p-10 text-center text-sm text-post-dim">
-          {debouncedQuery
-            ? `No teams found for "${debouncedQuery}".`
+          {applied?.q
+            ? `No teams found for "${applied.q}".`
             : "No teams found."}
         </p>
       ) : (
