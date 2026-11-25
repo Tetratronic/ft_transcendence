@@ -572,7 +572,7 @@ export default function SearchPage() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:grid-cols-2">
             {teams.map((team) => (
               <div key={team.id} className="min-w-0 overflow-hidden rounded-xl">
                 <TeamCard
