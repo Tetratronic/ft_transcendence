@@ -1,259 +1,188 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ChevronDown,
-  Globe,
-  ImagePlus,
-  Link2,
-  LoaderCircle,
-  User,
-  X,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ChevronDown, Globe, ImagePlus, LoaderCircle, X } from "lucide-react";
 import { API_URL } from "@/lib/api";
-import {
-  createPost,
-  getCategories,
-  updatePost,
-  uploadPostImage,
-  type Category,
-  type Post,
-} from "@/lib/posts-api";
+import { createPost, getCategories, updatePost, uploadPostImage, type Category, type Post } from "@/lib/posts-api";
 
-// TODO(auth): pass the logged-in user's username/avatar from the auth context.
-// The placeholders below are intentional until the auth owner exposes that data.
 export type CreatePostProps = {
-  className?: string;
   username?: string;
   avatarUrl?: string;
-  /** When present the composer edits this post instead of creating a new one. */
-  post?: Post;
+  teamId?: string; 
+  post?: Post; // if given, we are editing this post
   onClose?: () => void;
   onCreated?: (id: string) => void;
   onUpdated?: (post: Post) => void;
 };
 
+// Order in which categories are shown in the dropdown
 const CATEGORY_ORDER = ["ctf", "news", "learning", "general"];
 
-function categoryRank(slug: string) {
-  const index = CATEGORY_ORDER.indexOf(slug);
-  return index === -1 ? CATEGORY_ORDER.length : index;
-}
-
-export function CreatePost({
-  className,
-  username,
-  avatarUrl,
-  post,
-  onClose,
-  onCreated,
-  onUpdated,
-}: CreatePostProps) {
+export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: CreatePostProps) {
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const editing = Boolean(post);
+  const teamContext = Boolean(teamId || post?.team);
 
+  // Form data
   const [content, setContent] = useState(post?.content ?? "");
   const [categoryId, setCategoryId] = useState(post?.categoryId ?? "");
+  const [imageUrl, setImageUrl] = useState<string | null>(post?.imageUrl ?? null);
+
+  // Categories
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
-  const [categoryAttempt, setCategoryAttempt] = useState(0);
-  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [categoryError, setCategoryError] = useState("");
 
-  const [imageUrl, setImageUrl] = useState<string | null>(post?.imageUrl ?? null);
+  // Status
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const canSubmit = content.trim() !== "" && categoryId !== "" && !submitting && !uploading;
+
+  // Close the popup (use the parent's function if there is one, otherwise go back)
+  function close() {
+    if (onClose) onClose();
+    else router.back();
+  }
+
+  // Load the categories from the API
+  function loadCategories() {
     setCategoriesLoading(true);
-    setCategoryError(null);
+    setCategoryError("");
 
-    getCategories(controller.signal)
+    getCategories()
       .then((data) => {
-        if (controller.signal.aborted) return;
-        setCategories(
-          [...data]
-            .filter((category) => category.slug !== "team")
-            .sort((a, b) => categoryRank(a.slug) - categoryRank(b.slug))
-        );
+        if (teamContext) {
+          const teamCategory = data.find((c) => c.slug === "team");
+          if (!teamCategory) {
+            setCategoryError("Team category is missing. Run the database seed.");
+            setCategoryId("");
+            return;
+          }
+          setCategoryId(teamCategory.id);
+          setCategories([]);
+          return;
+        }
+        const list = data
+          .filter((c) => c.slug !== "team")
+          .sort((a, b) => {
+            const rank = (slug: string) => {
+              const i = CATEGORY_ORDER.indexOf(slug);
+              return i === -1 ? CATEGORY_ORDER.length : i;
+            };
+            return rank(a.slug) - rank(b.slug);
+          });
+        setCategories(list);
       })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setCategoryError(
-          err instanceof Error ? err.message : "Could not load categories.",
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setCategoriesLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [categoryAttempt]);
-
-  const canSubmit =
-    content.trim().length > 0 &&
-    Boolean(categoryId) &&
-    !submitting &&
-    !uploading;
-
-  function handleClose() {
-    if (onClose) {
-      onClose();
-      return;
-    }
-    router.back();
+      .catch(() => setCategoryError("Could not load categories."))
+      .finally(() => setCategoriesLoading(false));
   }
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+    loadCategories();
+  }, []);
+
+  // Lock page scroll while the popup is open, and close it with the Escape key
+  useEffect(() => {
     document.body.style.overflow = "hidden";
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      if (onClose) onClose();
-      else router.back();
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
     }
+    window.addEventListener("keydown", onKeyDown);
 
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose, router]);
 
-  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  // Upload the chosen image and keep its url
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     setUploading(true);
-    setError(null);
+    setError("");
     try {
       const result = await uploadPostImage(file);
       setImageUrl(result.imageUrl);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not upload image.");
-    } finally {
-      setUploading(false);
+    } catch {
+      setError("Could not upload image.");
     }
+    setUploading(false);
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Create the post, or save changes if we are editing
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
     if (!canSubmit) return;
 
     setSubmitting(true);
-    setError(null);
+    setError("");
     try {
       if (post) {
         const updated = await updatePost(post.id, {
           content: content.trim(),
-          categoryId,
           imageUrl,
+          ...(teamContext ? {} : { categoryId }),
         });
         onUpdated?.(updated);
-        return;
-      }
-
-      const created = await createPost({
-        content: content.trim(),
-        categoryId,
-        imageUrl: imageUrl ?? undefined,
-      });
-      if (onCreated) {
-        onCreated(created.id);
       } else {
-        router.push(`/dashboard/posts/${created.id}`);
+        const created = await createPost({
+          content: content.trim(),
+          imageUrl: imageUrl ?? undefined,
+          ...(teamContext ? { teamId } : { categoryId }),
+        });
+        if (onCreated) onCreated(created.id);
+        else router.push(`/dashboard/posts/${created.id}`);
       }
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : post
-            ? "Could not save your changes."
-            : "Could not publish your post.",
-      );
-    } finally {
-      setSubmitting(false);
+    } catch {
+      setError(editing ? "Could not save your changes." : "Could not publish your post.");
     }
-  }
-
-  function handleAddLink() {
-    setContent((value) => (value ? `${value} https://` : "https://"));
+    setSubmitting(false);
   }
 
   return (
+    // Dark background: clicking it closes the popup
     <div
-      onClick={handleClose}
-      className={cn(
-        "fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-post-overlay p-4 pt-20",
-        className,
-      )}
+      onClick={close}
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-post-overlay p-4 pt-20"
     >
+      {/* The popup itself: clicking inside must not close it */}
       <form
         onSubmit={handleSubmit}
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={editing ? "Edit post" : "Create post"}
-        className="relative w-full max-w-[600px] rounded-2xl bg-post-card p-4 text-post-text shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[600px] rounded-2xl bg-post-card p-4 text-post-text shadow-2xl"
       >
+        {/* Top bar */}
         <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            className="grid size-9 place-items-center rounded-full text-post-text transition-colors hover:bg-post-hover"
-          >
-            <X className="size-5" aria-hidden="true" />
+          <button type="button" onClick={close} className="grid size-9 place-items-center rounded-full hover:bg-post-hover">
+            <X className="size-5" />
           </button>
-          <span className="text-[15px] font-bold text-post-blue">
-            {editing ? "Edit post" : "Drafts"}
-          </span>
+          <span className="text-[15px] font-bold text-post-blue">{editing ? "Edit post" : "Create post "}</span>
         </div>
 
         <div className="mt-3 flex gap-3">
-          <div className="size-10 shrink-0">
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatarUrl}
-                alt=""
-                width={40}
-                height={40}
-                className="size-10 rounded-full border border-post-border object-cover"
-              />
-            ) : (
-              <span className="grid size-10 place-items-center rounded-full bg-post-disabled text-post-dim">
-                {username ? (
-                  <span className="text-sm font-bold text-post-text">
-                    {username.slice(0, 2).toUpperCase()}
-                  </span>
-                ) : (
-                  <User className="size-5" aria-hidden="true" />
-                )}
-              </span>
-            )}
-          </div>
-
           <div className="min-w-0 flex-1">
+            {/* Text of the post */}
             <textarea
               value={content}
-              onChange={(event) => setContent(event.target.value)}
+              onChange={(e) => setContent(e.target.value)}
               placeholder="What's happening?"
               maxLength={50000}
               required
               disabled={submitting}
-              className="mt-2 min-h-32 w-full resize-none bg-transparent text-xl leading-7 text-post-text outline-none placeholder:text-post-dim disabled:opacity-60"
+              className="mt-2 min-h-32 w-full resize-none bg-transparent text-xl outline-none placeholder:text-post-dim"
             />
 
+            {/* Image preview with a remove button */}
             {imageUrl && (
               <div className="relative mt-2 w-fit">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`${API_URL}${imageUrl}`}
                   alt="Selected upload"
@@ -262,96 +191,69 @@ export function CreatePost({
                 <button
                   type="button"
                   onClick={() => setImageUrl(null)}
-                  aria-label="Remove image"
-                  className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/70 text-post-white transition-colors hover:bg-black"
+                  className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/70 text-post-white"
                 >
-                  <X className="size-4" aria-hidden="true" />
+                  <X className="size-4" />
                 </button>
               </div>
             )}
 
-            <div className="mt-3">
-              <div className="relative inline-flex items-center">
-                <Globe
-                  className="pointer-events-none absolute left-3 size-4 text-post-blue"
-                  aria-hidden="true"
-                />
+            {/* Category dropdown (locked to "Team" for team posts) */}
+            {teamContext ? (
+              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-post-blue/40 bg-post-blue/10 px-4 py-1 text-sm font-bold text-post-blue">
+                <Globe className="size-4" />
+                Team
+              </div>
+            ) : (
+              <div className="relative mt-3 inline-flex items-center">
+                <Globe className="pointer-events-none absolute left-3 size-4 text-post-blue" />
                 <select
                   value={categoryId}
-                  onChange={(event) => setCategoryId(event.target.value)}
+                  onChange={(e) => setCategoryId(e.target.value)}
                   disabled={categoriesLoading || submitting || categories.length === 0}
-                  aria-label="Category"
                   className="appearance-none rounded-full border border-post-blue/40 bg-post-blue/10 py-1 pl-9 pr-8 text-sm font-bold text-post-blue outline-none disabled:opacity-50"
                 >
                   <option value="" disabled>
                     {categoriesLoading ? "Loading..." : "Category"}
                   </option>
-                  {categories.map((category) => (
-                    <option
-                      key={category.id}
-                      value={category.id}
-                      className="bg-post-card font-normal text-post-text"
-                    >
-                      {category.name}
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
                     </option>
                   ))}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2 size-4 text-post-blue"
-                  aria-hidden="true"
-                />
+                <ChevronDown className="pointer-events-none absolute right-2 size-4 text-post-blue" />
               </div>
+            )}
 
-              {categoryError && (
-                <p role="alert" className="mt-2 text-xs text-red-500">
-                  {categoryError}{" "}
-                  <button
-                    type="button"
-                    onClick={() => setCategoryAttempt((value) => value + 1)}
-                    className="underline"
-                  >
-                    Retry
-                  </button>
-                </p>
-              )}
-            </div>
+            {categoryError && (
+              <p className="mt-2 text-xs text-red-500">
+                {categoryError}{" "}
+                <button type="button" onClick={loadCategories} className="underline">
+                  Retry
+                </button>
+              </p>
+            )}
           </div>
         </div>
 
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-red-500">
-            {error}
-          </p>
-        )}
+        {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
 
+        {/* Bottom bar: image button and submit button */}
         <div className="mt-3 flex items-center justify-between border-t border-post-border pt-3">
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => fileRef.current?.click()}
+              onClick={() => fileInput.current?.click()}
               disabled={uploading || submitting}
-              aria-label="Add image"
-              className="grid size-9 place-items-center rounded-full text-post-blue transition-colors hover:bg-post-blue/10 disabled:opacity-50"
+              className="grid size-9 place-items-center rounded-full text-post-blue hover:bg-post-blue/10 disabled:opacity-50"
             >
-              {uploading ? (
-                <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
-              ) : (
-                <ImagePlus className="size-5" aria-hidden="true" />
-              )}
+              {uploading ? <LoaderCircle className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
             </button>
 
-            <button
-              type="button"
-              onClick={handleAddLink}
-              disabled={submitting}
-              aria-label="Add link"
-              className="grid size-9 place-items-center rounded-full text-post-blue transition-colors hover:bg-post-blue/10 disabled:opacity-50"
-            >
-              <Link2 className="size-5" aria-hidden="true" />
-            </button>
-
+            {/* Hidden file input, opened by the image button */}
             <input
-              ref={fileRef}
+              ref={fileInput}
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
               onChange={handleFile}
@@ -362,23 +264,13 @@ export function CreatePost({
           <button
             type="submit"
             disabled={!canSubmit}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[15px] font-bold transition-colors",
-              canSubmit
-                ? "bg-post-blue text-post-white hover:bg-post-blue/90"
-                : "cursor-not-allowed bg-post-disabled text-post-dim",
-            )}
+            className={
+              "flex items-center gap-2 rounded-full px-4 py-1.5 text-[15px] font-bold " +
+              (canSubmit ? "bg-post-blue text-post-white" : "cursor-not-allowed bg-post-disabled text-post-dim")
+            }
           >
-            {submitting && (
-              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            )}
-            {submitting
-              ? editing
-                ? "Saving..."
-                : "Posting..."
-              : editing
-                ? "Save"
-                : "Post"}
+            {submitting && <LoaderCircle className="size-4 animate-spin" />}
+            {submitting ? (editing ? "Saving..." : "Posting...") : editing ? "Save" : "Post"}
           </button>
         </div>
       </form>
