@@ -14,6 +14,8 @@ export const endpoints = {
   TeamRequests: (teamId: string) => `/team-invite/${teamId}/teamRequests`,
   // GET: all join requests of this team (TeamJoinController.findAll)
   joinRequests: (teamId: string) => `/team/${teamId}/team-join`,
+  // GET: current user's own join request status for this team
+  myJoinRequest: (teamId: string) => `/team/${teamId}/team-join/me`,
   // PATCH: accept one join request
   acceptRequest: (teamId: string, requestId: string) =>
     `/team/${teamId}/team-join/${requestId}/accept`,
@@ -75,6 +77,23 @@ export async function answerJoinRequest(
     : endpoints.rejectRequest(teamId, requestId)
 
   await withMutationToast(request(path, { method: "PATCH" }), accept ? "Join request accepted." : "Join request declined.")
+}
+
+export type MyJoinRequest = {
+  id: string
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELED"
+  createdAt: string
+  expireDate: string
+  expired: boolean
+}
+
+export async function getMyJoinRequest(
+  teamId: string,
+  signal?: AbortSignal
+): Promise<MyJoinRequest | null> {
+  const response = await request(endpoints.myJoinRequest(teamId), { signal })
+  const text = await response.text()
+  return text ? (JSON.parse(text) as MyJoinRequest) : null
 }
 
 export async function sendJoinRequest(teamId: string) {

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { API_URL } from '@/lib/api'
 import { ProfilePosts } from '@/components/profile-posts'
+import { apiFetch } from '@/lib/api-client'
 /* ------------------------------------------------------------------ */
 /* Types and static config (same fields as the settings page)          */
 /* ------------------------------------------------------------------ */
@@ -158,7 +159,7 @@ export default function ProfilePage() {
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch(PROFILE_URL, { credentials: 'include' })
+        const res = await apiFetch(PROFILE_URL, { credentials: 'include' })
         if (!res.ok) throw new Error()
         const data = normalize(await res.json())
         if (!cancelled) setProfile(data)

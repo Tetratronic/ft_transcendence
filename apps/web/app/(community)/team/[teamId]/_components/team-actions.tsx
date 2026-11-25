@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Settings } from "lucide-react"
 import {
   AlertDialog,
@@ -16,7 +16,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { leaveTeam, sendJoinRequest } from "../_lib/team-api"
+import { getMyJoinRequest, leaveTeam, sendJoinRequest } from "../_lib/team-api"
 import type { Team, ViewerRole } from "../settings/_lib/types"
 
 // The buttons under the header. Which one shows depends on the role:
@@ -34,16 +34,56 @@ export default function TeamActions({
 }) {
   const router = useRouter()
   const [requestSent, setRequestSent] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [checkingRequest, setCheckingRequest] = useState(
+    !canManage && role === "visitor" && team.status
+  )
   const [message, setMessage] = useState("")
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
+  useEffect(() => {
+    if (canManage || role !== "visitor" || !team.status) {
+      setCheckingRequest(false)
+      return
+    }
+
+    const controller = new AbortController()
+    setCheckingRequest(true)
+
+    getMyJoinRequest(team.id, controller.signal)
+      .then((existing) => {
+        if (controller.signal.aborted) return
+        setRequestSent(existing?.status === "PENDING" && !existing.expired)
+      })
+      .catch(() => {
+        // Ignore lookup failures so the visitor can still try requesting.
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCheckingRequest(false)
+      })
+
+    return () => controller.abort()
+  }, [canManage, role, team.id, team.status])
+
   async function handleJoin() {
+    if (sending || requestSent) return
+    setSending(true)
+    setMessage("")
+
     try {
       await sendJoinRequest(team.id)
       setRequestSent(true)
-    } catch {
-      setMessage("Could not send the request. Try again.")
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Could not send the request. Try again."
+      if (errorMessage === "Request already sent") {
+        setRequestSent(true)
+      } else {
+        setMessage(errorMessage)
+      }
+    } finally {
+      setSending(false)
     }
   }
 
@@ -107,8 +147,8 @@ export default function TeamActions({
       )}
 
       {!canManage && role === "visitor" && team.status && (
-        <Button onClick={handleJoin} disabled={requestSent}>
-          {requestSent ? "Request sent" : "Request to join"}
+        <Button onClick={handleJoin} disabled={checkingRequest || sending || requestSent}>
+          {sending ? "Sending…" : requestSent ? "Request sent" : "Request to join"}
         </Button>
       )}
 

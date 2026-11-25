@@ -24,7 +24,7 @@ export default function InviteUsers({ teamId, memberIds }: Props) {
   const [invited, setInvited] = useState<string[]>([]) // ids invited in this session
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
 
-  console.log(memberIds);
+  
   // Search 300ms after the user stops typing.
   useEffect(() => {
     if (query.trim().length < 2) {
@@ -40,7 +40,7 @@ export default function InviteUsers({ teamId, memberIds }: Props) {
     }, 300)
     return () => clearTimeout(timer)
   }, [query])
-  console.log("user", results)
+
   async function invite(user: SearchUser) {
     setMessage(null)
     try {

@@ -28,30 +28,17 @@ export class PostsController {
 
     @UseGuards(OptionalJwtAuthGuard)
     @Get('author/:authorId')
-    findByAuthor(
-        @Req() req: any,
-        @Param('authorId') authorId: string,
-        @Query('page') page = '1',
-        @Query('limit') limit = '10',
-    ) {
-        return this.postsService.findByAuthor(authorId, req.user?.sub, Number(page), Number(limit));
+    findByAuthor(@Req() req: any, @Param('authorId') authorId: string) {
+        return this.postsService.findByAuthor(authorId, req.user?.sub);
     }
-
-    @UseGuards(OptionalJwtAuthGuard)
-    @Get('team/:teamId')
+  @Get('team/:teamId')
     teamPosts(
-        @Param('teamId') teamId: string,
-        @Query('page') page = '1',
-        @Query('limit') limit?: string,
-        @Query('pageSize') pageSize?: string,
-        @Req() req?: any,
+    @Param('teamId') teamId: string,
+    @Query('page') page = '1',
+    @Query('pageSize') pageSize = '10',
+    @Req() req: any,
     ) {
-        return this.postsService.teamPosts(
-            teamId,
-            req?.user?.sub,
-            Number(page),
-            Number(limit ?? pageSize ?? 10),
-        );
+    return this.postsService.teamPosts(teamId, req.user?.id, Number(page), Number(pageSize));
     }
 
     @UseGuards(JwtAuthGuard)

@@ -201,7 +201,7 @@ export default function TeamProfile() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold">Teams</h2>
                 <Badge variant="secondary">
@@ -216,7 +216,7 @@ export default function TeamProfile() {
               >
                 {teams.map((team) => (
                   
-                  <div key={team.id} className="min-w-0 overflow-hidden rounded-xl">
+                  <div key={team.id} className="min-w-0  overflow-hidden rounded-xl">
                     <TeamCard
                       teamId={team.id}
                       name={team.name}
