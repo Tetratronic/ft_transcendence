@@ -1,41 +1,25 @@
+import Link from "next/link";
+import { Globe } from "lucide-react";
 
-import Link from 'next/link'
-import { Globe } from 'lucide-react'
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getAvatarUrl, getCountryFlagUrl, getShortInitials } from "@/lib/display-helpers";
+import { cn } from "@/lib/utils";
+import type { TeamSummary } from "../_lib/types";
 
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { cn } from '@/lib/utils'
-import { API_URL } from '@/lib/api'
-
-type Team = {
-  teamId: string | number
-  name: string
-  imageUrl?: string | null
-  category?: string[] 
-  status: boolean
-  country?: string | null
-  slug: string
-}
+type TeamCardProps = Pick<TeamSummary, "name" | "imageUrl" | "category" | "status" | "country" | "slug"> & {
+  teamId?: string | number;
+};
 
 export default function TeamCard({
-  teamId,
   name,
   imageUrl,
   category = [],
   status,
   country,
-  slug
-}: Team) {
+  slug,
+}: TeamCardProps) {
   return (
     <Link
       href={`/team/${encodeURIComponent(slug)}`}
@@ -44,30 +28,22 @@ export default function TeamCard({
     >
       <Card
         className={cn(
-          'h-full gap-4 py-4 transition-all duration-200',
-          'group-hover:-translate-y-1 group-hover:bg-accent group-hover:shadow-md',
-          'group-focus-visible:ring-2 group-focus-visible:ring-ring',
+          "h-full gap-4 py-4 transition-all duration-200",
+          "group-hover:-translate-y-1 group-hover:bg-accent group-hover:shadow-md",
+          "group-focus-visible:ring-2 group-focus-visible:ring-ring",
         )}
       >
         <CardHeader className="flex flex-row items-center gap-3 px-4">
           <Avatar className="size-12 shrink-0">
-            <AvatarImage
-              src={
-                imageUrl
-                  ? `${API_URL}/avatar/${imageUrl}`
-                  : undefined
-              }
-              alt={`${name} logo`}
-            />
-            <AvatarFallback>
-              {name.charAt(0).toUpperCase() || '?'}
-            </AvatarFallback>
+            <AvatarImage src={getAvatarUrl(imageUrl)} alt={`${name} logo`} />
+            <AvatarFallback>{getShortInitials(name)}</AvatarFallback>
           </Avatar>
 
           <div className="flex min-w-0 items-center gap-2">
             {country ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={`https://flagcdn.com/w40/${country.toLowerCase()}.png`}
+                src={getCountryFlagUrl(country)}
                 alt={`${country} flag`}
                 width={28}
                 height={20}
@@ -75,15 +51,10 @@ export default function TeamCard({
                 className="h-5 w-7 shrink-0 rounded-sm border object-cover"
               />
             ) : (
-              <Globe
-                className="size-5 shrink-0 text-muted-foreground"
-                aria-label="No country"
-              />
+              <Globe className="size-5 shrink-0 text-muted-foreground" aria-label="No country" />
             )}
 
-            <CardTitle className="truncate text-base">
-              {name}
-            </CardTitle>
+            <CardTitle className="truncate text-base">{name}</CardTitle>
           </div>
         </CardHeader>
 
@@ -91,11 +62,7 @@ export default function TeamCard({
           {category.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {category.map((item) => (
-                <Badge
-                  key={item}
-                  variant="secondary"
-                  className="whitespace-nowrap"
-                >
+                <Badge key={item} variant="secondary" className="whitespace-nowrap">
                   {item}
                 </Badge>
               ))}
@@ -106,23 +73,21 @@ export default function TeamCard({
             <Badge
               variant="outline"
               className={cn(
-                'gap-1.5 px-5',
-                status
-                  ? 'text-green-600 dark:text-green-500'
-                  : 'text-muted-foreground',
+                "gap-1.5 px-5",
+                status ? "text-green-600 dark:text-green-500" : "text-muted-foreground",
               )}
             >
               <span
                 className={cn(
-                  'size-2 rounded-full',
-                  status ? 'bg-green-500' : 'bg-muted-foreground',
+                  "size-2 rounded-full",
+                  status ? "bg-green-500" : "bg-muted-foreground",
                 )}
               />
-              {status ? 'Open' : 'Closed'}
+              {status ? "Open" : "Closed"}
             </Badge>
           </div>
         </CardContent>
       </Card>
     </Link>
-  )
+  );
 }
