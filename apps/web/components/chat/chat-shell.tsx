@@ -1,16 +1,10 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
-import { ArrowLeft, LoaderCircle, MessageCircle, Send } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from "@/components/ui/input-group";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { initials, userName } from "./chat-utils";
 import { ConversationList } from "./conversation-list";
-import { MessageHistory } from "./message-history";
+import { ConversationPanel } from "./conversation-panel";
 import { NewChatSheet } from "./new-chat-sheet";
 import { useChat } from "./use-chat";
 
@@ -22,18 +16,10 @@ export function ChatShell({
   const { user } = useCurrentUser();
   const chat = useChat(conversationState, user?.id ?? null);
   const [newChatOpen, setNewChatOpen] = useState(false);
-  const threadTitle = userName(chat.threadParticipant);
-
-  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
-    }
-  }
 
   return (
     <>
-      <main className="flex min-h-[calc(100dvh-4rem)] min-w-0 flex-1">
+      <main className="flex h-[calc(100dvh-4rem)] min-h-0 min-w-0 flex-none overflow-hidden">
         <section
           aria-label="Conversations"
           className={`min-h-0 w-full min-w-0 flex-col border-r border-border/60 md:flex md:w-80 md:shrink-0 ${
@@ -79,146 +65,33 @@ export function ChatShell({
           </div>
         </section>
 
-        <section
-          aria-label={chat.activeConversationId
-            ? `Conversation with ${threadTitle}`
-            : "Selected conversation"}
-          className={`min-h-0 min-w-0 flex-1 flex-col ${
-            chat.activeConversationId ? "flex" : "hidden md:flex"
-          }`}
-        >
-          {chat.activeConversationId ? (
-            <>
-              <header className="flex min-h-16 items-center gap-3 border-b border-border/60 px-4 sm:px-5">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="md:hidden"
-                  aria-label="Back to conversations"
-                  disabled={chat.sending}
-                  onClick={chat.closeConversation}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                </Button>
-                <Avatar className="size-10">
-                  {chat.threadParticipant?.profile?.imageUrl && (
-                    <AvatarImage src={chat.threadParticipant.profile.imageUrl} alt="" />
-                  )}
-                  <AvatarFallback>{initials(threadTitle)}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <h2 className="truncate text-sm font-semibold">{threadTitle}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {chat.realtimeState === "connected"
-                      ? "Live"
-                      : chat.realtimeState === "connecting"
-                        ? "Connecting…"
-                        : chat.realtimeState === "error"
-                          ? "Reconnecting…"
-                          : "Offline"}
-                  </p>
-                </div>
-              </header>
-
-              {chat.realtimeError && (
-                <Alert variant="destructive" className="mx-4 mt-3">
-                  <AlertDescription>
-                    Realtime connection issue: {chat.realtimeError}
-                  </AlertDescription>
-                </Alert>
-              )}
-              {chat.readError && (
-                <Alert variant="destructive" className="mx-4 mt-3">
-                  <AlertDescription>{chat.readError}</AlertDescription>
-                </Alert>
-              )}
-              <div className="flex min-h-0 flex-1 flex-col">
-                <MessageHistory
-                  state={chat.messageState}
-                  error={chat.messageError}
-                  messages={chat.messages}
-                  currentUserId={user?.id ?? null}
-                  hasMore={chat.hasOlderMessages}
-                  loadingOlder={chat.loadingOlder}
-                  olderError={chat.olderError}
-                  peerReadMessageId={chat.peerReadMessageId}
-                  onLoadOlder={() => void chat.loadOlderMessages()}
-                  onRetry={() => {
-                    if (chat.activeConversationId) {
-                      void chat.loadMessages(chat.activeConversationId);
-                    }
-                  }}
-                />
-              </div>
-
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void chat.sendMessage();
-                }}
-                className="border-t border-border/60 p-3 sm:p-4"
-              >
-                {chat.sendError && (
-                  <Alert variant="destructive" className="mb-3">
-                    <AlertDescription className="flex items-center justify-between gap-3">
-                      <span>{chat.sendError} Your draft is preserved.</span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={chat.sending}
-                        onClick={() => void chat.sendMessage()}
-                      >
-                        Retry
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
-                )}
-                <InputGroup className="min-h-20">
-                  <InputGroupTextarea
-                    aria-label="Write a message"
-                    placeholder="Write a message…"
-                    value={chat.draft}
-                    maxLength={5000}
-                    rows={2}
-                    disabled={chat.sending}
-                    aria-describedby="chat-composer-count"
-                    onKeyDown={handleComposerKeyDown}
-                    onChange={(event) => chat.updateDraft(event.currentTarget.value)}
-                  />
-                  <InputGroupAddon align="block-end" className="justify-between border-t border-border/60">
-                    <InputGroupText id="chat-composer-count">
-                      {chat.draft.length}/5000
-                    </InputGroupText>
-                    <InputGroupButton
-                      type="submit"
-                      size="icon-sm"
-                      aria-label="Send message"
-                      disabled={chat.sending || !chat.draft.trim() || chat.draft.trim().length > 5000}
-                    >
-                      {chat.sending
-                        ? <LoaderCircle className="animate-spin" aria-hidden="true" />
-                        : <Send aria-hidden="true" />}
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                </InputGroup>
-                <p className="mt-2 px-1 text-[11px] text-muted-foreground">
-                  Enter to send · Shift+Enter for a new line
-                </p>
-              </form>
-            </>
-          ) : (
-            <Empty className="m-4 flex-1 border border-dashed border-border/70 bg-card/30">
-              <EmptyHeader>
-                <EmptyMedia variant="icon"><MessageCircle aria-hidden="true" /></EmptyMedia>
-                <EmptyTitle>Select a conversation</EmptyTitle>
-                <EmptyDescription>
-                  Choose a direct conversation from your inbox to see messages here.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </section>
+        <ConversationPanel
+          activeConversationId={chat.activeConversationId}
+          threadParticipant={chat.threadParticipant}
+          currentUserId={user?.id ?? null}
+          sending={chat.sending}
+          realtimeState={chat.realtimeState}
+          realtimeError={chat.realtimeError}
+          readError={chat.readError}
+          messageState={chat.messageState}
+          messageError={chat.messageError}
+          messages={chat.messages}
+          hasOlderMessages={chat.hasOlderMessages}
+          loadingOlder={chat.loadingOlder}
+          olderError={chat.olderError}
+          peerReadMessageId={chat.peerReadMessageId}
+          draft={chat.draft}
+          sendError={chat.sendError}
+          onClose={chat.closeConversation}
+          onLoadOlder={() => void chat.loadOlderMessages()}
+          onRetryMessages={() => {
+            if (chat.activeConversationId) {
+              void chat.loadMessages(chat.activeConversationId);
+            }
+          }}
+          onSend={() => void chat.sendMessage()}
+          onUpdateDraft={chat.updateDraft}
+        />
       </main>
 
       <NewChatSheet
