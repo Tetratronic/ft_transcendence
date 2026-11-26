@@ -2,8 +2,10 @@
 
 import { teamApi } from "@/app/(community)/team/[teamId]/settings/_lib/teamApi";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { isApiStatus } from "@/lib/api-client";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useRealtime } from "@/components/realtime-provider";
 
@@ -16,6 +18,7 @@ type Invitation = {
 
 // ---------- one card ----------
 function InviteCard({ invite, onDone }: { invite: Invitation; onDone: () => void }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   // action is "accept" or "reject"
@@ -25,8 +28,15 @@ function InviteCard({ invite, onDone }: { invite: Invitation; onDone: () => void
       if (action === "accept") await teamApi.acceptInvitation(invite.id);
       else await teamApi.rejectInvitation(invite.id);
       onDone();
-    } catch {
-      // The action reports its error through Sonner. Keep the invitation available to retry.
+    } catch (err) {
+      if (isApiStatus(err, 401)) {
+        router.replace("/login");
+        return;
+      }
+      if (isApiStatus(err, 404, 409)) {
+        onDone();
+      }
+      // The action reports its error through Sonner.
     } finally {
       setLoading(false);
     }

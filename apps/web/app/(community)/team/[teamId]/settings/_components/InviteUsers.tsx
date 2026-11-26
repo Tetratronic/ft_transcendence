@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { isApiStatus } from '@/lib/api-client'
 
 import { teamApi } from '../_lib/teamApi'
 import type { SearchUser } from '../_lib/types'
@@ -15,10 +17,12 @@ import { User } from 'lucide-react'
 type Props = {
   teamId: string
   memberIds: string[] // users already in the team, hidden from results
+  onRefresh?: () => void
 }
 
 // Search users by username and send them an invitation.
-export default function InviteUsers({ teamId, memberIds }: Props) {
+export default function InviteUsers({ teamId, memberIds, onRefresh }: Props) {
+  const router = useRouter()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchUser[]>([])
   const [invited, setInvited] = useState<string[]>([]) // ids invited in this session
@@ -45,10 +49,46 @@ export default function InviteUsers({ teamId, memberIds }: Props) {
     setMessage(null)
     try {
       await teamApi.invite(teamId, user.id)
-      setInvited((prev) => [...prev, user.id])
+      setInvited((prev) => (prev.includes(user.id) ? prev : [...prev, user.id]))
       setMessage({ text: `Invitation sent to ${user.name}.`, ok: true })
     } catch (err) {
-      setMessage({ text: err instanceof Error ? err.message : 'Could not send invitation.', ok: false })
+      const errorMessage = err instanceof Error ? err.message : 'Could not send invitation.'
+      const lower = errorMessage.toLowerCase()
+      if (isApiStatus(err, 401)) {
+        router.replace('/login')
+        return
+      }
+      if (isApiStatus(err, 403)) {
+        setMessage({ text: errorMessage, ok: false })
+        onRefresh?.()
+        return
+      }
+      if (isApiStatus(err, 404)) {
+        if (lower.includes('team not found')) {
+          router.replace('/team')
+          return
+        }
+        setMessage({ text: errorMessage, ok: false })
+        if (query.trim().length >= 2) {
+          teamApi.searchUsers(query.trim()).then(setResults).catch(() => setResults([]))
+        } else {
+          setResults([])
+        }
+        return
+      }
+      if (isApiStatus(err, 409)) {
+        if (lower.includes('already pending')) {
+          setInvited((prev) => (prev.includes(user.id) ? prev : [...prev, user.id]))
+          return
+        }
+        if (lower.includes('already in this team')) {
+          setResults((prev) => prev.filter((u) => u.id !== user.id))
+          setMessage({ text: errorMessage, ok: false })
+          onRefresh?.()
+          return
+        }
+      }
+      setMessage({ text: errorMessage, ok: false })
     }
   }
 

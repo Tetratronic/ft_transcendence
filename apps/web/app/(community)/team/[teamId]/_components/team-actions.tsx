@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { isApiStatus } from "@/lib/api-client"
 import { getMyJoinRequest, leaveTeam, sendJoinRequest } from "../_lib/team-api"
 import type { Team, ViewerRole } from "../settings/_lib/types"
 
@@ -27,10 +28,12 @@ export default function TeamActions({
   team,
   role,
   canManage,
+  onRefresh,
 }: {
   team: Team
   role: ViewerRole
   canManage: boolean
+  onRefresh?: () => void
 }) {
   const router = useRouter()
   const [requestSent, setRequestSent] = useState(false)
@@ -56,15 +59,21 @@ export default function TeamActions({
         if (controller.signal.aborted) return
         setRequestSent(existing?.status === "PENDING" && !existing.expired)
       })
-      .catch(() => {
-        // Ignore lookup failures so the visitor can still try requesting.
+      .catch((err) => {
+        if (controller.signal.aborted) return
+        if (isApiStatus(err, 401)) {
+          router.replace("/login")
+        } else if (isApiStatus(err, 404) && err.message.toLowerCase().includes("team not found")) {
+          router.replace("/team")
+        }
+        // Ignore other lookup failures so the visitor can still try requesting.
       })
       .finally(() => {
         if (!controller.signal.aborted) setCheckingRequest(false)
       })
 
     return () => controller.abort()
-  }, [canManage, role, team.id, team.status])
+  }, [canManage, role, team.id, team.status, router])
 
   async function handleJoin() {
     if (sending || requestSent) return
@@ -77,11 +86,29 @@ export default function TeamActions({
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : "Could not send the request. Try again."
-      if (errorMessage === "Request already sent") {
-        setRequestSent(true)
-      } else {
-        setMessage(errorMessage)
+      const lower = errorMessage.toLowerCase()
+      if (isApiStatus(err, 401)) {
+        router.replace("/login")
+        return
       }
+      if (isApiStatus(err, 404) && lower.includes("team not found")) {
+        router.replace("/team")
+        return
+      }
+      if (isApiStatus(err, 409)) {
+        if (lower.includes("already sent")) {
+          setRequestSent(true)
+          return
+        }
+        if (lower.includes("already in this team") || lower.includes("closed")) {
+          onRefresh?.()
+          return
+        }
+        getMyJoinRequest(team.id)
+          .then((existing) => setRequestSent(existing?.status === "PENDING" && !existing.expired))
+          .catch(() => undefined)
+      }
+      setMessage(errorMessage)
     } finally {
       setSending(false)
     }
@@ -96,10 +123,18 @@ export default function TeamActions({
       await leaveTeam(team.id)
       setLeaveOpen(false)
       router.push("/team")
-    } catch {
+    } catch (err) {
       setLeaveOpen(false)
-      setMessage("Could not leave the team. Try again.")
       setLeaving(false)
+      if (isApiStatus(err, 401)) {
+        router.replace("/login")
+        return
+      }
+      if (isApiStatus(err, 404) && err.message.toLowerCase().includes("team not found")) {
+        router.replace("/team")
+        return
+      }
+      setMessage(err instanceof Error ? err.message : "Could not leave the team. Try again.")
     }
   }
   

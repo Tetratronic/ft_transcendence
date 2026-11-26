@@ -1,13 +1,22 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { isApiStatus } from "@/lib/api-client"
 import { answerJoinRequest, getJoinRequests } from "../_lib/team-api"
 import type { JoinRequest } from "../settings/_lib/types"
 
 // Incoming join requests. Shown to admins only, and only when the team is open.
-export default function JoinRequests({ teamId }: { teamId: string }) {
+export default function JoinRequests({
+  teamId,
+  onRefresh,
+}: {
+  teamId: string
+  onRefresh?: () => void
+}) {
+  const router = useRouter()
   const [requests, setRequests] = useState<JoinRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -16,18 +25,46 @@ export default function JoinRequests({ teamId }: { teamId: string }) {
   useEffect(() => {
     getJoinRequests(teamId)
       .then((data) => setRequests(data.filter((item) => item.status === "PENDING")))
-      .catch(() => setError("Could not load requests."))
+      .catch((err) => {
+        if (isApiStatus(err, 401)) {
+          router.replace("/login")
+          return
+        }
+        if (isApiStatus(err, 403)) {
+          onRefresh?.()
+        } else if (isApiStatus(err, 404) && err.message.toLowerCase().includes("team not found")) {
+          router.replace("/team")
+          return
+        }
+        setError(err instanceof Error ? err.message : "Could not load requests.")
+      })
       .finally(() => setLoading(false))
-  }, [teamId])
+  }, [teamId, router, onRefresh])
 
   // accept = true -> accept, accept = false -> reject
   async function answer(requestId: string, accept: boolean) {
+    setError("")
     try {
       await answerJoinRequest(teamId, requestId, accept)
       // remove the answered request from the screen
       setRequests((old) => old.filter((item) => item.id !== requestId))
-    } catch {
-      setError("Could not update the request.")
+      if (accept) onRefresh?.()
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not update the request."
+      if (isApiStatus(err, 401)) {
+        router.replace("/login")
+        return
+      }
+      if (isApiStatus(err, 403)) {
+        onRefresh?.()
+      } else if (isApiStatus(err, 404) && message.toLowerCase().includes("team not found")) {
+        router.replace("/team")
+        return
+      } else if (isApiStatus(err, 404, 409)) {
+        // Stale, expired, already answered, or user already in team: remove from list.
+        setRequests((old) => old.filter((item) => item.id !== requestId))
+      }
+      setError(message)
     }
   }
 

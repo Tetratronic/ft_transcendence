@@ -22,9 +22,11 @@ import type { CurrentUser, Team, TeamMember } from "./settings/_lib/types"
 export default function TeamProfile({
   team,
   members,
+  onRefresh,
 }: {
   team: Team
   members: TeamMember[]
+  onRefresh?: () => void
 }) {
   const router = useRouter()
   const [user, setUser] = useState<CurrentUser | null>(null)
@@ -59,7 +61,7 @@ export default function TeamProfile({
 
       <TeamHeader team={team} />
 
-      <TeamActions team={team} role={role} canManage={canManage} />
+      <TeamActions team={team} role={role} canManage={canManage} onRefresh={onRefresh} />
 
       <div className="grid gap-3 md:grid-cols-3">
         {/* left: info (everyone) */}
@@ -87,12 +89,12 @@ export default function TeamProfile({
 
             {canSeeRequests && (
               <TabsContent value="requests">
-                <JoinRequests teamId={team.id} />
+                <JoinRequests teamId={team.id} onRefresh={onRefresh} />
               </TabsContent>
             )}
             {canSeeRequests  && (
               <TabsContent value="invitations">
-                <TeamInvitations teamId={team.id} />
+                <TeamInvitations teamId={team.id} onRefresh={onRefresh} />
               </TabsContent>
             )}
           </Tabs>
