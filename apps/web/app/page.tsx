@@ -4,13 +4,13 @@ import {
   FileCode2,
   MessageSquare,
   ShieldCheck,
-  Terminal,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
 import Image from "next/image";
 
+import { BrandLogo } from "@/components/brand-mark";
 import { LegalLinks } from "@/components/legal-links";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -120,7 +120,7 @@ function SiteHeader() {
           href="/"
           className="flex items-center gap-2 font-mono text-sm font-semibold"
         >
-          <Terminal className="size-4 text-primary" />
+          <BrandLogo />
           {BRAND}
         </Link>
 
