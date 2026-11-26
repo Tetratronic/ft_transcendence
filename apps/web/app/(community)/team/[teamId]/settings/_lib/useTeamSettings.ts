@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { ApiError } from '@/lib/api-client'
 import { teamApi } from './teamApi'
 import type { Me, Role, Team, TeamMember } from './types'
 
@@ -11,6 +12,7 @@ export function useTeamSettings(teamId: string) {
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [errorStatus, setErrorStatus] = useState<number | null>(null)
 
   const reload = useCallback(async () => {
     try {
@@ -24,8 +26,10 @@ export function useTeamSettings(teamId: string) {
       setMembers(members)
       setMe(me)
       setError(null)
+      setErrorStatus(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the team.')
+      setErrorStatus(err instanceof ApiError ? err.status : null)
     } finally {
       setLoading(false)
     }
@@ -38,5 +42,5 @@ export function useTeamSettings(teamId: string) {
   // The logged-in user's role in this team (undefined = not a member).
   const myRole: Role | undefined = members.find((m) => m.User_id === me?.id)?.role
 
-  return { team, members, me, myRole, loading, error, reload }
+  return { team, members, me, myRole, loading, error, errorStatus, reload }
 }

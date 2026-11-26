@@ -1,6 +1,6 @@
 "use client"
 
-import { use, useEffect, useState } from "react"
+import { use, useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { apiFetch } from "@/lib/api-client"
 import { SERVER_API_URL } from "@/lib/api"
@@ -23,6 +23,11 @@ export default function Page({
   const id = decodeURIComponent(teamId)
   const router = useRouter()
   const [state, setState] = useState<{ id: string; value: LoadState } | null>(null)
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  const refresh = useCallback(() => {
+    setRefreshTick((tick) => tick + 1)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,7 +76,7 @@ export default function Page({
     })()
 
     return () => controller.abort()
-  }, [id, router])
+  }, [id, router, refreshTick])
 
   const current = state?.id === id ? state.value : { status: "loading" as const }
 
@@ -86,5 +91,5 @@ export default function Page({
   }
 
 
-  return <TeamProfile team={current.team} members={current.members} />
+  return <TeamProfile team={current.team} members={current.members} onRefresh={refresh} />
 }

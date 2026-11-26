@@ -1,13 +1,22 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {  cancelInvitations, getInvitations} from "../_lib/team-api"
-import type {  teamInvitations } from "../settings/_lib/types"
+import { isApiStatus } from "@/lib/api-client"
+import { cancelInvitations, getInvitations } from "../_lib/team-api"
+import type { teamInvitations } from "../settings/_lib/types"
 
 // Incoming join requests. Shown to admins only, and only when the team is open.
-export default function TeamInvitations({ teamId }: { teamId: string }) {
+export default function TeamInvitations({
+  teamId,
+  onRefresh,
+}: {
+  teamId: string
+  onRefresh?: () => void
+}) {
+  const router = useRouter()
   const [requests, setRequests] = useState<teamInvitations[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -16,19 +25,44 @@ export default function TeamInvitations({ teamId }: { teamId: string }) {
   useEffect(() => {
     getInvitations(teamId)
       .then((data) => setRequests(data.filter((item) => item.status === "PENDING")))
-      .catch(() => setError("Could not load requests."))
+      .catch((err) => {
+        if (isApiStatus(err, 401)) {
+          router.replace("/login")
+          return
+        }
+        if (isApiStatus(err, 403)) {
+          onRefresh?.()
+        } else if (isApiStatus(err, 404) && err.message.toLowerCase().includes("team not found")) {
+          router.replace("/team")
+          return
+        }
+        setError(err instanceof Error ? err.message : "Could not load requests.")
+      })
       .finally(() => setLoading(false))
-  }, [teamId])
+  }, [teamId, router, onRefresh])
 
-  // accept = true -> accept, accept = false -> reject
-async function cancel(inviteId: string) {
-  setError("")
-  try {
-    await cancelInvitations(teamId, inviteId)
-    setRequests((old) => old.filter((item) => item.id !== inviteId))
-  } catch {
-    setError("Could not cancel the invitation.")
-  }}
+  async function cancel(inviteId: string) {
+    setError("")
+    try {
+      await cancelInvitations(teamId, inviteId)
+      setRequests((old) => old.filter((item) => item.id !== inviteId))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not cancel the invitation."
+      if (isApiStatus(err, 401)) {
+        router.replace("/login")
+        return
+      }
+      if (isApiStatus(err, 403)) {
+        onRefresh?.()
+      } else if (isApiStatus(err, 404) && message.toLowerCase().includes("team not found")) {
+        router.replace("/team")
+        return
+      } else if (isApiStatus(err, 404, 409)) {
+        setRequests((old) => old.filter((item) => item.id !== inviteId))
+      }
+      setError(message)
+    }
+  }
 
   if (loading) return <p className="p-4 text-muted-foreground">Loading requests...</p>
 

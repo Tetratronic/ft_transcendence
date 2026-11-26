@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api-client"
+import { ApiError, apiFetch, extractApiMessage } from "@/lib/api-client"
 import { withMutationToast } from "@/lib/mutation-notifications";
 import { API_URL } from "@/lib/api"
 import type { CurrentUser, JoinRequest, teamInvitations } from "../settings/_lib/types"
@@ -44,7 +44,7 @@ async function request(path: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(typeof body?.message === "string" ? body.message : "Could not complete the team request.")
+    throw new ApiError(extractApiMessage(body, "Could not complete the team request."), response.status)
   }
   return response
 }

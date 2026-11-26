@@ -20,7 +20,7 @@ import { canDeleteTeams, canManageTeams } from '@/lib/moderation-permissions'
 export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
   const router = useRouter()
-  const { team, members, me, myRole, loading, error, reload } = useTeamSettings(teamId)
+  const { team, members, me, myRole, loading, error, errorStatus, reload } = useTeamSettings(teamId)
 
   const canManageMembers = myRole === 'OWNER' || myRole === 'ADMIN'
   const canManage = canManageMembers || Boolean(me && canManageTeams(me.role))
@@ -28,10 +28,19 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
   const isOwner = myRole === 'OWNER'
   const isAdminNotOwner = myRole === 'ADMIN' && team?.Owner_id !== me?.id
 
-  // Not logged in / not in the team / plain member -> leave this page.
+  // Redirect on expired session (401) or missing team (404).
   useEffect(() => {
-    if (!loading && !error && !canManage) router.replace(`/team/${teamId}`)
-  }, [loading, error, canManage, router, teamId])
+    if (loading) return
+    if (errorStatus === 401) {
+      router.replace('/login')
+      return
+    }
+    if (errorStatus === 404) {
+      router.replace('/team')
+      return
+    }
+    if (!error && !canManage) router.replace(`/team/${teamId}`)
+  }, [loading, error, errorStatus, canManage, router, teamId])
 
   if (loading) return <AppShell><p className="p-8">Loading...</p></AppShell>
   if (error) return <AppShell><p className="p-8 text-destructive">{error}</p></AppShell>
@@ -59,7 +68,11 @@ export default function TeamSettingsPage({ params }: { params: Promise<{ teamId:
 
         {canManageMembers && (
           <>
-            <InviteUsers teamId={teamId} memberIds={members.map((m) => m.User_id)} />
+            <InviteUsers
+              teamId={teamId}
+              memberIds={members.map((m) => m.User_id)}
+              onRefresh={reload}
+            />
 
             <MembersList
               teamId={teamId}
