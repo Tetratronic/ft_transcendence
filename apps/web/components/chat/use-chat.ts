@@ -326,7 +326,7 @@ export function useChat(
   const threadParticipant = selectedConversation?.participant ?? selectedFriend;
 
   function selectConversation(conversation: ChatConversation) {
-    if (sending) return;
+    if (sending || activeConversationId === conversation.conversationId) return;
     setSelectedFriend(conversation.participant);
     setPeerReadMessageId(null);
     setMessages([]);
@@ -462,7 +462,7 @@ export function useChat(
           }
           return [...current, message];
         });
-        setDraft("");
+        setDraft((current) => current.trim() === content ? "" : current);
         clientMessageId.current = null;
         retryContent.current = null;
       }
