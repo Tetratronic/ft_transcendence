@@ -136,7 +136,7 @@ export function ConversationPanel({
               onSend();
               composerRef.current?.focus();
             }}
-            className="border-t border-border/60 p-3 sm:p-4"
+            className="border-t border-border/60 px-3 pt-2.5 pb-3 sm:px-4 sm:pt-3 sm:pb-3.5"
           >
             {sendError && (
               <Alert variant="destructive" className="mb-3">
