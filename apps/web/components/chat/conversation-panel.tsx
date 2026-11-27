@@ -11,14 +11,13 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from "@/components/ui/input-group";
 import { initials, userName, type MessageState } from "./chat-utils";
 import { MessageHistory } from "./message-history";
-import type { RealtimeState } from "./use-chat-realtime";
 
 export function ConversationPanel({
   activeConversationId,
   threadParticipant,
   currentUserId,
   sending,
-  realtimeState,
+  isParticipantOnline,
   realtimeError,
   readError,
   messageState,
@@ -40,7 +39,7 @@ export function ConversationPanel({
   threadParticipant: ChatUser | FriendUser | null;
   currentUserId: string | null;
   sending: boolean;
-  realtimeState: RealtimeState;
+  isParticipantOnline: boolean;
   realtimeError: string | null;
   readError: string | null;
   messageState: MessageState;
@@ -59,7 +58,7 @@ export function ConversationPanel({
   onUpdateDraft: (value: string) => void;
 }) {
   const threadTitle = userName(threadParticipant);
-  const isOnline = realtimeState === "online";
+  const isOnline = isParticipantOnline;
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   return (
