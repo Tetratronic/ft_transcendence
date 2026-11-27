@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { canModerateContent, type GlobalRole } from "@/lib/moderation-permissions";
 import { ConfirmAction } from "@/components/moderation/confirm-action";
+import { linkify } from "@/lib/linkify";
 
 export type CommentUser = {
   id: string;
@@ -219,7 +220,7 @@ export function CommentCard({
         </div>
 
         <p className="mt-1 whitespace-pre-wrap wrap-break-word text-base leading-6 text-white">
-          {comment.content}
+          {linkify(comment.content)}
         </p>
       </div>
     </article>
