@@ -70,7 +70,7 @@ export function ChatShell({
           threadParticipant={chat.threadParticipant}
           currentUserId={user?.id ?? null}
           sending={chat.sending}
-          realtimeState={chat.realtimeState}
+          isParticipantOnline={chat.isParticipantOnline}
           realtimeError={chat.realtimeError}
           readError={chat.readError}
           messageState={chat.messageState}
