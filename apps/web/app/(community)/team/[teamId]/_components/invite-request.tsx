@@ -1,59 +1,75 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import {  cancelInvitations, getInvitations} from "../_lib/team-api"
-import type {  teamInvitations } from "../settings/_lib/types"
+import { useEffect, useState } from "react";
 
-// Incoming join requests. Shown to admins only, and only when the team is open.
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatShortDate } from "@/lib/display-helpers";
+import { teamApi } from "../../_lib/team-api";
+import type { TeamRequest } from "../../_lib/types";
+
+/** Outgoing invitations sent by this team. Shown to team admins only. */
 export default function TeamInvitations({ teamId }: { teamId: string }) {
-  const [requests, setRequests] = useState<teamInvitations[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  const [invitations, setInvitations] = useState<TeamRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // load the requests when this part appears
   useEffect(() => {
-    getInvitations(teamId)
-      .then((data) => setRequests(data.filter((item) => item.status === "PENDING")))
-      .catch(() => setError("Could not load requests."))
-      .finally(() => setLoading(false))
-  }, [teamId])
+    const controller = new AbortController();
 
-  // accept = true -> accept, accept = false -> reject
-async function cancel(inviteId: string) {
-  setError("")
-  try {
-    await cancelInvitations(teamId, inviteId)
-    setRequests((old) => old.filter((item) => item.id !== inviteId))
-  } catch {
-    setError("Could not cancel the invitation.")
-  }}
+    teamApi
+      .getTeamInvitations(teamId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setInvitations(data.filter((item) => item.status === "PENDING"));
+        }
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || (err as Error)?.name === "AbortError") return;
+        setError("Could not load requests.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
-  if (loading) return <p className="p-4 text-muted-foreground">Loading requests...</p>
+    return () => controller.abort();
+  }, [teamId]);
+
+  async function cancel(inviteId: string) {
+    setError("");
+    try {
+      await teamApi.cancelInvitation(teamId, inviteId);
+      setInvitations((old) => old.filter((item) => item.id !== inviteId));
+    } catch {
+      setError("Could not cancel the invitation.");
+    }
+  }
+
+  if (loading) return <p className="p-4 text-muted-foreground">Loading requests...</p>;
 
   return (
     <div className="space-y-2">
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {requests.length === 0 && !error && (
+      {invitations.length === 0 && !error && (
         <p className="p-4 text-muted-foreground">No pending invitations.</p>
       )}
 
-      {requests.map((item) => (
+      {invitations.map((item) => (
         <Card key={item.id} className="py-3">
           <CardContent className="flex items-center gap-3">
             <div className="flex-1">
               <p className="font-mono text-sm">{item.sender?.userName ?? item.senderId}</p>
               <p className="text-xs text-muted-foreground">
-                Sent on {item.createdAt.slice(0, 10)}
+                Sent on {formatShortDate(item.createdAt)}
               </p>
             </div>
-          <Button size="sm" variant="outline" onClick={() => cancel(item.id)}>
-            Cancel
-          </Button>
+            <Button size="sm" variant="outline" onClick={() => void cancel(item.id)}>
+              Cancel
+            </Button>
           </CardContent>
         </Card>
       ))}
     </div>
-  )}
+  );
+}

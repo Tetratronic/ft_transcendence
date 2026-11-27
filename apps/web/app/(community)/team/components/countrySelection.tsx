@@ -1,11 +1,11 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { Check, ChevronsUpDown } from 'lucide-react'
-import countries from 'i18n-iso-countries'
-import en from 'i18n-iso-countries/langs/en.json'
+import { useState } from "react";
+import { Check, ChevronsUpDown } from "lucide-react";
+import countries from "i18n-iso-countries";
+import en from "i18n-iso-countries/langs/en.json";
 
-import { Button } from '@/components/ui/button'
+import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -13,53 +13,46 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/components/ui/command'
-import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { cn } from '@/lib/utils'
+} from "@/components/ui/command";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
-countries.registerLocale(en)
+countries.registerLocale(en);
 
-export const COUNTRIES = Object.entries(countries.getNames('en'))
+// Unicode Regional Indicator Symbol 'A' (U+1F1E6) minus ASCII 'A' (65).
+const REGIONAL_INDICATOR_OFFSET = 0x1f1e6 - 65;
+
+export const COUNTRIES = Object.entries(countries.getNames("en"))
   .map(([code, name]) => ({ code, name }))
-  .sort((a, b) => a.name.localeCompare(b.name))
+  .sort((a, b) => a.name.localeCompare(b.name));
 
-// "MA" -> flag emoji
-function codeToEmoji(code: string) {
+/** Turns a 2-letter ISO country code like "MA" into its flag emoji. */
+function codeToEmoji(code: string): string {
   return code
     .toUpperCase()
-    .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)))
+    .replace(/./g, (char) => String.fromCodePoint(REGIONAL_INDICATOR_OFFSET + char.charCodeAt(0)));
 }
 
 type Props = {
-  /** Selected country code, e.g. "MA". Optional: works on its own without it. */
-  country?: string
-  /** Old API, still supported: func("country", code) */
-  func?: (field: string, value: string) => void
-  onChange?: (code: string) => void
-  label?: string
-  id?: string
-}
+  country: string;
+  onChange: (code: string) => void;
+  label?: string;
+  id?: string;
+};
 
 export default function CountrySelect({
   country,
-  func,
   onChange,
-  label = 'Country',
-  id = 'country',
+  label = "Country",
+  id = "country",
 }: Props) {
-  const [internal, setInternal] = useState('')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false);
+  const selectedCountry = COUNTRIES.find((item) => item.code === country);
 
-  // Controlled when the parent passes `country`, otherwise uses its own state
-  const selected = country ?? internal
-  const selectedCountry = COUNTRIES.find((c) => c.code === selected)
-
-  const handleSelect = (code: string) => {
-    if (country === undefined) setInternal(code)
-    func?.('country', code)
-    onChange?.(code)
-    setOpen(false)
+  function handleSelect(code: string) {
+    onChange(code);
+    setOpen(false);
   }
 
   return (
@@ -67,7 +60,7 @@ export default function CountrySelect({
       <Label htmlFor={id}>{label}</Label>
 
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger >
+        <PopoverTrigger>
           <Button
             id={id}
             type="button"
@@ -94,16 +87,18 @@ export default function CountrySelect({
             <CommandList className="max-h-60">
               <CommandEmpty>No results.</CommandEmpty>
               <CommandGroup>
-                {COUNTRIES.map((c) => (
+                {COUNTRIES.map((item) => (
                   <CommandItem
-                    key={c.code}
-                    value={c.name}
-                    keywords={[c.code]} // typing "MA" also finds Morocco
-                    onSelect={() => handleSelect(c.code)}
+                    key={item.code}
+                    value={item.name}
+                    keywords={[item.code]}
+                    onSelect={() => handleSelect(item.code)}
                   >
-                    <span>{codeToEmoji(c.code)}</span>
-                    <span className="flex-1">{c.name}</span>
-                    <Check className={cn('size-4', selected === c.code ? 'opacity-100' : 'opacity-0')} />
+                    <span>{codeToEmoji(item.code)}</span>
+                    <span className="flex-1">{item.name}</span>
+                    <Check
+                      className={cn("size-4", country === item.code ? "opacity-100" : "opacity-0")}
+                    />
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -112,5 +107,5 @@ export default function CountrySelect({
         </PopoverContent>
       </Popover>
     </div>
-  )
+  );
 }
