@@ -16,9 +16,9 @@ export class UpdatePostDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\/uploads\/[\w.-]+$/, {
+  @Matches(/^\/uploads\/posts\/[\w-]+\/[\w.-]+$/, {
     message:
-      'imageUrl must be an /uploads/<filename> path returned by POST /posts/image',
+      'imageUrl must be an /uploads/posts/<userId>/<filename> path returned by POST /posts/image',
   })
   imageUrl?: string | null;
 }

@@ -2,14 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PenLine } from "lucide-react";
 import { CategoryTabs, type FeedCategory } from "@/components/posts/category-tabs";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { API_URL } from "@/lib/api";
 import { canModerateContent } from "@/lib/moderation-permissions";
-import { deletePost, getFeed, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { deletePost, getFeed, likePost, unlikePost, type Post } from "@/lib/posts-api";
 import { FeedResponse } from "@/lib/posts-api";
 import { SearchPagination } from "@/components/search/search-pagination";
 
@@ -180,33 +178,14 @@ export default function DashboardPage() {
       ) : (
         <div className="flex flex-col gap-3 p-4">
           {posts.map((post) => {
-            const profile = post.author.profile;
-            const authorName = [profile?.name, profile?.lastName].filter(Boolean).join(" ") || post.author.username;
-            const avatarUrl = profile?.imageUrl ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}` : undefined;
-            const profileId = profile?.id;
-            const team = post.team;
+            const profileId = post.author.profile?.id;
 
             return (
               <PostCard
                 key={post.id}
-                authorName={authorName}
-                username={post.author.username}
-                avatarUrl={avatarUrl}
-                time={relativeTime(post.createdAt)}
-                content={post.content}
-                category={post.category.name}
-                team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
-                onOpenTeam={
-                  team
-                    ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
-                    : undefined
-                }
-                imageUrl={
-                  post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
-                }
-                likeCount={post.likeCount}
-                commentCount={post.commentCount}
-                liked={post.likedByMe}
+                post={post}
+                currentUserId={currentUser?.id}
+                canManage={canManagePosts}
                 onLike={() => void handleLike(post)}
                 onComment={() =>
                   router.push(`/dashboard/posts/${post.id}`)
@@ -218,8 +197,6 @@ export default function DashboardPage() {
                     : undefined
                 }
                 onShare={() => handleShare(post)}
-                isOwner={currentUser?.id === post.authorId}
-                canManage={canManagePosts}
                 onEdit={() => setEditingPost(post)}
                 onDelete={() => void handleDelete(post)}
               />

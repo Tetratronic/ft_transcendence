@@ -9,7 +9,7 @@ import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { canModerateContent } from "@/lib/moderation-permissions";
-import { ApiError, deletePost, getPost, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { ApiError, deletePost, getPost, likePost, unlikePost, type Post } from "@/lib/posts-api";
 
 export default function PostDetailPage() {
   const router = useRouter();
@@ -122,17 +122,7 @@ export default function PostDetailPage() {
     }
   }
 
-  const authorProfile = post?.author.profile;
-  const authorName = post
-    ? [authorProfile?.name, authorProfile?.lastName].filter(Boolean).join(" ") ||
-      post.author.username
-    : "";
-  const avatarUrl = authorProfile?.imageUrl
-    ? `${API_URL}/avatar/${encodeURIComponent(authorProfile.imageUrl)}`
-    : undefined;
-  const authorProfileId = authorProfile?.id;
-  const team = post?.team;
-  const isOwner = Boolean(post && currentUser && post.authorId === currentUser.id);
+  const authorProfileId = post?.author.profile?.id;
   const commentUser = currentUser
     ? {
         id: currentUser.id,
@@ -190,27 +180,10 @@ export default function PostDetailPage() {
               <p className="text-sm text-red-500">{actionError}</p>
             )}
             <PostCard
-              authorName={authorName}
-              username={post.author.username}
-              avatarUrl={avatarUrl}
-              time={relativeTime(post.createdAt)}
-              content={post.content}
-              category={post.category.name}
-              team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
-              onOpenTeam={
-                team
-                  ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
-                  : undefined
-              }
-              imageUrl={
-                post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
-              }
-              likeCount={post.likeCount}
-              commentCount={post.commentCount}
-              liked={post.likedByMe}
-              clampContent={false}
-              isOwner={isOwner}
+              post={post}
+              currentUserId={currentUser?.id}
               canManage={canManagePosts}
+              clampContent={false}
               onEdit={() => setEditing(true)}
               onDelete={() => void handleDeletePost()}
               onLike={() => void handleLike()}

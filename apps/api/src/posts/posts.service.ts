@@ -1,12 +1,11 @@
 import { Injectable, NotFoundException, ForbiddenException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreatePostDto } from "./dto/create-post.dto";
-import { UPLOAD_URL_PREFIX } from "./posts.constants"
-import { deleteImageFile } from './image_files'
+import { POST_UPLOAD_URL_PREFIX } from "./posts.constants"
+import { deleteImageFile, resolvePostUploadPath } from './image_files'
 import {attachCounts} from '../feed/post.counts'
 import { BadRequestException } from '@nestjs/common';
 import { promises as fs } from 'fs';
-import { resolveUploadPath } from './image_files';
 import { GlobalRole } from '@prisma/client';
 import { UpdatePostDto } from "./dto/update-post.dto";
 
@@ -41,7 +40,7 @@ export class PostsService{
                 throw new ForbiddenException('You are not a member of this team')
         }
         if(dto.imageUrl) {
-            const filePath = resolveUploadPath(dto.imageUrl)
+            const filePath = resolvePostUploadPath(dto.imageUrl, userId)
             if(!filePath)
                 throw new NotFoundException('Invalid imageUrl')
             try {
@@ -223,13 +222,13 @@ export class PostsService{
         
         const imageUrl = post.imageUrl
         const deleted = await this.prisma.post.delete( {where: { id: postId }})
-        await deleteImageFile(imageUrl)
+        await deleteImageFile(imageUrl, post.authorId)
 
         return deleted
     }
 
-    saveImageUrl(file: Express.Multer.File) {
-        return { imageUrl: `${UPLOAD_URL_PREFIX}${file.filename}`, size: file.size }
+    saveImageUrl(file: Express.Multer.File, userId: string) {
+        return { imageUrl: `${POST_UPLOAD_URL_PREFIX}${userId}/${file.filename}`, size: file.size }
     }
 
     async update(userId: string, postId: string, dto: UpdatePostDto, role: GlobalRole = GlobalRole.USER) {
@@ -266,7 +265,7 @@ export class PostsService{
         }
         if (dto.imageUrl !== undefined) {
             if (dto.imageUrl !== null) {
-                const filePath = resolveUploadPath(dto.imageUrl);
+                const filePath = resolvePostUploadPath(dto.imageUrl, userId);
                 if (!filePath)
                     throw new NotFoundException('Invalid imageUrl');
                 try {
@@ -287,7 +286,7 @@ export class PostsService{
         });
 
         if (dto.imageUrl !== undefined && post.imageUrl && post.imageUrl !== dto.imageUrl)
-            await deleteImageFile(post.imageUrl);
+            await deleteImageFile(post.imageUrl, post.authorId);
 
         return this.findById(postId, userId);
     }

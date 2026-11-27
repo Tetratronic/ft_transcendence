@@ -1,27 +1,27 @@
 import {promises as fs} from 'fs'
 import {join, normalize, sep} from 'path'
-import {UPLOAD_DIR, UPLOAD_URL_PREFIX} from './posts.constants'
+import {POST_UPLOAD_DIR, POST_UPLOAD_URL_PREFIX} from './posts.constants'
 
-export function resolveUploadPath(imageUrl: string): string | null {
-    if (!imageUrl.startsWith(UPLOAD_URL_PREFIX))
-        return null
-    const filename = imageUrl.slice(UPLOAD_URL_PREFIX.length)
-    if (!filename || filename.includes('/') || filename.includes('\\'))
-        return null
-
-    const fullPath = normalize(join(UPLOAD_DIR, filename))
-    if (!fullPath.startsWith(UPLOAD_DIR + sep))
-        return null
-    return fullPath
+export function resolvePostUploadPath(imageUrl: string, userId: string): string | null {
+  const prefix = `${POST_UPLOAD_URL_PREFIX}${userId}/`;
+  if (!imageUrl.startsWith(prefix))
+    return null;
+  const filename = imageUrl.slice(prefix.length);
+  if (!filename || filename.includes('/') || filename.includes('\\'))
+    return null;
+  const fullPath = normalize(join(POST_UPLOAD_DIR, userId, filename));
+  if (!fullPath.startsWith(POST_UPLOAD_DIR + sep))
+    return null;
+  return fullPath;
 }
 
-export async function deleteImageFile(imageUrl?: string | null): Promise<void> {
-    if (!imageUrl)
+export async function deleteImageFile(imageUrl?: string | null, userId?: string): Promise<void> {
+    if (!imageUrl || !userId)
         return
 
-    const filePath = resolveUploadPath(imageUrl);
+    const filePath = resolvePostUploadPath(imageUrl, userId);
     if (!filePath) {
-        console.warn(`UPLOADS refused to delete outside uploads/: ${imageUrl}`)
+        console.warn(`UPLOADS refused to delete outside user folder: ${imageUrl}`)
         return
     }
 
