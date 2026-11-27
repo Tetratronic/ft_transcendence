@@ -5,10 +5,12 @@ import multer from 'multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
-import { UPLOAD_DIR, ALLOWED_IMAGE_TYPES } from './posts.constants';
+import { ALLOWED_IMAGE_TYPES, POST_UPLOAD_DIR } from './posts.constants';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { Dot } from 'lucide-react';
 import { UpdatePostDto } from './dto/update-post.dto';
+import { mkdirSync } from 'fs';
+import { join } from 'path';
 
 @Controller('posts')
 export class PostsController {
@@ -51,7 +53,11 @@ export class PostsController {
     @Post('image')
     @UseInterceptors(FileInterceptor('file', {
         storage: multer.diskStorage({
-            destination: UPLOAD_DIR,
+            destination: (req: any, _file, cb) => {
+                const dir = join(POST_UPLOAD_DIR, req.user.sub);
+                mkdirSync(dir, { recursive: true });
+                cb(null, dir);
+            },
             filename: (_req, file, cb) => {
                 const ext = ALLOWED_IMAGE_TYPES[file.mimetype]
                 cb(null, `${Date.now()}-${randomBytes(8).toString('hex')}${ext}`);
@@ -66,10 +72,10 @@ export class PostsController {
             cb(null, true);
         },
     }))
-    uploadImage(@UploadedFile() file?: Express.Multer.File) {
+    uploadImage(@Req() req: any, @UploadedFile() file?: Express.Multer.File) {
         if (!file)
             throw new BadRequestException('No file was uploaded (field name must be "file")');
-        return this.postsService.saveImageUrl(file);
+        return this.postsService.saveImageUrl(file, req.user.sub);
     }
 
     @UseGuards(JwtAuthGuard)
