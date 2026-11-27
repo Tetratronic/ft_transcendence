@@ -80,7 +80,7 @@ export default function TeamsPage() {
   const retry = () => setReloadKey((count) => count + 1);
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-background px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen overflow-x-hidden bg-gray-950 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-6xl space-y-8">
         {/* Header */}
         <section className="space-y-2">

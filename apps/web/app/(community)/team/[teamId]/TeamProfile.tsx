@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-
+import { CreatePost } from "@/components/ui/create-post"
+import { Button } from "@/components/ui/button"
+import { getCurrentUser } from "./_lib/team-api"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useCurrentUser } from "@/hooks/use-current-user";
+import { CurrentUser, useCurrentUser } from "@/hooks/use-current-user";
 import { canManageTeams } from "@/lib/moderation-permissions";
 import { getTeamRole } from "../_lib/get-role";
 import type { Team, TeamMember } from "../_lib/types";
@@ -16,6 +18,8 @@ import TeamActions from "./_components/team-actions";
 import TeamHeader from "./_components/team-header";
 import TeamInfo from "./_components/team-info";
 import TeamPosts from "./_components/TeamPosts";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 /** Decides which team sections and tabs to show based on the viewer's role. */
 export default function TeamProfile({
@@ -27,7 +31,18 @@ export default function TeamProfile({
   members: TeamMember[]
   
 }) {
-  const { user } = useCurrentUser();
+
+  const router = useRouter()
+  const [user, setUser] = useState<CurrentUser | null>(null)
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [postsVersion, setPostsVersion] = useState(0)
+
+  // get the logged in user, if not logged in go to login
+  useEffect(() => {
+    getCurrentUser()
+      .then(setUser)
+      .catch(() => router.replace("/login"))
+  }, [router])
 
   if (!user) {
     return <p className="p-10 text-muted-foreground">Loading...</p>;
@@ -64,7 +79,7 @@ export default function TeamProfile({
 
             {canPost && (
               <TabsContent value="posts">
-                <PostForm teamId={team.id} />
+                <Button onClick={() => setComposerOpen(true)}>Create post</Button>
               </TabsContent>
             )}
 
@@ -86,10 +101,21 @@ export default function TeamProfile({
           </Tabs>
         </div>
       </div>
+      <TeamInfo team={team || null} memberCount={members.length} />
+      {(canPost || canManage) && (
+        <TeamPosts teamId={team.id} viewerRole={role} />
+      )}
 
-      <TeamInfo team={team} memberCount={members.length} />
-
-      {(canPost || canManage) && <TeamPosts teamId={team.id} viewerRole={role} />}
+      {composerOpen && (
+        <CreatePost
+          teamId={team.id}
+          onClose={() => setComposerOpen(false)}  
+          onCreated={() => {
+            setComposerOpen(false)
+            setPostsVersion((v) => v + 1)
+          }}
+        />
+      )}
     </div>
   );
 }
