@@ -33,7 +33,8 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          # Jest needs require(ESM) support for the API's NestJS dependencies.
+          node-version: '26'
           cache: pnpm
 
       - name: Install dependencies
@@ -83,6 +84,7 @@ jobs:
           GITHUB_CLIENT_SECRET: ci-placeholder
           JWT_ACCESS_SECRET: ci-access-placeholder
           JWT_REFRESH_SECRET: ci-refresh-placeholder
+          TWO_FACTOR_ENCRYPTION_KEY: ci-placeholder
         run: |
           docker compose --env-file .env.example --profile dev -f compose.yaml -f compose.monitoring.yaml config --quiet
           sh -n infra/nginx/10-generate-cert.sh

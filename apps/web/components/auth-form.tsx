@@ -337,7 +337,8 @@ export function AuthForm({
                 </div>
                 {isRegister ? (
                   <FieldDescription id={`${formId}-password-help`}>
-                    Use 12 to 128 characters.
+                    Use 12 to 128 characters. Only the first 72 bytes count when
+                    you sign in. Some characters, like emoji, use several bytes.
                   </FieldDescription>
                 ) : null}
                 {fieldState.invalid ? (
