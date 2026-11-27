@@ -59,6 +59,7 @@ export function ConversationPanel({
   onUpdateDraft: (value: string) => void;
 }) {
   const threadTitle = userName(threadParticipant);
+  const isOnline = realtimeState === "online";
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   return (
@@ -91,14 +92,20 @@ export function ConversationPanel({
             </Avatar>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold">{threadTitle}</h2>
-              <p className="text-xs text-muted-foreground">
-                {realtimeState === "connected"
-                  ? "Live"
-                  : realtimeState === "connecting"
-                    ? "Connecting…"
-                    : realtimeState === "error"
-                      ? "Reconnecting…"
-                      : "Offline"}
+              <p
+                role="status"
+                aria-live="polite"
+                className={`flex items-center gap-1.5 text-xs ${
+                  isOnline ? "text-emerald-400" : "text-muted-foreground"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${
+                    isOnline ? "bg-emerald-500" : "bg-muted-foreground/60"
+                  }`}
+                />
+                <span>{isOnline ? "Online" : "Offline"}</span>
               </p>
             </div>
           </header>
