@@ -7,6 +7,7 @@ import { relativeTime, type Post } from "@/lib/posts-api";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { linkify } from "@/lib/linkify";
 
 export type PostCardProps = {
   post: Post;
@@ -211,7 +212,7 @@ export function PostCard({ post, currentUserId, canManage = false, clampContent 
             clampContent && "max-h-40 overflow-hidden",
           )}
         >
-          {post.content}
+          {linkify(post.content)}
         </p>
 
         {imageUrl && (

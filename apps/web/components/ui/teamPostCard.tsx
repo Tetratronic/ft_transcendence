@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { API_URL } from "@/lib/api";
+import { linkify } from "@/lib/linkify";
 
 export type PostCardProps = {
   className?: string;
@@ -272,7 +273,7 @@ export function PostCard({
             clampContent && "line-clamp-4",
           )}
         >
-          {content}
+          {linkify(content)}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
