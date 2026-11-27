@@ -24,20 +24,20 @@ export class AvatarController {
     return  this.avatarService.create(file, request.user.sub );
 }
 
-  @Get()
-  findAll() {
-    return this.avatarService.findAll();
-  }
   @Post('upload')
   @ImageUpload()
   upload(@UploadedFile() file: Express.Multer.File){
     return this.avatarService.uploadAvatar(file);
   }
 
-  @Post(":teamId")
-  @ImageUpload("image")
-  uploadTeam(@UploadedFile() file: Express.Multer.File,  @Param('teamId') TeamId: string){
-  return this.avatarService.timeAvatarUpload(file, TeamId);
+  @Post(':teamId')
+  @ImageUpload('image')
+  uploadTeam(
+    @UploadedFile() file: Express.Multer.File,
+    @Param('teamId') teamId: string,
+    @Req() request: Request & { user: AccessTokenPayload },
+  ) {
+    return this.avatarService.timeAvatarUpload(file, teamId, request.user.sub);
   }
   @Get(':image')
  findOne(@Param('image') image: string, @Res() res: Response) {
@@ -56,10 +56,5 @@ export class AvatarController {
     @Req() request: Request & { user: AccessTokenPayload },
   ) {
     return this.avatarService.deleteTeamAvatar(teamId, request.user.sub);
-  }
-
-  @Delete(':image')
-  remove(@Param('image') image: string) {
-    return this.avatarService.remove("./upload/" + image);
   }
 }

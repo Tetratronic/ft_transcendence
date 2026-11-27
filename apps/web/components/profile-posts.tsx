@@ -7,6 +7,7 @@ import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
+import { getAvatarUrl, getFullName } from "@/lib/display-helpers";
 import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getPostsByAuthor, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
 
@@ -21,36 +22,48 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
   const router = useRouter();
   const { user } = useCurrentUser();
   const canManagePosts = canManage || canModerateContent(user?.role);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [status, setStatus] = useState<Status>("loading");
+  const [result, setResult] = useState<{
+    key: string;
+    posts: Post[];
+    status: Exclude<Status, "loading">;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
 
+  const requestKey = authorId ? `${authorId}:${attempt}` : null;
+
   useEffect(() => {
-    if (!authorId) {
-      setStatus("ready");
-      return;
-    }
+    if (!authorId || !requestKey) return;
 
     const controller = new AbortController();
-    setStatus("loading");
-    setLikeError(null);
 
     getPostsByAuthor(authorId, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        setPosts(data);
-        setStatus("ready");
+        setResult({ key: requestKey, posts: data, status: "ready" });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setStatus("error");
+        setResult({ key: requestKey, posts: [], status: "error" });
       });
 
     return () => controller.abort();
-  }, [authorId, attempt]);
+  }, [authorId, requestKey]);
+
+  const current = requestKey && result?.key === requestKey ? result : null;
+  const status: Status = !authorId ? "ready" : (current?.status ?? "loading");
+  const posts = current?.posts ?? [];
+
+  function setPosts(updater: (currentPosts: Post[]) => Post[]) {
+    if (!requestKey) return;
+    setResult((prev) => ({
+      key: requestKey,
+      status: "ready",
+      posts: updater(prev?.key === requestKey ? prev.posts : []),
+    }));
+  }
 
   async function handleLike(post: Post) {
     const wasLiked = post.likedByMe;
@@ -170,12 +183,12 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
           <div className="flex flex-col gap-3">
             {posts.map((post) => {
               const profile = post.author.profile;
-              const authorName =
-                [profile?.name, profile?.lastName].filter(Boolean).join(" ") ||
-                post.author.username;
-              const avatarUrl = profile?.imageUrl
-                ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
-                : undefined;
+              const authorName = getFullName(
+                profile?.name,
+                profile?.lastName,
+                post.author.username,
+              );
+              const avatarUrl = getAvatarUrl(profile?.imageUrl);
               const team = post.team;
 
               return (

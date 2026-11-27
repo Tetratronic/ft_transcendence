@@ -15,6 +15,20 @@ function apiUrl(path: string): string {
   ).href;
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export function isApiStatus(error: unknown, ...statuses: number[]): error is ApiError {
+  return error instanceof ApiError && statuses.includes(error.status);
+}
+
 /** Extract a readable message from an API JSON error response. */
 export function extractApiMessage(body: unknown, fallback: string): string {
   if (typeof body === "object" && body !== null && "message" in body) {

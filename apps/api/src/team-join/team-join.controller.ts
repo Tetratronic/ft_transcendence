@@ -15,6 +15,12 @@ export class TeamJoinController {
   create( @Param('teamId') teamId: string,@Req() request:Request & { user: AccessTokenPayload }) {
     return this.teamJoinService.create( teamId, request.user.sub);
   }
+
+  @Get('me')
+  getMyRequest(@Param('teamId') teamId: string, @Req() request: Request & { user: AccessTokenPayload }) {
+    return this.teamJoinService.getMyRequest(teamId, request.user.sub);
+  }
+
 //add status pending or 
   @Get()
   findAll(@Param("teamId") teamId: string, @Req() request:Request & { user: AccessTokenPayload }) {
