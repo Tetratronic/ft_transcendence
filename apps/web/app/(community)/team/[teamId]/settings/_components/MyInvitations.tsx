@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { isApiStatus } from '@/lib/api-client'
 
 import { teamApi } from '../_lib/teamApi'
-import type { Invitation } from '../_lib/types'
+import type { Invitation } from '../../../_lib/types'
 import UserAvatar from './UserAvatar'
 
 // For the invited user: accept or reject. Put it on your /team page.

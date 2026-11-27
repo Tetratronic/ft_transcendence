@@ -1,42 +1,31 @@
 "use client";
 
-import { teamApi } from "@/app/(community)/team/[teamId]/settings/_lib/teamApi";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { isApiStatus } from "@/lib/api-client";
 import { useApiResource } from "@/hooks/use-api-resource";
+
+import { TEAM_ENDPOINTS, teamApi } from "@/app/(community)/team/_lib/team-api";
+import type { UserInvitation } from "@/app/(community)/team/_lib/types";
 import { useRealtime } from "@/components/realtime-provider";
 
-type Invitation = {
-  id: string;
-  expireDate: string;
-  team: { name: string };
-  inviter: { username: string };
-};
 
-// ---------- one card ----------
-function InviteCard({ invite, onDone }: { invite: Invitation; onDone: () => void }) {
-  const router = useRouter();
+
+const INVITATIONS_ROUTE = "/team/invitations";
+
+function InviteCard({ invite, onDone }: { invite: UserInvitation; onDone: () => void }) {
   const [loading, setLoading] = useState(false);
 
-  // action is "accept" or "reject"
-  async function handle(action: "accept" | "reject") {
+  async function handleAction(action: "accept" | "reject") {
     setLoading(true);
     try {
       if (action === "accept") await teamApi.acceptInvitation(invite.id);
       else await teamApi.rejectInvitation(invite.id);
       onDone();
-    } catch (err) {
-      if (isApiStatus(err, 401)) {
-        router.replace("/login");
-        return;
-      }
-      if (isApiStatus(err, 404, 409)) {
-        onDone();
-      }
-      // The action reports its error through Sonner.
+    } catch {
+      // Error toast is already displayed by teamApi via Sonner.
     } finally {
       setLoading(false);
     }
@@ -53,10 +42,10 @@ function InviteCard({ invite, onDone }: { invite: Invitation; onDone: () => void
       </CardHeader>
 
       <CardFooter className="flex gap-2">
-        <Button disabled={loading} onClick={() => handle("accept")}>
+        <Button disabled={loading} onClick={() => void handleAction("accept")}>
           Accept
         </Button>
-        <Button disabled={loading} variant="outline" onClick={() => handle("reject")}>
+        <Button disabled={loading} variant="outline" onClick={() => void handleAction("reject")}>
           Reject
         </Button>
       </CardFooter>
@@ -64,18 +53,29 @@ function InviteCard({ invite, onDone }: { invite: Invitation; onDone: () => void
   );
 }
 
-// ---------- the list ----------
 export default function InviteList() {
   const { socket } = useRealtime();
-  const { data: invites, error, reload } = useApiResource<Invitation[]>(socket ? "/team-invite/userRequests" : null);
+  const { data: invites, error, reload } = useApiResource<UserInvitation[]>(
+    socket ? TEAM_ENDPOINTS.myInvitations : null,
+  );
 
   useEffect(() => {
-    const refresh = (href?: string) => { if (href === "/team/invitations") reload(); };
+    const refresh = (href?: string) => {
+      if (href === INVITATIONS_ROUTE) reload();
+    };
     socket?.on("notifications.changed", refresh);
-    return () => { socket?.off("notifications.changed", refresh); };
+    return () => {
+      socket?.off("notifications.changed", refresh);
+    };
   }, [socket, reload]);
 
-  if (error) return <Button variant="ghost" onClick={reload}>Retry loading invitations</Button>;
+  if (error) {
+    return (
+      <Button variant="ghost" onClick={reload}>
+        Retry loading invitations
+      </Button>
+    );
+  }
   if (!invites) return null;
   if (invites.length === 0) return <p>No invitations</p>;
 
