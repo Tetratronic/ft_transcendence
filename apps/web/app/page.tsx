@@ -277,7 +277,7 @@ function HowItWorks() {
             key={step.title}
             className="relative space-y-3 border-l border-border/60 pl-6 md:border-l-0 md:border-t md:pl-0 md:pt-6"
           >
-            <span className="absolute -left-[5px] top-0 size-2.5 rounded-full bg-primary md:-top-[5px] md:left-0" />
+            <span className="absolute -left-1.25 top-0 size-2.5 rounded-full bg-primary md:-top-1.25 md:left-0" />
             <p className="font-mono text-sm text-primary">
               {String(index + 1).padStart(2, "0")}
             </p>

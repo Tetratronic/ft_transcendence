@@ -75,7 +75,7 @@ export function SidebarAccountMenu({
         <Avatar size="lg">
           {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
           <AvatarFallback>
-            {user ? initials : <UserRound aria-hidden="true" className="size-5" />}
+            {user ? initials : <UserRound aria-hidden="false" className="size-5" />}
           </AvatarFallback>
         </Avatar>
         <span className={cn("min-w-0 flex-1", !mobile && "md:hidden xl:block")}>
@@ -90,7 +90,7 @@ export function SidebarAccountMenu({
         />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="top" align="start" sideOffset={8} className="dark app-theme isolate z-[60]">
+        <Menu.Positioner side="top" align="start" sideOffset={8} className="dark app-theme isolate z-60">
           <Menu.Popup
             aria-label="Account"
             className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-popover/95 p-2 text-popover-foreground shadow-xl outline-none backdrop-blur-xl"
