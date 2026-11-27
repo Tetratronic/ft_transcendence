@@ -6,9 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { API_URL } from "@/lib/api";
 import { canModerateContent } from "@/lib/moderation-permissions";
-import { deletePost, getPostsByAuthor, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { deletePost, getPostsByAuthor, likePost, unlikePost, type Post } from "@/lib/posts-api";
 
 type ProfilePostsProps = {
   authorId: string | null | undefined;
@@ -168,48 +167,20 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
           </p>
         ) : (
           <div className="flex flex-col gap-3">
-            {posts.map((post) => {
-              const profile = post.author.profile;
-              const authorName =
-                [profile?.name, profile?.lastName].filter(Boolean).join(" ") ||
-                post.author.username;
-              const avatarUrl = profile?.imageUrl
-                ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
-                : undefined;
-              const team = post.team;
-
-              return (
-                <PostCard
-                  key={post.id}
-                  authorName={authorName}
-                  username={post.author.username}
-                  avatarUrl={avatarUrl}
-                  time={relativeTime(post.createdAt)}
-                  content={post.content}
-                  category={post.category.name}
-                  team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
-                  onOpenTeam={
-                    team
-                      ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
-                      : undefined
-                  }
-                  imageUrl={
-                    post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
-                  }
-                  likeCount={post.likeCount}
-                  commentCount={post.commentCount}
-                  liked={post.likedByMe}
-                  isOwner={canManage}
-                  canManage={canManagePosts}
-                  onEdit={() => setEditingPost(post)}
-                  onDelete={() => void handleDelete(post)}
-                  onLike={() => void handleLike(post)}
-                  onComment={() => openPost(post.id)}
-                  onOpen={() => openPost(post.id)}
-                  onShare={() => handleShare(post)}
-                />
-              );
-            })}
+            {posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                currentUserId={user?.id}
+                canManage={canManagePosts}
+                onEdit={() => setEditingPost(post)}
+                onDelete={() => void handleDelete(post)}
+                onLike={() => void handleLike(post)}
+                onComment={() => openPost(post.id)}
+                onOpen={() => openPost(post.id)}
+                onShare={() => handleShare(post)}
+              />
+            ))}
           </div>
         )}
         </CardContent>
