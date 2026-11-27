@@ -264,7 +264,7 @@ export function useChat(
     if (conversationId) void loadMessages(conversationId);
   }, [loadConversations, loadMessages, refreshUnreadSummary]);
 
-  const { realtimeState, realtimeError } = useChatRealtime({
+  const { realtimeState, realtimeError, onlineUserIds } = useChatRealtime({
     userId,
     conversationId: activeConversationId,
     onMessageCreated,
@@ -324,6 +324,11 @@ export function useChat(
     (conversation) => conversation.conversationId === activeConversationId,
   );
   const threadParticipant = selectedConversation?.participant ?? selectedFriend;
+  const isParticipantOnline = Boolean(
+    realtimeState === "connected" &&
+      threadParticipant?.id &&
+      onlineUserIds.has(threadParticipant.id),
+  );
 
   function selectConversation(conversation: ChatConversation) {
     if (sending || activeConversationId === conversation.conversationId) return;
@@ -527,6 +532,8 @@ export function useChat(
     sending,
     realtimeState,
     realtimeError,
+    isParticipantOnline,
+    onlineUserIds,
     peerReadMessageId,
     unreadSummary,
     refreshUnreadSummary,
