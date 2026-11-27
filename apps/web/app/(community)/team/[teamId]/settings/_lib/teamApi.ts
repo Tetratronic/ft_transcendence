@@ -1,26 +1,21 @@
 import { withMutationToast } from '@/lib/mutation-notifications'
-import { apiFetch } from '@/lib/api-client'
-import type { Invitation, Me, SearchUser, Team, TeamMember, TeamStatus } from './types'
+import { ApiError, apiFetch, extractApiMessage } from '@/lib/api-client'
+import type { CurrentUser } from '@/hooks/use-current-user'
+import type { Invitation, SearchUser, Team, TeamMember, TeamRole } from '../../../_lib/types'
+
+type Me = CurrentUser
+type TeamStatus = TeamRole
 
 // Every backend call lives here. If a route differs in NestJS, change it in this file only.
 
-// The backend may return the error message as a string or as an array.
-function getErrorMessage(json: unknown): string {
-  const message = (json as { message?: unknown } | null)?.message
-
-  if (Array.isArray(message)) return message.join(', ')
-  if (typeof message === 'string') return message
-  return 'Something went wrong.'
-}
-
-// Calls the API, returns the JSON, and throws an Error with the message on failure.
+// Calls the API, returns the JSON, and throws an ApiError with the message and status on failure.
 async function request<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiFetch(path, init)
   const json = await response.json().catch(function () {
     return null // DELETE may have no body
   })
 
-  if (!response.ok) throw new Error(getErrorMessage(json))
+  if (!response.ok) throw new ApiError(extractApiMessage(json, 'Something went wrong.'), response.status)
   return json as T
 }
 

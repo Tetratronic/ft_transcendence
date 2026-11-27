@@ -1,11 +1,12 @@
-import { apiFetch } from "@/lib/api-client"
+import { ApiError, apiFetch, extractApiMessage } from "@/lib/api-client"
 import { withMutationToast } from "@/lib/mutation-notifications";
-import { API_URL } from "@/lib/api"
-import type { CurrentUser, JoinRequest, teamInvitations } from "../settings/_lib/types"
+import type { CurrentUser } from "@/hooks/use-current-user";
+import type { TeamRequest } from "../../_lib/types";
+
+type teamInvitations = TeamRequest;
+type JoinRequest = TeamRequest;
 
 
-// Where your NestJS serves uploaded images
-export const IMAGE_BASE = "http://localhost:3001/avatar/"
 
 // All backend paths in one place (API_URL is added for you)
 export const endpoints = {
@@ -16,6 +17,8 @@ export const endpoints = {
   TeamRequests: (teamId: string) => `/team-invite/${teamId}/teamRequests`,
   // GET: all join requests of this team (TeamJoinController.findAll)
   joinRequests: (teamId: string) => `/team/${teamId}/team-join`,
+  // GET: current user's own join request status for this team
+  myJoinRequest: (teamId: string) => `/team/${teamId}/team-join/me`,
   // PATCH: accept one join request
   acceptRequest: (teamId: string, requestId: string) =>
     `/team/${teamId}/team-join/${requestId}/accept`,
@@ -44,7 +47,7 @@ async function request(path: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(typeof body?.message === "string" ? body.message : "Could not complete the team request.")
+    throw new ApiError(extractApiMessage(body, "Could not complete the team request."), response.status)
   }
   return response
 }
@@ -77,6 +80,23 @@ export async function answerJoinRequest(
     : endpoints.rejectRequest(teamId, requestId)
 
   await withMutationToast(request(path, { method: "PATCH" }), accept ? "Join request accepted." : "Join request declined.")
+}
+
+export type MyJoinRequest = {
+  id: string
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELED"
+  createdAt: string
+  expireDate: string
+  expired: boolean
+}
+
+export async function getMyJoinRequest(
+  teamId: string,
+  signal?: AbortSignal
+): Promise<MyJoinRequest | null> {
+  const response = await request(endpoints.myJoinRequest(teamId), { signal })
+  const text = await response.text()
+  return text ? (JSON.parse(text) as MyJoinRequest) : null
 }
 
 export async function sendJoinRequest(teamId: string) {

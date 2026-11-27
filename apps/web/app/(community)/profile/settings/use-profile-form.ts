@@ -1,160 +1,189 @@
-'use client'
+"use client";
 
-import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
+import { apiFetch, extractApiMessage } from "@/lib/api-client";
+import { withMutationToast } from "@/lib/mutation-notifications";
 import {
-  ALLOWED_IMAGE_TYPES, API, EMPTY, IMAGE_MAX_BYTES, UPDATE_METHOD, userEmpty, type Form,
-} from './config'
-import { formApiUser, fromApi, toApi } from './mappers'
-import { validate } from './validate'
-import { User } from '@/lib/users'
-import { apiFetch } from '@/lib/api-client'
+  EMPTY_PROFILE_FORM,
+  formToProfilePayload,
+  PROFILE_ENDPOINTS,
+  PROFILE_IMAGE_RULES,
+  profileToForm,
+  validateProfileForm,
+  type ProfileForm,
+} from "../_lib/profile-config";
 
 /**
- * Everything about the form's data lives here: loading, editing, saving, uploading.
- * The page component only has to display it.
+ * Manages all state and API calls for the profile settings page:
+ * loading, editing, validation, saving, and avatar upload/delete.
  */
 export function useProfileForm() {
-  const [user, setUser] = useState<User>(userEmpty);
-  const [form, setForm] = useState<Form>(EMPTY)       // what the user sees now
-  const [initial, setInitial] = useState<Form>(EMPTY) // what is saved on the server
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [deletingPhoto, setDeletingPhoto] = useState(false)
+  const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE_FORM);
+  const [initial, setInitial] = useState<ProfileForm>(EMPTY_PROFILE_FORM);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [deletingPhoto, setDeletingPhoto] = useState(false);
 
   /* ---------- Derived values ---------- */
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial) // unsaved changes?
-  const errors = useMemo(() => validate(form), [form])
-  const errorCount = Object.keys(errors).length
-  console.log(errorCount, "error count ");
-  const hasErrors = errorCount > 0
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const errors = useMemo(() => validateProfileForm(form), [form]);
+  const errorCount = Object.keys(errors).length;
+  const hasErrors = errorCount > 0;
 
-  /* ---------- Editing ---------- */
-  // set('name', 'Sara') changes one field and keeps the others.
-  function set<K extends keyof Form>(key: K, value: Form[K]) {
-    setForm((current) => ({ ...current, [key]: value }))
+  /* ---------- Editing helpers ---------- */
+  function set<K extends keyof ProfileForm>(key: K, value: ProfileForm[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
   }
 
   function discard() {
-    setForm(initial)
+    setForm(initial);
   }
 
-  /* ---------- Load once when the page opens ---------- */
+  /* ---------- Initial load ---------- */
   useEffect(() => {
-    let cancelled = false // stops us from updating state after leaving the page
+    const controller = new AbortController();
 
     async function load() {
       try {
-        const res = await fetch(API.getProfile, { credentials: 'include' })
-        if (!res.ok) throw new Error()
-        const json  = await res.json();
-        const data = fromApi(json)
-        const U = formApiUser(json);
-        if (cancelled) return
-        setUser(U);
-        setForm(data)
-        setInitial(data)
-      } catch {
-        if (!cancelled) toast.error('Could not load your profile. Refresh to try again.')
+        const res = await apiFetch(PROFILE_ENDPOINTS.me, { signal: controller.signal });
+        if (!res.ok) throw new Error();
+
+        const loaded = profileToForm(await res.json());
+        if (controller.signal.aborted) return;
+        setForm(loaded);
+        setInitial(loaded);
+      } catch (err) {
+        if (controller.signal.aborted || (err as Error)?.name === "AbortError") return;
+        toast.error("Could not load your profile. Refresh to try again.");
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
-    load()
-    return () => { cancelled = true }
-  }, [])
+    void load();
+    return () => controller.abort();
+  }, []);
 
-  /* ---------- Save ---------- */
+  /* ---------- Save profile ---------- */
   async function save() {
     if (hasErrors) {
-      toast.error('Fix the highlighted fields before saving.')
-      return
+      toast.error("Fix the highlighted fields before saving.");
+      return;
     }
 
-    setSaving(true)
+    setSaving(true);
     try {
-      const res = await fetch(API.updateProfile, {
-        method: UPDATE_METHOD,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(toApi(form)),
-      })
+      const saved = await withMutationToast(
+        (async () => {
+          const res = await apiFetch(PROFILE_ENDPOINTS.me, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(formToProfilePayload(form)),
+          });
 
-      if (!res.ok) {
-        const body = await res.json().catch(() => null)
-        // Nest returns validation errors as an array of strings
-        const message = Array.isArray(body?.message) ? body.message.join('\n') : body?.message
-        throw new Error(message || 'Could not save your profile.')
-      }
+          const body = await res.json().catch(() => null);
+          if (!res.ok) {
+            throw new Error(extractApiMessage(body, "Could not save your profile."));
+          }
+          return profileToForm(body ?? { ...form });
+        })(),
+        "Profile saved",
+      );
 
-      const saved = fromApi(await res.json().catch(() => ({ ...form })))
-      const next = { ...saved, imageUrl: form.imageUrl } // image is handled by upload
-      setForm(next)
-      setInitial(next)
-      toast.success('Profile saved')
-    } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Could not save your profile.')
+      const next = { ...saved, imageUrl: form.imageUrl };
+      setForm(next);
+      setInitial(next);
+    } catch {
+      // Error toast is already shown by withMutationToast.
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
-  /* ---------- Upload photo ---------- */
+  /* ---------- Upload avatar ---------- */
   async function uploadPhoto(file: File) {
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      toast.error('Use a JPG, PNG, or WebP image.')
-      return
+    if (!PROFILE_IMAGE_RULES.allowedTypes.includes(file.type)) {
+      toast.error("Use a JPG, PNG, or WebP image.");
+      return;
     }
-    if (file.size > IMAGE_MAX_BYTES) {
-      toast.error('The image must be 2 MB or smaller.')
-      return
+    if (file.size > PROFILE_IMAGE_RULES.maxBytes) {
+      toast.error(`The image must be ${PROFILE_IMAGE_RULES.maxMb} MB or smaller.`);
+      return;
     }
 
-    setUploading(true)
+    setUploading(true);
     try {
-      const body = new FormData()
-      body.append('image', file)
+      const imageUrl = await withMutationToast(
+        (async () => {
+          const body = new FormData();
+          body.append("image", file);
 
-      const res = await fetch(API.uploadImage, { method: 'POST', credentials: 'include', body })
-      if (!res.ok) throw new Error()
+          const res = await apiFetch(PROFILE_ENDPOINTS.uploadAvatar, {
+            method: "POST",
+            body,
+          });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json?.imageUrl) {
+            throw new Error(extractApiMessage(json, "Could not upload the photo."));
+          }
+          return String(json.imageUrl);
+        })(),
+        "Photo updated",
+      );
 
-      const { imageUrl } = await res.json()
-      if (!imageUrl) throw new Error('Missing image URL')
-      set('imageUrl', imageUrl)
-      setInitial((current) => ({ ...current, imageUrl })) // already saved on the server
-      toast.success('Photo updated')
+      set("imageUrl", imageUrl);
+      setInitial((current) => ({ ...current, imageUrl }));
     } catch {
-      toast.error('Could not upload the photo.')
+      // Error toast is already shown by withMutationToast.
     } finally {
-      setUploading(false)
+      setUploading(false);
     }
   }
 
-  /* ---------- Delete photo ---------- */
+  /* ---------- Delete avatar ---------- */
   async function deletePhoto() {
-    if (!form.imageUrl || deletingPhoto) return
-    setDeletingPhoto(true)
-    try {
-      const res = await apiFetch('/avatar/me', { method: 'DELETE' })
-      if (!res.ok) throw new Error()
+    if (!form.imageUrl || deletingPhoto) return;
 
-      set('imageUrl', '')
-      setInitial((current) => ({ ...current, imageUrl: '' }))
-      toast.success('Photo deleted')
+    setDeletingPhoto(true);
+    try {
+      await withMutationToast(
+        (async () => {
+          const res = await apiFetch(PROFILE_ENDPOINTS.deleteAvatar, { method: "DELETE" });
+          if (!res.ok) {
+            const body = await res.json().catch(() => null);
+            throw new Error(extractApiMessage(body, "Could not delete the photo."));
+          }
+        })(),
+        "Photo deleted",
+      );
+
+      set("imageUrl", "");
+      setInitial((current) => ({ ...current, imageUrl: "" }));
     } catch {
-      toast.error('Could not delete the photo.')
+      // Error toast is already shown by withMutationToast.
     } finally {
-      setDeletingPhoto(false)
+      setDeletingPhoto(false);
     }
   }
 
   return {
-    form, set, discard,
-    errors, errorCount, hasErrors,
-    dirty, loading, saving, uploading, deletingPhoto,
-    save, uploadPhoto, deletePhoto, user
-  }
+    form,
+    savedName: initial.name,
+    set,
+    discard,
+    errors,
+    errorCount,
+    hasErrors,
+    dirty,
+    loading,
+    saving,
+    uploading,
+    deletingPhoto,
+    save,
+    uploadPhoto,
+    deletePhoto,
+  };
 }

@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { API_URL } from "@/lib/api";
 import { linkify } from "@/lib/linkify";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 
 export type PostCardProps = {
   className?: string;
@@ -131,14 +132,10 @@ export function PostCard({
   onEdit,
   onDelete,
 }: PostCardProps) {
-  const displayAvatarUrl = team
-    ? team.imageUrl
-      ? `${API_URL}/avatar/${encodeURIComponent(team.imageUrl)}`
-      : undefined
-    : avatarUrl;
+  const displayAvatarUrl = team ? getAvatarUrl(team.imageUrl) : avatarUrl;
   const displayName = team?.name ?? authorName;
   const displayHandle = team?.slug ?? username;
-  const displayInitials = (team?.name ?? username).slice(0, 2).toUpperCase();
+  const displayInitials = getShortInitials(team?.name ?? username);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const canManage = canManageProp ?? isOwner;
