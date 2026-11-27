@@ -1,195 +1,183 @@
-'use client'
+"use client";
 
-import { useEffect, useState } from 'react'
-import { UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { useEffect, useState } from "react";
+import { UserRoundCheck, UserRoundPlus } from "lucide-react";
 
 import {
   acceptFriendRequest,
   getBlockedUsers,
   getFriends,
   sendFriendRequest,
-} from '@/app/(community)/friends/friends-api'
+} from "@/app/(community)/friends/friends-api";
 import type {
   IncomingFriendRequest,
   OutgoingFriendRequest,
-} from '@/app/(community)/friends/types'
-import { Button } from '@/components/ui/button'
-import { useCurrentUser } from '@/hooks/use-current-user'
-import { apiFetch } from '@/lib/api-client'
+} from "@/app/(community)/friends/types";
+import { Button } from "@/components/ui/button";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { apiFetch } from "@/lib/api-client";
+
+const FRIEND_REQUEST_ENDPOINTS = {
+  outgoing: "/friends/requests/outgoing",
+  pending: "/friends/requests/pending",
+} as const;
 
 type FriendRelation =
-  | { status: 'loading' }
-  | { status: 'none' }
-  | { status: 'friends' }
-  | { status: 'outgoing' }
-  | { status: 'incoming'; requestId: string }
-  | { status: 'blocked' }
-  | { status: 'error' }
+  | { status: "loading" }
+  | { status: "none" }
+  | { status: "friends" }
+  | { status: "outgoing" }
+  | { status: "incoming"; requestId: string }
+  | { status: "blocked" };
+
+/** Extracts an array from a Promise.allSettled entry, or [] if it failed. */
+function settledArray<T>(result: PromiseSettledResult<T[]>): T[] {
+  return result.status === "fulfilled" && Array.isArray(result.value) ? result.value : [];
+}
+
+async function fetchJsonArray<T>(path: string, signal: AbortSignal): Promise<T[]> {
+  const res = await apiFetch(path, { signal });
+  return res.ok ? ((await res.json()) as T[]) : [];
+}
+
+async function resolveFriendRelation(
+  targetUserId: string,
+  signal: AbortSignal,
+): Promise<FriendRelation> {
+  const [friendsRes, blockedRes, outgoingRes, incomingRes] = await Promise.allSettled([
+    getFriends(),
+    getBlockedUsers(),
+    fetchJsonArray<OutgoingFriendRequest>(FRIEND_REQUEST_ENDPOINTS.outgoing, signal),
+    fetchJsonArray<IncomingFriendRequest>(FRIEND_REQUEST_ENDPOINTS.pending, signal),
+  ]);
+
+  if (settledArray(friendsRes).some((f) => f.friend?.id === targetUserId)) {
+    return { status: "friends" };
+  }
+  if (settledArray(blockedRes).some((b) => b.user?.id === targetUserId)) {
+    return { status: "blocked" };
+  }
+  if (settledArray(outgoingRes).some((r) => r.addresseeId === targetUserId)) {
+    return { status: "outgoing" };
+  }
+
+  const incomingRequest = settledArray(incomingRes).find((r) => r.requesterId === targetUserId);
+  if (incomingRequest) {
+    return { status: "incoming", requestId: incomingRequest.id };
+  }
+
+  return { status: "none" };
+}
 
 export default function InviteFeat({ targetUserId }: { targetUserId: string | null }) {
-  const { user: currentUser } = useCurrentUser()
+  const { user: currentUser } = useCurrentUser();
   const [relationState, setRelationState] = useState<{
-    key: string
-    relation: FriendRelation
-  } | null>(null)
-  const [friendBusy, setFriendBusy] = useState(false)
-  const [friendErrorState, setFriendErrorState] = useState<{
-    key: string
-    message: string
-  } | null>(null)
+    key: string;
+    relation: FriendRelation;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
 
-  const isOwnProfile = Boolean(currentUser && targetUserId && currentUser.id === targetUserId)
+  const isOwnProfile = Boolean(currentUser && targetUserId && currentUser.id === targetUserId);
   const relationKey =
-    currentUser && targetUserId && !isOwnProfile
-      ? `${currentUser.id}:${targetUserId}`
-      : null
+    currentUser && targetUserId && !isOwnProfile ? `${currentUser.id}:${targetUserId}` : null;
 
   useEffect(() => {
-    if (!relationKey || !targetUserId) return
+    if (!relationKey || !targetUserId) return;
+    const controller = new AbortController();
 
-    let active = true
-    const controller = new AbortController()
-
-    ;(async () => {
-      const [friendsRes, blockedRes, outgoingRes, incomingRes] = await Promise.allSettled([
-        getFriends(),
-        getBlockedUsers(),
-        apiFetch('/friends/requests/outgoing', { signal: controller.signal }).then((r) =>
-          r.ok ? (r.json() as Promise<OutgoingFriendRequest[]>) : [],
-        ),
-        apiFetch('/friends/requests/pending', { signal: controller.signal }).then((r) =>
-          r.ok ? (r.json() as Promise<IncomingFriendRequest[]>) : [],
-        ),
-      ])
-      if (!active || controller.signal.aborted) return
-
-      const friends =
-        friendsRes.status === 'fulfilled' && Array.isArray(friendsRes.value)
-          ? friendsRes.value
-          : []
-      const blocked =
-        blockedRes.status === 'fulfilled' && Array.isArray(blockedRes.value)
-          ? blockedRes.value
-          : []
-      const outgoing =
-        outgoingRes.status === 'fulfilled' && Array.isArray(outgoingRes.value)
-          ? outgoingRes.value
-          : []
-      const incoming =
-        incomingRes.status === 'fulfilled' && Array.isArray(incomingRes.value)
-          ? incomingRes.value
-          : []
-
-      if (friends.some((f) => f.friend?.id === targetUserId)) {
-        setRelationState({ key: relationKey, relation: { status: 'friends' } })
-        return
+    resolveFriendRelation(targetUserId, controller.signal).then((relation) => {
+      if (!controller.signal.aborted) {
+        setRelationState({ key: relationKey, relation });
       }
-      if (blocked.some((b) => b.user?.id === targetUserId)) {
-        setRelationState({ key: relationKey, relation: { status: 'blocked' } })
-        return
-      }
-      if (outgoing.some((r) => r.addresseeId === targetUserId)) {
-        setRelationState({ key: relationKey, relation: { status: 'outgoing' } })
-        return
-      }
-      const incomingReq = incoming.find((r) => r.requesterId === targetUserId)
-      if (incomingReq) {
-        setRelationState({
-          key: relationKey,
-          relation: { status: 'incoming', requestId: incomingReq.id },
-        })
-        return
-      }
+    });
 
-      setRelationState({ key: relationKey, relation: { status: 'none' } })
-    })()
+    return () => controller.abort();
+  }, [relationKey, targetUserId]);
 
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [relationKey, targetUserId])
-
-  const friendRelation: FriendRelation =
+  const relation: FriendRelation =
     relationKey && relationState?.key === relationKey
       ? relationState.relation
-      : { status: 'loading' }
-  const friendError =
-    relationKey && friendErrorState?.key === relationKey ? friendErrorState.message : null
+      : { status: "loading" };
 
-  async function handleInviteFriend() {
-    if (!targetUserId || !relationKey || friendBusy) return
-    setFriendBusy(true)
-    setFriendErrorState(null)
+  const errorMessage =
+    relationKey && errorState?.key === relationKey ? errorState.message : null;
+
+  async function runAction(action: () => Promise<void>, nextRelation: FriendRelation, fallbackError: string) {
+    if (!relationKey || busy) return;
+    setBusy(true);
+    setErrorState(null);
     try {
-      await sendFriendRequest(targetUserId)
-      setRelationState({ key: relationKey, relation: { status: 'outgoing' } })
+      await action();
+      setRelationState({ key: relationKey, relation: nextRelation });
     } catch (error) {
-      setFriendErrorState({
+      setErrorState({
         key: relationKey,
-        message: error instanceof Error ? error.message : 'Unable to send friend request.',
-      })
+        message: error instanceof Error ? error.message : fallbackError,
+      });
     } finally {
-      setFriendBusy(false)
+      setBusy(false);
     }
   }
 
-  async function handleAcceptFriend(requestId: string) {
-    if (!relationKey || friendBusy) return
-    setFriendBusy(true)
-    setFriendErrorState(null)
-    try {
-      await acceptFriendRequest(requestId)
-      setRelationState({ key: relationKey, relation: { status: 'friends' } })
-    } catch (error) {
-      setFriendErrorState({
-        key: relationKey,
-        message: error instanceof Error ? error.message : 'Unable to accept friend request.',
-      })
-    } finally {
-      setFriendBusy(false)
-    }
+  if (!relationKey || relation.status === "loading" || relation.status === "blocked") {
+    return null;
   }
-
-  const showFriendAction =
-    relationKey !== null &&
-    (friendRelation.status === 'none' ||
-      friendRelation.status === 'friends' ||
-      friendRelation.status === 'outgoing' ||
-      friendRelation.status === 'incoming')
-
-  if (!showFriendAction) return null
 
   return (
     <div className="flex flex-col items-center gap-1.5 sm:shrink-0 sm:items-end">
-      {friendRelation.status === 'friends' && (
+      {relation.status === "friends" && (
         <Button size="sm" variant="outline" disabled>
           <UserRoundCheck data-icon="inline-start" />
           Friends
         </Button>
       )}
-      {friendRelation.status === 'none' && (
-        <Button size="sm" disabled={friendBusy} onClick={() => void handleInviteFriend()}>
+
+      {relation.status === "none" && targetUserId && (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void runAction(
+              async () => {
+                await sendFriendRequest(targetUserId);
+              },
+              { status: "outgoing" },
+              "Unable to send friend request.",
+            )
+          }
+        >
           <UserRoundPlus data-icon="inline-start" />
-          {friendBusy ? 'Sending…' : 'Invite friend'}
+          {busy ? "Sending…" : "Invite friend"}
         </Button>
       )}
-      {friendRelation.status === 'outgoing' && (
+
+      {relation.status === "outgoing" && (
         <Button size="sm" variant="outline" disabled>
           Request sent
         </Button>
       )}
-      {friendRelation.status === 'incoming' && (
+
+      {relation.status === "incoming" && (
         <Button
           size="sm"
-          disabled={friendBusy}
-          onClick={() => void handleAcceptFriend(friendRelation.requestId)}
+          disabled={busy}
+          onClick={() =>
+            void runAction(
+              async () => {
+                await acceptFriendRequest(relation.requestId);
+              },
+              { status: "friends" },
+              "Unable to accept friend request.",
+            )
+          }
         >
           <UserRoundCheck data-icon="inline-start" />
-          {friendBusy ? 'Accepting…' : 'Accept request'}
+          {busy ? "Accepting…" : "Accept request"}
         </Button>
       )}
-      {friendError && <p className="text-xs text-destructive">{friendError}</p>}
+
+      {errorMessage && <p className="text-xs text-destructive">{errorMessage}</p>}
     </div>
-  )
+  );
 }

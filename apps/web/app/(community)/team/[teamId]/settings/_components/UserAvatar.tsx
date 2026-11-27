@@ -1,13 +1,20 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { API_URL } from '@/lib/api'
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 
-// Small avatar used in the invite results and the members list.
-export default function UserAvatar({ name, imageUrl }: { name: string | null; imageUrl?: string | null }) {
- 
+/** Small avatar used in user search results and the team members list. */
+export default function UserAvatar({
+  name,
+  imageUrl,
+}: {
+  name: string | null;
+  imageUrl?: string | null;
+}) {
+  const avatarSrc = getAvatarUrl(imageUrl);
+
   return (
     <Avatar>
-      {imageUrl && <AvatarImage src={`${API_URL}/avatar/${imageUrl}`} />}
-      <AvatarFallback>{name?.slice(0, 2).toUpperCase() || '?'}</AvatarFallback>
+      {avatarSrc && <AvatarImage src={avatarSrc} />}
+      <AvatarFallback>{getShortInitials(name)}</AvatarFallback>
     </Avatar>
-  )
+  );
 }

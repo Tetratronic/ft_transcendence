@@ -15,6 +15,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class TeamInviteService {
   constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
+  private async resolveTeam(idOrSlug: string) {
+    const team = await this.prisma.teams.findFirst({
+      where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
+      select: { id: true, name: true },
+    });
+    if (!team) throw new NotFoundException('Team not found');
+    return team;
+  }
+
   private async assertCanManage(teamId: string, actorId: string) {
     const actor = await this.prisma.teamMember.findFirst({
       where: { team_id: teamId, User_id: actorId, role: { in: [Role.OWNER, Role.ADMIN] } },
@@ -22,10 +31,9 @@ export class TeamInviteService {
     if (!actor) throw new ForbiddenException('Only team admins can do this');
   }
 
-  async create(teamId: string, userId: string, actorId: string) {
-   
-    const team = await this.prisma.teams.findUnique({ where: { id: teamId } });
-    if (!team) throw new NotFoundException('Team not found');
+  async create(teamIdOrSlug: string, userId: string, actorId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
 
     await this.assertCanManage(teamId, actorId);
 
@@ -113,7 +121,10 @@ export class TeamInviteService {
     }
   }
 
-  async cancelRequest(teamId: string, id: string, actorId: string) {
+  async cancelRequest(teamIdOrSlug: string, id: string, actorId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
+
     await this.assertCanManage(teamId, actorId);
 
     const { count } = await this.prisma.teamInvitation.updateMany({
@@ -137,7 +148,10 @@ export class TeamInviteService {
     return this.prisma.teamInvitation.delete({ where: { id } });
   }
 
-  async teamRequest(teamId: string, actorId: string) {
+  async teamRequest(teamIdOrSlug: string, actorId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
+
     await this.assertCanManage(teamId, actorId);
     return this.prisma.teamInvitation.findMany({ where: { teamId } });
   }

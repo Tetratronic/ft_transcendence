@@ -1,10 +1,10 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { LogOut } from 'lucide-react'
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,33 +15,28 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { teamApi } from "../../../_lib/team-api";
+import type { Team } from "../../../_lib/types";
 
-import { teamApi } from '../_lib/teamApi'
-import type { Team } from '../_lib/types'
-
-type Props = {
-  team: Team
-}
-
-// Admin (non-owner) only: leave the team.
-export default function LeaveTeam({ team }: Props) {
-  const router = useRouter()
-  const [leaving, setLeaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+/** Admin (non-owner) only: leave the team from settings. */
+export default function LeaveTeam({ team }: { team: Team }) {
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleLeave() {
-    if (leaving) return
-    setLeaving(true)
-    setError(null)
+    if (leaving) return;
+    setLeaving(true);
+    setError(null);
     try {
-      await teamApi.leave(team.id)
-      router.push('/team')
+      await teamApi.leave(team.id);
+      router.push("/team");
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not leave the team.')
-      setLeaving(false)
+      setError(err instanceof Error ? err.message : "Could not leave the team.");
+      setLeaving(false);
     }
   }
 
@@ -50,7 +45,8 @@ export default function LeaveTeam({ team }: Props) {
       <CardHeader>
         <CardTitle className="text-destructive">Leave team</CardTitle>
         <CardDescription>
-          You will lose your admin access to {team.name} and need a new invite or join request to return.
+          You will lose your admin access to {team.name} and need a new invite or join request to
+          return.
         </CardDescription>
       </CardHeader>
 
@@ -64,24 +60,29 @@ export default function LeaveTeam({ team }: Props) {
         <AlertDialog>
           <AlertDialogTrigger render={<Button variant="destructive" disabled={leaving} />}>
             <LogOut data-icon="inline-start" />
-            {leaving ? 'Leaving…' : 'Leave team'}
+            {leaving ? "Leaving…" : "Leave team"}
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Leave {team.name}?</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to leave <strong>{team.name}</strong>? You will no longer be a member or admin of this team.
+                Are you sure you want to leave <strong>{team.name}</strong>? You will no longer be a
+                member or admin of this team.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel disabled={leaving}>Cancel</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" disabled={leaving} onClick={() => void handleLeave()}>
-                {leaving ? 'Leaving…' : 'Leave team'}
+              <AlertDialogAction
+                variant="destructive"
+                disabled={leaving}
+                onClick={() => void handleLeave()}
+              >
+                {leaving ? "Leaving…" : "Leave team"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
       </CardContent>
     </Card>
-  )
+  );
 }

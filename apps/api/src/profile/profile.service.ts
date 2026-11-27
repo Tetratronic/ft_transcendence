@@ -47,11 +47,15 @@ const PUBLIC_PROFILE_SELECT = {
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
 
- async findOne(id: string) {
-    return await this.prisma.userProfile.findUnique({
-      where: { id},
-      omit: {email: true}
+  async findOne(id: string) {
+    const profile = await this.prisma.userProfile.findFirst({
+      where: {
+        OR: [{ id }, { id_user: id }, { auth: { username: id } }],
+      },
+      select: PUBLIC_PROFILE_SELECT,
     });
+    if (!profile) throw new NotFoundException('Profile not found');
+    return profile;
   }
 
   async update(id: string, updateProfileDto: UpdateProfileDto, actorId: string) {
@@ -82,7 +86,10 @@ export class ProfileService {
     }
 
     try {
-      return await this.prisma.user.delete({ where: { id } });
+      return await this.prisma.user.delete({
+        where: { id },
+        select: { id: true, username: true },
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2025') throw new NotFoundException('User not found');
@@ -180,11 +187,13 @@ export class ProfileService {
       return profile;
     }
   }
-  async deleteMyProfile(user_id:string){
-
-  try {
-    return await this.prisma.user.delete({ where: { id: user_id } })
-  } catch (error) {
+  async deleteMyProfile(user_id: string) {
+    try {
+      return await this.prisma.user.delete({
+        where: { id: user_id },
+        select: { id: true, username: true },
+      });
+    } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2025') throw new NotFoundException('User not found')
       if (error.code === 'P2003')

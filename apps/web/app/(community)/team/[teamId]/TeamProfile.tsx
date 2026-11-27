@@ -1,32 +1,37 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
-import { ChevronLeft } from "lucide-react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import JoinRequests from "./_components/join-requests"
-import MemberList from "./_components/member-list"
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { CreatePost } from "@/components/ui/create-post"
 import { Button } from "@/components/ui/button"
-import TeamActions from "./_components/team-actions"
-import TeamHeader from "./_components/team-header"
-import TeamInfo from "./_components/team-info"
-import TeamInvitations from "./_components/invite-request"
-import { getRole } from "./_lib/get-role"
 import { getCurrentUser } from "./_lib/team-api"
-import { canManageTeams } from "@/lib/moderation-permissions"
-import TeamPosts from "./_components/TeamPosts"
-import type { CurrentUser, Team, TeamMember } from "./settings/_lib/types"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CurrentUser, useCurrentUser } from "@/hooks/use-current-user";
+import { canManageTeams } from "@/lib/moderation-permissions";
+import { getTeamRole } from "../_lib/get-role";
+import type { Team, TeamMember } from "../_lib/types";
+import TeamInvitations from "./_components/invite-request";
+import JoinRequests from "./_components/join-requests";
+import MemberList from "./_components/member-list";
+import PostForm from "./_components/post-form";
+import TeamActions from "./_components/team-actions";
+import TeamHeader from "./_components/team-header";
+import TeamInfo from "./_components/team-info";
+import TeamPosts from "./_components/TeamPosts";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
-// This file only DECIDES what to show. The real UI is in _components.
+/** Decides which team sections and tabs to show based on the viewer's role. */
 export default function TeamProfile({
   team,
   members,
+
 }: {
   team: Team
   members: TeamMember[]
+  
 }) {
+
   const router = useRouter()
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
@@ -40,16 +45,14 @@ export default function TeamProfile({
   }, [router])
 
   if (!user) {
-    return <p className="p-10 text-muted-foreground">Loading...</p>
+    return <p className="p-10 text-muted-foreground">Loading...</p>;
   }
 
-  // 1) who is looking?
-  const role = getRole(user, team, members)
+  const role = getTeamRole(user, team, members);
+  const canManage = role === "admin" || canManageTeams(user.role);
+  const canPost = role === "admin" || role === "member";
+  const canSeeRequests = role === "admin" && team.status;
 
-  // 2) what can this person see?
-  const canManage = role === "admin" || canManageTeams(user.role)
-  const canPost = role === "admin" || role === "member"
-  const canSeeRequests = role === "admin" && team.status // status true = team is open
   return (
     <div className="mx-auto w-[90%] max-w-5xl space-y-4 py-10">
       <Link
@@ -62,20 +65,16 @@ export default function TeamProfile({
 
       <TeamHeader team={team} />
 
-      <TeamActions team={team} role={role} canManage={canManage} />
+      <TeamActions team={team} role={role} canManage={canManage}  />
 
       <div className="grid gap-3 md:grid-cols-3">
-        {/* left: info (everyone) */}
-      
-
-        {/* right: tabs */}
         <div className="md:col-span-2">
           <Tabs defaultValue={canPost ? "posts" : "members"}>
             <TabsList>
               {canPost && <TabsTrigger value="posts">Posts</TabsTrigger>}
               <TabsTrigger value="members">Members</TabsTrigger>
               {canSeeRequests && <TabsTrigger value="requests">Requests</TabsTrigger>}
-              {canSeeRequests && <TabsTrigger value="invitations" >Invitations </TabsTrigger>}
+              {canSeeRequests && <TabsTrigger value="invitations">Invitations</TabsTrigger>}
             </TabsList>
 
             {canPost && (
@@ -83,7 +82,7 @@ export default function TeamProfile({
                 <Button onClick={() => setComposerOpen(true)}>Create post</Button>
               </TabsContent>
             )}
-           
+
             <TabsContent value="members">
               <MemberList members={members} />
             </TabsContent>
@@ -93,9 +92,10 @@ export default function TeamProfile({
                 <JoinRequests teamId={team.id} />
               </TabsContent>
             )}
-            {canSeeRequests  && (
+
+            {canSeeRequests && (
               <TabsContent value="invitations">
-                <TeamInvitations teamId={team.id} />
+                <TeamInvitations teamId={team.id}  />
               </TabsContent>
             )}
           </Tabs>
@@ -103,13 +103,13 @@ export default function TeamProfile({
       </div>
       <TeamInfo team={team || null} memberCount={members.length} />
       {(canPost || canManage) && (
-        <TeamPosts teamId={team.id} viewerRole={role} refreshKey={postsVersion} />
+        <TeamPosts teamId={team.id} viewerRole={role} />
       )}
 
       {composerOpen && (
         <CreatePost
           teamId={team.id}
-          onClose={() => setComposerOpen(false)}
+          onClose={() => setComposerOpen(false)}  
           onCreated={() => {
             setComposerOpen(false)
             setPostsVersion((v) => v + 1)
@@ -117,5 +117,5 @@ export default function TeamProfile({
         />
       )}
     </div>
-  )
+  );
 }
