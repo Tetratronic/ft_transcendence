@@ -308,14 +308,7 @@ export function AuthForm({
                     className="pr-11"
                     disabled={isSubmitting}
                     aria-invalid={fieldState.invalid}
-                    aria-describedby={
-                      [
-                        isRegister ? `${formId}-password-help` : "",
-                        fieldState.invalid ? `${formId}-password-error` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
+                    aria-describedby={fieldState.invalid ? `${formId}-password-error` : undefined}
                   />
                   <Button
                     type="button"
@@ -335,12 +328,6 @@ export function AuthForm({
                     )}
                   </Button>
                 </div>
-                {isRegister ? (
-                  <FieldDescription id={`${formId}-password-help`}>
-                    Use 12 to 128 characters. Only the first 72 bytes count when
-                    you sign in. Some characters, like emoji, use several bytes.
-                  </FieldDescription>
-                ) : null}
                 {fieldState.invalid ? (
                   <FieldError
                     id={`${formId}-password-error`}
