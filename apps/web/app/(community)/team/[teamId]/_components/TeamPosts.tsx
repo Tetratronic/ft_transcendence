@@ -156,9 +156,6 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
               content={post.content}
               category={post.category.name}
               team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
-              onOpenTeam={
-                team ? () => router.push(`/team/${encodeURIComponent(team.slug)}`) : undefined
-              }
               imageUrl={post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined}
               likeCount={post.likeCount}
               commentCount={post.commentCount}
