@@ -1,6 +1,10 @@
 import { withMutationToast } from '@/lib/mutation-notifications'
 import { ApiError, apiFetch, extractApiMessage } from '@/lib/api-client'
-import type { Invitation, Me, SearchUser, Team, TeamMember, TeamStatus } from './types'
+import type { CurrentUser } from '@/hooks/use-current-user'
+import type { Invitation, SearchUser, Team, TeamMember, TeamRole } from '../../../_lib/types'
+
+type Me = CurrentUser
+type TeamStatus = TeamRole
 
 // Every backend call lives here. If a route differs in NestJS, change it in this file only.
 

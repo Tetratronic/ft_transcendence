@@ -1,9 +1,10 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
-import { Settings } from "lucide-react"
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Settings } from "lucide-react";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,130 +15,125 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { isApiStatus } from "@/lib/api-client"
-import { getMyJoinRequest, leaveTeam, sendJoinRequest } from "../_lib/team-api"
-import type { Team, ViewerRole } from "../settings/_lib/types"
+} from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { teamApi } from "../../_lib/team-api";
+import type { Team, ViewerRole } from "../../_lib/types";
+import { isApiStatus } from "@/lib/api-client";
 
-// The buttons under the header. Which one shows depends on the role:
-//   admin   -> Settings
-//   member  -> Leave team
-//   visitor -> Request to join (only if the team is open)
+/**
+ * Role-based action buttons under the team header:
+ * - manager -> Settings link
+ * - member  -> Leave team dialog
+ * - visitor -> Request to join (when open) or closed notice
+ */
 export default function TeamActions({
   team,
   role,
   canManage,
-  onRefresh,
 }: {
-  team: Team
-  role: ViewerRole
-  canManage: boolean
-  onRefresh?: () => void
+  team: Team;
+  role: ViewerRole;
+  canManage: boolean;
 }) {
-  const router = useRouter()
-  const [requestSent, setRequestSent] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [checkingRequest, setCheckingRequest] = useState(
-    !canManage && role === "visitor" && team.status
-  )
-  const [message, setMessage] = useState("")
-  const [leaveOpen, setLeaveOpen] = useState(false)
-  const [leaving, setLeaving] = useState(false)
+  const router = useRouter();
+  const canRequestToJoin = !canManage && role === "visitor" && team.status;
+
+  const [joinStatus, setJoinStatus] = useState<{ teamId: string; sent: boolean } | null>(null);
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    if (canManage || role !== "visitor" || !team.status) {
-      setCheckingRequest(false)
-      return
-    }
+    if (!canRequestToJoin) return;
 
-    const controller = new AbortController()
-    setCheckingRequest(true)
+    const controller = new AbortController();
 
-    getMyJoinRequest(team.id, controller.signal)
+    teamApi
+      .getMyJoinRequest(team.id, controller.signal)
       .then((existing) => {
-        if (controller.signal.aborted) return
-        setRequestSent(existing?.status === "PENDING" && !existing.expired)
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return
-        if (isApiStatus(err, 401)) {
-          router.replace("/login")
-        } else if (isApiStatus(err, 404) && err.message.toLowerCase().includes("team not found")) {
-          router.replace("/team")
+        if (!controller.signal.aborted) {
+          setJoinStatus({
+            teamId: team.id,
+            sent: existing?.status === "PENDING" && !existing.expired,
+          });
         }
-        // Ignore other lookup failures so the visitor can still try requesting.
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setCheckingRequest(false)
-      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setJoinStatus({ teamId: team.id, sent: false });
+        }
+      });
 
-    return () => controller.abort()
-  }, [canManage, role, team.id, team.status, router])
+    return () => controller.abort();
+  }, [canRequestToJoin, team.id]);
+
+  const checkingRequest = canRequestToJoin && joinStatus?.teamId !== team.id;
+  const requestSent = joinStatus?.teamId === team.id && joinStatus.sent;
 
   async function handleJoin() {
-    if (sending || requestSent) return
-    setSending(true)
-    setMessage("")
+    if (sending || requestSent) return;
+    setSending(true);
+    setMessage("");
 
     try {
-      await sendJoinRequest(team.id)
-      setRequestSent(true)
+      await teamApi.sendJoinRequest(team.id);
+      setJoinStatus({ teamId: team.id, sent: true });
     } catch (err) {
       const errorMessage =
-        err instanceof Error ? err.message : "Could not send the request. Try again."
-      const lower = errorMessage.toLowerCase()
-      if (isApiStatus(err, 401)) {
-        router.replace("/login")
-        return
-      }
+        err instanceof Error ? err.message : "Could not send the request. Try again.";
+      const lower = errorMessage.toLowerCase();
+
       if (isApiStatus(err, 404) && lower.includes("team not found")) {
-        router.replace("/team")
-        return
+        router.replace("/team");
+        return;
       }
       if (isApiStatus(err, 409)) {
         if (lower.includes("already sent")) {
-          setRequestSent(true)
-          return
+          setJoinStatus({ teamId: team.id, sent: true });
+          return;
         }
         if (lower.includes("already in this team") || lower.includes("closed")) {
-          onRefresh?.()
-          return
+          setMessage(errorMessage);
+          return;
         }
-        getMyJoinRequest(team.id)
-          .then((existing) => setRequestSent(existing?.status === "PENDING" && !existing.expired))
-          .catch(() => undefined)
+        teamApi
+          .getMyJoinRequest(team.id)
+          .then((existing) => {
+            setJoinStatus({
+              teamId: team.id,
+              sent: existing?.status === "PENDING" && !existing.expired,
+            });
+          })
+          .catch(() => undefined);
       }
-      setMessage(errorMessage)
+      if (errorMessage === "Request already sent") {
+        setJoinStatus({ teamId: team.id, sent: true });
+      } else {
+        setMessage(errorMessage);
+      }
     } finally {
-      setSending(false)
+      setSending(false);
     }
   }
 
   async function handleLeave() {
-    if (leaving) return
-    setLeaving(true)
-    setMessage("")
+    if (leaving) return;
+    setLeaving(true);
+    setMessage("");
 
     try {
-      await leaveTeam(team.id)
-      setLeaveOpen(false)
-      router.push("/team")
-    } catch (err) {
-      setLeaveOpen(false)
-      setLeaving(false)
-      if (isApiStatus(err, 401)) {
-        router.replace("/login")
-        return
-      }
-      if (isApiStatus(err, 404) && err.message.toLowerCase().includes("team not found")) {
-        router.replace("/team")
-        return
-      }
-      setMessage(err instanceof Error ? err.message : "Could not leave the team. Try again.")
+      await teamApi.leave(team.id);
+      setLeaveOpen(false);
+      router.push("/team");
+    } catch {
+      setLeaveOpen(false);
+      setMessage("Could not leave the team. Try again.");
+      setLeaving(false);
     }
   }
-  
+
   return (
     <div className="flex flex-wrap items-center gap-3">
       {canManage && (
@@ -154,7 +150,7 @@ export default function TeamActions({
         <AlertDialog
           open={leaveOpen}
           onOpenChange={(open) => {
-            if (!leaving) setLeaveOpen(open)
+            if (!leaving) setLeaveOpen(open);
           }}
         >
           <AlertDialogTrigger render={<Button variant="outline" disabled={leaving} />}>
@@ -164,7 +160,8 @@ export default function TeamActions({
             <AlertDialogHeader>
               <AlertDialogTitle>Leave {team.name}?</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to leave <strong>{team.name}</strong>? You will need a new invite or join request to return.
+                Are you sure you want to leave <strong>{team.name}</strong>? You will need a new
+                invite or join request to return.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -181,7 +178,7 @@ export default function TeamActions({
         </AlertDialog>
       )}
 
-      {!canManage && role === "visitor" && team.status && (
+      {canRequestToJoin && (
         <Button onClick={handleJoin} disabled={checkingRequest || sending || requestSent}>
           {sending ? "Sending…" : requestSent ? "Request sent" : "Request to join"}
         </Button>
@@ -195,5 +192,5 @@ export default function TeamActions({
 
       {message && <p className="text-sm text-destructive">{message}</p>}
     </div>
-  )
+  );
 }

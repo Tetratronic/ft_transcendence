@@ -1,7 +1,10 @@
 import { ApiError, apiFetch, extractApiMessage } from "@/lib/api-client"
 import { withMutationToast } from "@/lib/mutation-notifications";
-import { API_URL } from "@/lib/api"
-import type { CurrentUser, JoinRequest, teamInvitations } from "../settings/_lib/types"
+import type { CurrentUser } from "@/hooks/use-current-user";
+import type { TeamRequest } from "../../_lib/types";
+
+type teamInvitations = TeamRequest;
+type JoinRequest = TeamRequest;
 
 
 

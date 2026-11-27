@@ -1,42 +1,47 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
+import { useState } from "react";
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getFullName } from "@/lib/display-helpers";
+import { teamApi } from "../../../_lib/team-api";
+import type { TeamMember, TeamRole } from "../../../_lib/types";
+import UserAvatar from "./UserAvatar";
 
-import { teamApi } from '../_lib/teamApi'
-import type { Role, TeamMember } from '../_lib/types'
-import UserAvatar from './UserAvatar'
+type MembersListProps = {
+  teamId: string;
+  members: TeamMember[];
+  myId: string;
+  myRole: TeamRole;
+  onChanged: () => void;
+};
 
-type Props = {
-  teamId: string
-  members: TeamMember[]
-  myId: string
-  myRole: Role
-  onChanged: () => void
+/** Owner can remove anyone except themself; admins can remove plain members. */
+function canRemoveMember(myRole: TeamRole, myId: string, target: TeamMember): boolean {
+  if (target.User_id === myId || target.role === "OWNER") return false;
+  if (myRole === "OWNER") return true;
+  return myRole === "ADMIN" && target.role === "USER";
 }
 
-// Owner can remove anyone (except themself). Admin can remove plain members.
-function canRemove(myRole: Role, myId: string, target: TeamMember) {
-  if (target.User_id === myId || target.role === 'OWNER') return false
-  if (myRole === 'OWNER') return true
-  return myRole === 'ADMIN' && target.role === 'USER'
-}
-
-export default function MembersList({ teamId, members, myId, myRole, onChanged }: Props) {
-  const [error, setError] = useState<string | null>(null)
+export default function MembersList({
+  teamId,
+  members,
+  myId,
+  myRole,
+  onChanged,
+}: MembersListProps) {
+  const [error, setError] = useState<string | null>(null);
 
   async function remove(member: TeamMember) {
-    setError(null)
+    setError(null);
     try {
-      
-      await teamApi.removeMember(teamId, member.User_id)
-      onChanged()
+      await teamApi.removeMember(teamId, member.User_id);
+      onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not remove the member.')
+      setError(err instanceof Error ? err.message : "Could not remove the member.");
     }
   }
 
@@ -54,23 +59,23 @@ export default function MembersList({ teamId, members, myId, myRole, onChanged }
         )}
 
         {members.map((member) => {
-          const fullName = `${member.name} ${member.lastname}`.trim() || 'Unknown user'
+          const fullName = getFullName(member.name, member.lastname, "Unknown user");
           return (
             <div key={member.id} className="flex items-center gap-3">
-              <UserAvatar name={member.name || fullName} imageUrl={ member.imageUrl} />
+              <UserAvatar name={member.name || fullName} imageUrl={member.imageUrl} />
               <span className="flex-1 truncate text-sm font-medium">{fullName}</span>
               <Badge variant="outline" className="capitalize">
                 {member.role.toLowerCase()}
               </Badge>
-              {canRemove(myRole, myId, member) && (
-                <Button size="sm" variant="ghost" onClick={() => remove(member)}>
+              {canRemoveMember(myRole, myId, member) && (
+                <Button size="sm" variant="ghost" onClick={() => void remove(member)}>
                   Remove
                 </Button>
               )}
             </div>
-          )
+          );
         })}
       </CardContent>
     </Card>
-  )
+  );
 }
