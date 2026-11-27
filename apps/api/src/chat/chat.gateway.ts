@@ -1,4 +1,4 @@
-import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer, WsException } from '@nestjs/websockets';
+import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer, WsException } from '@nestjs/websockets';
 import { HttpException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -28,8 +28,9 @@ type AuthenticatedSocket = Socket & {
   },
 })
 // implements: like an interface
-export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
+export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
+  private readonly onlineSocketsByUserId = new Map<string, Set<string>>();
 
   constructor(
     private readonly chatService: ChatService,
@@ -46,7 +47,47 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   handleConnection(client: AuthenticatedSocket) {
-    client.emit(ChatServerEvent.Connected, { userId: client.data.userId });
+    const userId = client.data.userId;
+    let sockets = this.onlineSocketsByUserId.get(userId);
+    const becameOnline = !sockets || sockets.size === 0;
+    if (!sockets) {
+      sockets = new Set<string>();
+      this.onlineSocketsByUserId.set(userId, sockets);
+    }
+    sockets.add(client.id);
+
+    client.emit(ChatServerEvent.Connected, { userId });
+    client.emit(ChatServerEvent.PresenceSnapshot, {
+      onlineUserIds: [...this.onlineSocketsByUserId.keys()],
+    });
+
+    if (becameOnline) {
+      client.broadcast.emit(ChatServerEvent.PresenceUpdated, {
+        userId,
+        online: true,
+      });
+    }
+  }
+
+  handleDisconnect(client: AuthenticatedSocket) {
+    const userId = client.data?.userId;
+    if (!userId) {
+      return;
+    }
+
+    const sockets = this.onlineSocketsByUserId.get(userId);
+    if (!sockets) {
+      return;
+    }
+
+    sockets.delete(client.id);
+    if (sockets.size === 0) {
+      this.onlineSocketsByUserId.delete(userId);
+      this.server.emit(ChatServerEvent.PresenceUpdated, {
+        userId,
+        online: false,
+      });
+    }
   }
 
   @SubscribeMessage(ChatClientEvent.ConversationJoin)
