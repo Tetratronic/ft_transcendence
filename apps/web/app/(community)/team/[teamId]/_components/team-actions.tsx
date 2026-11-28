@@ -5,17 +5,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Settings } from "lucide-react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { teamApi } from "../../_lib/team-api";
 import type { Team, ViewerRole } from "../../_lib/types";
@@ -23,8 +12,7 @@ import { isApiStatus } from "@/lib/api-client";
 
 /**
  * Role-based action buttons under the team header:
- * - manager -> Settings link
- * - member  -> Leave team dialog
+ * - manager / member -> Settings link
  * - visitor -> Request to join (when open) or closed notice
  */
 export default function TeamActions({
@@ -42,8 +30,6 @@ export default function TeamActions({
   const [joinStatus, setJoinStatus] = useState<{ teamId: string; sent: boolean } | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState("");
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!canRequestToJoin) return;
@@ -118,25 +104,9 @@ export default function TeamActions({
     }
   }
 
-  async function handleLeave() {
-    if (leaving) return;
-    setLeaving(true);
-    setMessage("");
-
-    try {
-      await teamApi.leave(team.id);
-      setLeaveOpen(false);
-      router.push("/team");
-    } catch {
-      setLeaveOpen(false);
-      setMessage("Could not leave the team. Try again.");
-      setLeaving(false);
-    }
-  }
-
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {canManage && (
+      {(canManage || role === "member") && (
         <Link
           href={`/team/${team.id}/settings`}
           className={buttonVariants({ variant: "outline" })}
@@ -144,38 +114,6 @@ export default function TeamActions({
           <Settings className="mr-2 h-4 w-4" />
           Settings
         </Link>
-      )}
-
-      {role === "member" && (
-        <AlertDialog
-          open={leaveOpen}
-          onOpenChange={(open) => {
-            if (!leaving) setLeaveOpen(open);
-          }}
-        >
-          <AlertDialogTrigger render={<Button variant="outline" disabled={leaving} />}>
-            {leaving ? "Leaving…" : "Leave team"}
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Leave {team.name}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to leave <strong>{team.name}</strong>? You will need a new
-                invite or join request to return.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={leaving}>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                disabled={leaving}
-                onClick={() => void handleLeave()}
-              >
-                {leaving ? "Leaving…" : "Leave team"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       )}
 
       {canRequestToJoin && (
