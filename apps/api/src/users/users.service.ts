@@ -1,5 +1,18 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+
+const safeUserSelect = {
+  id: true,
+  email: true,
+  username: true,
+  role: true,
+  bannedAt: true,
+  banReason: true,
+  twoFactorEnabled: true,
+  createdAt: true,
+  profile: { select: { id: true, name: true, lastName: true, imageUrl: true } },
+} satisfies Prisma.UserSelect;
 
 @Injectable()
 export class UsersService {
@@ -8,13 +21,7 @@ export class UsersService {
   findSafeById(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: {
-        id: true,
-        email: true,
-        username: true,
-        twoFactorEnabled: true,
-        createdAt: true,
-      },
+      select: safeUserSelect,
     });
   }
 }

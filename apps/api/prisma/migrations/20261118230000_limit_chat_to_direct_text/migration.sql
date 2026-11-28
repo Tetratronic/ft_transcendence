@@ -1,0 +1,2 @@
+-- Superseded by 20261119232208_init.
+-- This migration is intentionally empty so existing migration history remains valid.
