@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -10,6 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Friendship } from "../types";
 import { RequestUser } from "./FriendRequests";
+import { blockUser, removeFriend } from "../friends-api";
 
 // Helper functions, trim the name, take the first two char.to_upper. If the name is empty, return "?"
 
@@ -30,9 +30,19 @@ function FriendsLoading() {
   );
 }
 
-export function FriendsList({ refreshKey = 0 }: { refreshKey?: number }) {
+export function FriendsList({
+  refreshKey = 0,
+  onUserRemoved,
+  onUserBlocked,
+}: {
+  refreshKey?: number;
+  onUserRemoved?: () => void;
+  onUserBlocked?: () => void;
+}) {
   /* useApiResource: has 4 properties - data, loading, error, reload */
   const friends = useApiResource<Friendship[]>("/friends");
+  const [actingFriendshipId, setActingFriendshipId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   /* useEffect: if any changes to refreshKey, reload the friends list
   abstruct: if any change to dependency array do the effect code */
@@ -40,6 +50,34 @@ export function FriendsList({ refreshKey = 0 }: { refreshKey?: number }) {
     if (refreshKey > 0)
       friends.reload();
   }, [refreshKey]);
+
+  async function handleRemove(friendshipId: string) {
+    setActingFriendshipId(friendshipId);
+    setActionError(null);
+    try {
+      await removeFriend(friendshipId);
+      friends.reload();
+      onUserRemoved?.();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Unable to remove this friend.");
+    } finally {
+      setActingFriendshipId(null);
+    }
+  }
+
+  async function handleBlock(friendshipId: string, userId: string) {
+    setActingFriendshipId(friendshipId);
+    setActionError(null);
+    try {
+      await blockUser(userId);
+      friends.reload();
+      onUserBlocked?.();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Unable to block this friend.");
+    } finally {
+      setActingFriendshipId(null);
+    }
+  }
 
   if (friends.loading)
     return <FriendsLoading />;
@@ -69,29 +107,38 @@ export function FriendsList({ refreshKey = 0 }: { refreshKey?: number }) {
 
   return (
     <section>
+      {actionError && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium">{friends.data.length} {friends.data.length === 1 ? "friend" : "friends"}</h2>
         <Button variant="outline" size="sm" disabled={friends.loading} onClick={friends.reload}>Refresh</Button>
       </div>
       <ul className="divide-y divide-border rounded-xl border border-border">
         {friends.data.map(({ friendshipId, friend }) => {
-          const profileHref = friend.profile?.id
-            ? `/profile/${encodeURIComponent(friend.profile.id)}`
-            : null;
           return (
-            <li key={friendshipId}>
-              {profileHref ? (
-                <Link
-                  href={profileHref}
-                  className="group flex items-center gap-3 p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            <li key={friendshipId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <RequestUser user={friend} />
+              <div className="flex flex-wrap gap-2 sm:shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actingFriendshipId !== null}
+                  onClick={() => void handleRemove(friendshipId)}
                 >
-                  <RequestUser user={friend} interactive={false} />
-                </Link>
-              ) : (
-                <div className="flex items-center gap-3 p-4">
-                  <RequestUser user={friend} interactive={false} />
-                </div>
-              )}
+                  Remove friend
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actingFriendshipId !== null}
+                  onClick={() => void handleBlock(friendshipId, friend.id)}
+                >
+                  Block
+                </Button>
+              </div>
             </li>
           );
         })}
