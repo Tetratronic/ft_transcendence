@@ -157,3 +157,112 @@ describe('AuthController two-factor authentication flow', () => {
     );
   });
 });
+
+describe('AuthController session check flow', () => {
+  const config = new ConfigService({
+    WEB_ORIGIN: 'https://localhost:8443',
+    FRONTEND_URL: 'https://localhost:8443',
+  });
+
+  it('returns authenticated without refreshing when the access token is valid', async () => {
+    const authService = { refresh: jest.fn() } as unknown as AuthService;
+    const controller = new AuthController(authService, {} as TwoFactorService, config);
+    const res = makeResponse();
+
+    const body = await controller.session(
+      { user: { sub: 'u1', username: 'alice' }, cookies: {} } as unknown as Request & {
+        user: { sub: string; username: string };
+      },
+      res,
+    );
+
+    expect(body).toEqual({ authenticated: true });
+    expect(authService.refresh).not.toHaveBeenCalled();
+    expect(res.cookie).not.toHaveBeenCalled();
+    expect(res.clearCookie).not.toHaveBeenCalled();
+  });
+
+  it('rotates session cookies when access token is missing and refresh token is valid', async () => {
+    const authService = {
+      refresh: jest.fn().mockResolvedValue({
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+      }),
+    } as unknown as AuthService;
+    const controller = new AuthController(authService, {} as TwoFactorService, config);
+    const res = makeResponse();
+
+    const body = await controller.session(
+      { user: null, cookies: { refresh_token: 'old-refresh' } } as unknown as Request & { user: null },
+      res,
+    );
+
+    expect(body).toEqual({ authenticated: true });
+    expect(authService.refresh).toHaveBeenCalledWith('old-refresh');
+    expect(res.cookie).toHaveBeenCalledWith(
+      'access_token',
+      'new-access',
+      expect.objectContaining({ httpOnly: true, path: '/' }),
+    );
+    expect(res.cookie).toHaveBeenCalledWith(
+      'refresh_token',
+      'new-refresh',
+      expect.objectContaining({ httpOnly: true, path: '/auth' }),
+    );
+    expect(res.cookie).toHaveBeenCalledWith(
+      'has_session',
+      '1',
+      expect.objectContaining({ httpOnly: true, path: '/' }),
+    );
+  });
+
+  it('clears cookies and returns authenticated false when refresh token is invalid', async () => {
+    const authService = {
+      refresh: jest.fn().mockRejectedValue(new UnauthorizedException('Invalid refresh token')),
+    } as unknown as AuthService;
+    const controller = new AuthController(authService, {} as TwoFactorService, config);
+    const res = makeResponse();
+
+    const body = await controller.session(
+      { user: null, cookies: { refresh_token: 'revoked', has_session: '1' } } as unknown as Request & {
+        user: null;
+      },
+      res,
+    );
+
+    expect(body).toEqual({ authenticated: false });
+    expect(res.clearCookie).toHaveBeenCalledWith('access_token', expect.objectContaining({ path: '/' }));
+    expect(res.clearCookie).toHaveBeenCalledWith('refresh_token', expect.objectContaining({ path: '/auth' }));
+    expect(res.clearCookie).toHaveBeenCalledWith('has_session', expect.objectContaining({ path: '/' }));
+  });
+
+  it('returns authenticated false without touching cookies for a clean guest', async () => {
+    const authService = { refresh: jest.fn() } as unknown as AuthService;
+    const controller = new AuthController(authService, {} as TwoFactorService, config);
+    const res = makeResponse();
+
+    const body = await controller.session(
+      { user: null, cookies: {} } as unknown as Request & { user: null },
+      res,
+    );
+
+    expect(body).toEqual({ authenticated: false });
+    expect(authService.refresh).not.toHaveBeenCalled();
+    expect(res.clearCookie).not.toHaveBeenCalled();
+  });
+
+  it('clears stale session hint cookie when refresh token is absent', async () => {
+    const authService = { refresh: jest.fn() } as unknown as AuthService;
+    const controller = new AuthController(authService, {} as TwoFactorService, config);
+    const res = makeResponse();
+
+    const body = await controller.session(
+      { user: null, cookies: { has_session: '1' } } as unknown as Request & { user: null },
+      res,
+    );
+
+    expect(body).toEqual({ authenticated: false });
+    expect(authService.refresh).not.toHaveBeenCalled();
+    expect(res.clearCookie).toHaveBeenCalledWith('has_session', expect.objectContaining({ path: '/' }));
+  });
+});
