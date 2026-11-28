@@ -38,9 +38,10 @@ model User {
   createdAt                  DateTime   @default(now())
   updatedAt                  DateTime   @updatedAt
 
-  profile       userProfile?
-  oauthAccounts OAuthAccount[]
-  refreshTokens RefreshToken[]
+  profile                userProfile?
+  oauthAccounts          OAuthAccount[]
+  refreshTokens          RefreshToken[]
+  twoFactorRecoveryCodes TwoFactorRecoveryCode[]
 
   JoinReq        TeamJoin[]       @relation("sender")
   membership     TeamMember[]
@@ -92,6 +93,19 @@ model RefreshToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId, usedAt])
 }
 
 model userProfile {

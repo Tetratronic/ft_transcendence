@@ -137,7 +137,7 @@ export function AuthForm({
     return (
       <AuthShell
         title="Two-factor authentication"
-        description="Enter your authenticator code to finish signing in."
+        description="Enter your authenticator code or a recovery code to finish signing in."
         backgroundSrc={backgroundSrc}
       >
         <TwoFactorChallengeForm

@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
@@ -18,8 +19,10 @@ import {
 import { Input } from "@/components/ui/input";
 
 const WHITESPACE_REGEX = /\s+/g;
+const RECOVERY_STRIP_REGEX = /[\s-]+/g;
+const RECOVERY_CODE_REGEX = /^[2-9A-HJKMNP-Z]{10}$/;
 
-const challengeSchema = z.object({
+const totpChallengeSchema = z.object({
   code: z
     .string()
     .transform((value) => value.replace(WHITESPACE_REGEX, ""))
@@ -28,41 +31,94 @@ const challengeSchema = z.object({
     ),
 });
 
-type ChallengeValues = z.input<typeof challengeSchema>;
+const recoveryChallengeSchema = z.object({
+  code: z
+    .string()
+    .transform((value) => value.replace(RECOVERY_STRIP_REGEX, "").toUpperCase())
+    .pipe(
+      z
+        .string()
+        .regex(
+          RECOVERY_CODE_REGEX,
+          "Enter a valid 10-character recovery code (e.g. XXXXX-XXXXX).",
+        ),
+    ),
+});
 
-const CHALLENGE_RESOLVER = zodResolver(challengeSchema);
+type ChallengeValues = z.input<typeof totpChallengeSchema>;
+
+const RESOLVERS = {
+  totp: zodResolver(totpChallengeSchema),
+  recovery: zodResolver(recoveryChallengeSchema),
+} as const;
+
+type VerifyResponse = {
+  usedRecoveryCode?: boolean;
+  recoveryCodesRemaining?: number;
+};
 
 export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
   const router = useRouter();
+  const [mode, setMode] = useState<"totp" | "recovery">("totp");
+  const isRecovery = mode === "recovery";
   const form = useForm<ChallengeValues>({
-    resolver: CHALLENGE_RESOLVER,
+    resolver: RESOLVERS[mode],
     defaultValues: { code: "" },
   });
   const { isSubmitting, errors } = form.formState;
 
+  function toggleMode() {
+    setMode((prev) => (prev === "totp" ? "recovery" : "totp"));
+    form.reset({ code: "" });
+  }
+
   async function onSubmit(values: ChallengeValues) {
     form.clearErrors("root");
+    const submittedCode = isRecovery
+      ? values.code.replace(RECOVERY_STRIP_REGEX, "").toUpperCase()
+      : values.code.replace(WHITESPACE_REGEX, "");
+
     try {
       const response = await fetch(`${API_URL}/auth/2fa/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         cache: "no-store",
-        body: JSON.stringify({ code: values.code.replace(WHITESPACE_REGEX, "") }),
+        body: JSON.stringify({ code: submittedCode }),
       });
 
+      const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const body: unknown = await response.json().catch(() => null);
         const message = extractApiMessage(
           body,
-          "Invalid authenticator code. Try again.",
+          isRecovery
+            ? "Invalid recovery code. Try again."
+            : "Invalid authenticator code. Try again.",
         );
         toast.error(message);
         form.setError("root.server", { message });
         return;
       }
 
-      toast.success("Signed in.");
+      const verifyResult =
+        typeof body === "object" && body !== null ? (body as VerifyResponse) : null;
+      if (verifyResult?.usedRecoveryCode) {
+        const remaining = verifyResult.recoveryCodesRemaining;
+        if (remaining === 0) {
+          toast.warning(
+            "Signed in with your last recovery code. Generate new recovery codes in Profile settings.",
+          );
+        } else if (typeof remaining === "number") {
+          toast.warning(
+            `Signed in with a recovery code. ${remaining} recovery ${remaining === 1 ? "code" : "codes"} remaining.`,
+          );
+        } else {
+          toast.warning("Signed in with a recovery code.");
+        }
+      } else {
+        toast.success("Signed in.");
+      }
+
       router.replace("/dashboard");
       router.refresh();
     } catch {
@@ -88,21 +144,25 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="auth-2fa-code" className="text-base">
-                Authenticator code
+                {isRecovery ? "Recovery code" : "Authenticator code"}
               </FieldLabel>
               <Input
                 {...field}
                 id="auth-2fa-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
+                inputMode={isRecovery ? "text" : "numeric"}
+                autoComplete={isRecovery ? "off" : "one-time-code"}
+                spellCheck={isRecovery ? false : undefined}
                 autoFocus
-                placeholder="123456"
+                placeholder={isRecovery ? "XXXXX-XXXXX" : "123456"}
+                className={isRecovery ? "font-mono uppercase tracking-wider" : undefined}
                 disabled={isSubmitting}
                 aria-invalid={fieldState.invalid}
                 aria-describedby={`auth-2fa-help${fieldState.invalid ? " auth-2fa-error" : ""}`}
               />
               <FieldDescription id="auth-2fa-help">
-                Enter the 6-digit code from your authenticator app.
+                {isRecovery
+                  ? "Enter one of your single-use backup recovery codes."
+                  : "Enter the 6-digit code from your authenticator app."}
               </FieldDescription>
               {fieldState.invalid ? (
                 <FieldError id="auth-2fa-error" errors={[fieldState.error]} />
@@ -120,6 +180,15 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
       <div className="flex flex-col gap-2 pt-2">
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? "Verifying…" : "Verify and sign in"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isSubmitting}
+          onClick={toggleMode}
+          className="w-full"
+        >
+          {isRecovery ? "Use an authenticator app code" : "Use a recovery code"}
         </Button>
         <Button
           type="button"

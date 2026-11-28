@@ -97,3 +97,28 @@ test('two-factor migration adds replay and lockout columns to User', async () =>
     await db.close();
   }
 });
+
+test('two-factor recovery codes migration adds table, unique hash per user, and cascades on user delete', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(await migration('20261119232208_init'));
+    await db.exec(await migration('20261123190000_two_factor_auth'));
+    await db.exec(await migration('20261128100000_two_factor_recovery_codes'));
+    await db.exec(`
+      INSERT INTO "User" ("id", "username", "updatedAt") VALUES ('alice', 'alice', now());
+      INSERT INTO "TwoFactorRecoveryCode" ("id", "userId", "codeHash") VALUES ('rc1', 'alice', 'hash1');
+    `);
+
+    await assert.rejects(
+      db.exec(`
+        INSERT INTO "TwoFactorRecoveryCode" ("id", "userId", "codeHash") VALUES ('rc2', 'alice', 'hash1');
+      `),
+    );
+
+    await db.exec(`DELETE FROM "User" WHERE "id" = 'alice'`);
+    const { rows } = await db.query('SELECT "id" FROM "TwoFactorRecoveryCode"');
+    assert.deepEqual(rows, []);
+  } finally {
+    await db.close();
+  }
+});

@@ -102,7 +102,9 @@ describe('AuthController two-factor authentication flow', () => {
       }),
     } as unknown as AuthService;
     const twoFactorService = {
-      verify: jest.fn().mockResolvedValue('alice'),
+      verify: jest
+        .fn()
+        .mockResolvedValue({ username: 'alice', usedRecoveryCode: false }),
     } as unknown as TwoFactorService;
     const controller = new AuthController(authService, twoFactorService, config);
     const res = makeResponse();
@@ -113,7 +115,10 @@ describe('AuthController two-factor authentication flow', () => {
       res,
     );
 
-    expect(body).toEqual({ message: 'Login successful' });
+    expect(body).toEqual({
+      message: 'Login successful',
+      usedRecoveryCode: false,
+    });
     expect(res.clearCookie).toHaveBeenCalledWith(
       'two_factor_challenge',
       expect.objectContaining({ path: '/auth' }),
@@ -155,5 +160,73 @@ describe('AuthController two-factor authentication flow', () => {
       'two_factor_challenge',
       expect.objectContaining({ path: '/auth' }),
     );
+  });
+
+  it('reports remaining recovery codes when verifying with a recovery code', async () => {
+    const authService = {
+      verifyTwoFactorChallenge: jest
+        .fn()
+        .mockResolvedValue({ userId: 'u1', username: 'alice' }),
+      createSession: jest.fn().mockResolvedValue({
+        accessToken: 'access-jwt',
+        refreshToken: 'refresh-jwt',
+      }),
+    } as unknown as AuthService;
+    const twoFactorService = {
+      verify: jest.fn().mockResolvedValue({
+        username: 'alice',
+        usedRecoveryCode: true,
+        recoveryCodesRemaining: 9,
+      }),
+    } as unknown as TwoFactorService;
+    const controller = new AuthController(authService, twoFactorService, config);
+    const res = makeResponse();
+
+    const body = await controller.verifyTwoFactor(
+      { code: 'ABCDE-FGHIJ' },
+      { cookies: { two_factor_challenge: 'challenge-jwt' } } as unknown as Request,
+      res,
+    );
+
+    expect(body).toEqual({
+      message: 'Login successful',
+      usedRecoveryCode: true,
+      recoveryCodesRemaining: 9,
+    });
+  });
+
+  it('returns recovery codes when enabling or regenerating recovery codes', async () => {
+    const codes = ['AAAAA-BBBBB', 'CCCCC-DDDDD'];
+    const twoFactorService = {
+      enable: jest.fn().mockResolvedValue({ recoveryCodes: codes }),
+      regenerateRecoveryCodes: jest
+        .fn()
+        .mockResolvedValue({ recoveryCodes: codes }),
+    } as unknown as TwoFactorService;
+    const controller = new AuthController(
+      {} as AuthService,
+      twoFactorService,
+      config,
+    );
+    const req = { user: { sub: 'u1' } } as unknown as Parameters<
+      AuthController['enableTwoFactor']
+    >[0];
+
+    await expect(
+      controller.enableTwoFactor(req, { code: '123456' }),
+    ).resolves.toEqual({
+      message: 'Two-factor authentication enabled.',
+      recoveryCodes: codes,
+    });
+
+    await expect(
+      controller.regenerateRecoveryCodes(req, {
+        password: 'secret',
+        code: '123456',
+      }),
+    ).resolves.toEqual({
+      message: 'New recovery codes generated. Previous codes are no longer valid.',
+      recoveryCodes: codes,
+    });
   });
 });
