@@ -3,10 +3,12 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SocketGateway } from '../websocket/websocket.gateway';
 
-type Notice = Pick<
+export type Notice = Pick<
   Prisma.NotificationUncheckedCreateInput,
-  'actorId' | 'recipientId' | 'text' | 'href' | 'likedPostId'
->;
+  'actorId' | 'text' | 'href' | 'likedPostId'
+> & {
+  recipientId: string | readonly string[];
+};
 
 @Injectable()
 export class NotificationsService {
@@ -15,19 +17,29 @@ export class NotificationsService {
     private readonly sockets: SocketGateway,
   ) {}
 
-  // Commit the action and inbox entry together, then wake the recipient's connected tabs.
   async withNotification<T>(
     write: (
       tx: Prisma.TransactionClient,
     ) => Promise<{ result: T; notice?: Notice }>,
   ): Promise<T> {
-    const { result, notice } = await this.prisma.$transaction(async (tx) => {
+    const { result, recipients, href } = await this.prisma.$transaction(async (tx) => {
       const { result, notice } = await write(tx);
-      if (!notice || notice.actorId === notice.recipientId) return { result };
-      const { count } = await tx.notification.createMany({ data: notice, skipDuplicates: true });
-      return { result, notice: count ? notice : undefined };
+      if (!notice) return { result, recipients: [] };
+
+      const { recipientId, ...base } = notice;
+      const ids = [...new Set([recipientId].flat())].filter((id) => id !== base.actorId);
+      if (!ids.length) return { result, recipients: [] };
+
+      const recipients = await tx.notification.createManyAndReturn({
+        data: ids.map((id) => ({ ...base, recipientId: id })),
+        skipDuplicates: true,
+        select: { recipientId: true },
+      });
+      return { result, recipients, href: base.href };
     });
-    if (notice) this.sockets.notifyUser(notice.recipientId, notice.href);
+    for (const { recipientId } of recipients) {
+      this.sockets.notifyUser(recipientId, href);
+    }
     return result;
   }
 
