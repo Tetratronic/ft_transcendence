@@ -3,18 +3,13 @@
 import { useEffect, useState } from "react";
 import { UserRoundX } from "lucide-react";
 import { useApiResource } from "@/hooks/use-api-resource";
-import { API_URL } from "@/lib/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { unblockUser } from "../friends-api";
 import type { BlockedUser } from "../types";
-
-function profileImageUrl(imageUrl: string) {
-  return /^(https?:\/\/|\/)/.test(imageUrl) ? imageUrl : `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
-}
+import { RequestUser } from "./FriendRequests";
 
 function BlockedUsersLoading() {
   return (
@@ -84,19 +79,9 @@ export function BlockedUsers({ refreshKey = 0 }: { refreshKey?: number }) {
       </div>
       <ul className="divide-y divide-border rounded-xl border border-border">
         {blockedUsers.data.map(({ blockId, user }) => {
-          const displayName = [user.profile?.name, user.profile?.lastName].filter(Boolean).join(" ") || user.username;
           return (
             <li key={blockId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar size="lg">
-                  {user.profile?.imageUrl && <AvatarImage src={profileImageUrl(user.profile.imageUrl)} alt="" />}
-                  <AvatarFallback>{displayName.trim().slice(0, 2).toUpperCase() || "?"}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{displayName}</p>
-                  <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
-                </div>
-              </div>
+              <RequestUser user={user} />
               <Button
                 size="sm"
                 variant="outline"
