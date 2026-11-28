@@ -39,10 +39,6 @@ export type OutgoingFriendRequest = FriendRequestBase & {
 
 export type FriendRequest = IncomingFriendRequest | OutgoingFriendRequest;
 
-export type FriendSearchResult = FriendUser & {
-  profile: FriendProfile | null;
-};
-
 export type BlockedUser = {
   blockId: string;
   createdAt: string;
