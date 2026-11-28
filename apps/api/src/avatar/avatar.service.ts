@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -15,6 +16,8 @@ const UPLOAD_DIR = join(process.cwd(), '/uploads');
 
 @Injectable()
 export class AvatarService {
+  private readonly logger = new Logger(AvatarService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   // returns true if the file existed and was deleted, false if it was missing
@@ -32,7 +35,7 @@ export class AvatarService {
       return true;
     } catch (err: any) {
       if (err.code === 'ENOENT') return false; // deleted by someone else in between
-      console.error('Could not delete image', err);
+      this.logger.error('Could not delete image', err);
       throw err;
     }
   }

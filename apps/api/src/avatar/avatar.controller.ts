@@ -1,35 +1,29 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UploadedFile, BadRequestException, Res, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Param, Delete, UploadedFile, Res, UseGuards, Req } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { AvatarService } from './avatar.service';
-import type {Response } from 'express'
-import { FileInterceptor } from '@nestjs/platform-express';
-import { UseInterceptors } from '@nestjs/common';
-import { diskStorage, Multer } from 'multer';
-import { extname } from 'path';
-import { randomUUID } from 'crypto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { ImageUpload } from './image-upload.decorator';
 
 @Controller('avatar')
-
-@UseGuards(JwtAuthGuard)
 export class AvatarController {
   constructor(private readonly avatarService: AvatarService) {}
 
- 
-
+  @UseGuards(JwtAuthGuard)
   @Post()
   @ImageUpload("image")
   create(@UploadedFile() file: Express.Multer.File,  @Req() request:Request & { user: AccessTokenPayload }) {
     return  this.avatarService.create(file, request.user.sub );
 }
 
+  @UseGuards(JwtAuthGuard)
   @Post('upload')
   @ImageUpload()
   upload(@UploadedFile() file: Express.Multer.File){
     return this.avatarService.uploadAvatar(file);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post(':teamId')
   @ImageUpload('image')
   uploadTeam(
@@ -44,12 +38,13 @@ export class AvatarController {
     return this.avatarService.findOne(image, res);
   }
 
-
+  @UseGuards(JwtAuthGuard)
   @Delete('me')
   removeMyAvatar(@Req() request: Request & { user: AccessTokenPayload }) {
     return this.avatarService.deleteMyAvatar(request.user.sub);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Delete('team/:teamId')
   removeTeamAvatar(
     @Param('teamId') teamId: string,

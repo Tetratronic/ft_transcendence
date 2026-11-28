@@ -1,5 +1,4 @@
-import { apiFetch } from "./api-client";
-import { ApiError } from "./posts-api";
+import { ApiError, apiFetch } from "./api-client";
 import type { GlobalRole, Permission } from "./admin-permissions";
 
 export type AdminProfile = {

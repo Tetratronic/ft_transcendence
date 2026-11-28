@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { isApiStatus } from "@/lib/api-client";
 import { useApiResource } from "@/hooks/use-api-resource";
 
 import { TEAM_ENDPOINTS, teamApi } from "@/app/(community)/team/_lib/team-api";

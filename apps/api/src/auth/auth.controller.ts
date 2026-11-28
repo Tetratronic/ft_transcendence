@@ -164,6 +164,7 @@ export class AuthController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
   @Post('refresh')
   async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const session = await this.authService.refresh(request.cookies?.refresh_token);
@@ -210,6 +211,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
   @Get('me')
   async me(@Req() request: AuthedRequest) {
     const user = await this.authService.getCurrentUser(request.user.sub);
