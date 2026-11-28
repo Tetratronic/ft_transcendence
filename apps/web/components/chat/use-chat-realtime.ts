@@ -42,6 +42,7 @@ export function useChatRealtime({
   activeConversationRef.current = conversationId;
   callbacksRef.current = { onMessageCreated, onConversationRead, onReconnect };
 
+  // sign in and sign out
   useEffect(() => {
     if (!userId) {
       setRealtimeState("disconnected");
