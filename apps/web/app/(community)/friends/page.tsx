@@ -5,7 +5,6 @@ that's why we need to use "use client" directive */
 
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FriendSearch } from "./components/FriendSearch";
 import { FriendRequests } from "./components/FriendRequests";
 import { FriendsList } from "./components/FriendsList";
 import { BlockedUsers } from "./components/BlockedUsers";
@@ -13,7 +12,6 @@ import { BlockedUsers } from "./components/BlockedUsers";
 const sections = [
   { value: "friends", label: "Friends" },
   { value: "requests", label: "Requests" },
-  { value: "find-people", label: "Find people" },
   { value: "blocked", label: "Blocked" },
 ];
 
@@ -31,19 +29,17 @@ export default function FriendsPage() {
 
   const renderSectionContent = (tabValue: string) => {
     if (tabValue === "friends") {
-      return <FriendsList refreshKey={friendsRefreshKey} />;
+      return (
+        <FriendsList
+          refreshKey={friendsRefreshKey}
+          onUserBlocked={refreshAfterBlock}
+        />
+      );
     } else if (tabValue === "requests") {
       return (
         <FriendRequests
           refreshKey={requestsRefreshKey}
           onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
-        />
-      );
-    } else if (tabValue === "find-people") {
-      return (
-        <FriendSearch
-          onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
-          onUserBlocked={refreshAfterBlock}
         />
       );
     } else if (tabValue === "blocked") {
