@@ -12,9 +12,10 @@ POSTGRES_PORT     ?= 5432
 
 export DATABASE_URL        ?= postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?schema=public
 # These are development-only defaults; Compose requires real secrets.
-export NODE_ENV             := development
-export JWT_ACCESS_SECRET    := $(or $(JWT_ACCESS_SECRET),dev-access-secret)
-export JWT_REFRESH_SECRET   := $(or $(JWT_REFRESH_SECRET),dev-refresh-secret)
+export NODE_ENV             := production
+export JWT_ACCESS_SECRET         := $(or $(JWT_ACCESS_SECRET),dev-access-secret)
+export JWT_REFRESH_SECRET        := $(or $(JWT_REFRESH_SECRET),dev-refresh-secret)
+export TWO_FACTOR_ENCRYPTION_KEY := $(or $(TWO_FACTOR_ENCRYPTION_KEY),AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=)
 export GITHUB_CLIENT_ID     := $(or $(GITHUB_CLIENT_ID),local)
 export GITHUB_CLIENT_SECRET := $(or $(GITHUB_CLIENT_SECRET),local)
 export GITHUB_CALLBACK_URL  := http://localhost:3001/auth/github/callback
@@ -31,6 +32,9 @@ export API_INTERNAL_URL     := http://localhost:3001
 
 .PHONY: help dev install db demo api web test build clean
 
+up: db 
+	docker compose up --build
+
 help:
 	@printf '%s\n' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts and roles' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
 
@@ -39,7 +43,7 @@ dev: install
 	$(MAKE) -j2 api web
 
 install:
-	pnpm install --frozen-lockfile
+	pnpm install --no-frozen-lockfile
 
 db:
 	pnpm --dir apps/api exec prisma generate

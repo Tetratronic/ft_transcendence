@@ -1,56 +1,72 @@
-'use client'
+"use client";
 
-import { useRef } from 'react'
-import { Loader2, Upload } from 'lucide-react'
+import { useMemo, useRef } from "react";
+import { Loader2, Trash2, Upload } from "lucide-react";
 
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
-import { API_URL } from '@/lib/api'
+import { TwoFactorSettings } from "@/components/two-factor-settings";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { getAvatarUrl, getInitials } from "@/lib/display-helpers";
+import {
+  LEVELS,
+  PROFILE_IMAGE_RULES,
+  PROFILE_LIMITS,
+  PROFILE_LINKS,
+  TAG_FIELDS,
+  type Level,
+} from "../_lib/profile-config";
+import DangerZone from "./DangerZone";
+import { Field, TagInput, TextField } from "./form-parts";
+import { useProfileForm } from "./use-profile-form";
 
-import { BIO_MAX, LEVELS, LINKS, type Level } from './config'
-import { Field, TagInput, TextField } from './form-parts'
-import { useProfileForm } from './use-profile-form'
-import DangerZone from './DrangerZone'
-
-// List of IANA timezones supported by the browser (not in every TypeScript version, hence the cast).
-function getTimezones(): string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (key: string | null) => string[] }
-  return intl.supportedValuesOf?.('timeZone') ?? []
+/** Returns the browser's built-in list of IANA timezones (e.g. "Africa/Casablanca"). */
+function getBrowserTimezones(): string[] {
+  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+  return intl.supportedValuesOf?.("timeZone") ?? [];
 }
 
 export default function SettingsPage() {
   const {
-    form, set, discard,
-    errors, errorCount, hasErrors,
-    dirty, loading, saving, uploading,
-    save, uploadPhoto, user
-  } = useProfileForm()
+    form,
+    savedName,
+    set,
+    discard,
+    errors,
+    errorCount,
+    hasErrors,
+    dirty,
+    loading,
+    saving,
+    uploading,
+    deletingPhoto,
+    save,
+    uploadPhoto,
+    deletePhoto,
+  } = useProfileForm();
 
-  const fileInput = useRef<HTMLInputElement>(null)
-
-  const timezones = getTimezones()
+  const fileInput = useRef<HTMLInputElement>(null);
+  const timezones = useMemo(() => getBrowserTimezones(), []);
 
   function detectTimezone() {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (tz) set('timezone', tz)
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) set("timezone", tz);
   }
-  /* ---------- Event handlers ---------- */
+
   function handleSubmit(e: React.FormEvent) {
-    e.preventDefault() // stop the browser from reloading the page
-    save()
+    e.preventDefault();
+    void save();
   }
 
   function handleFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = '' // lets the user pick the same file again later
-    if (file) uploadPhoto(file)
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow selecting the same file again
+    if (file) void uploadPhoto(file);
   }
 
-  /* ---------- Loading state ---------- */
   if (loading) {
     return (
       <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10">
@@ -58,18 +74,18 @@ export default function SettingsPage() {
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-64 w-full" />
       </main>
-    )
+    );
   }
 
-  /* ---------- Values used by the JSX ---------- */
-  const initials = `${form.name[0] ?? ''}${form.lastName[0] ?? ''}`.toUpperCase() || '?'
-  const avatarSrc = form.imageUrl ? `${API_URL}/avatar/${form.imageUrl}` : undefined
+  const initials = getInitials(form.name, form.lastName);
+  const avatarSrc = getAvatarUrl(form.imageUrl);
+  const photoBusy = uploading || deletingPhoto;
 
   const statusMessage = hasErrors
-    ? `Fix ${errorCount} ${errorCount === 1 ? 'error' : 'errors'} to save.`
+    ? `Fix ${errorCount} ${errorCount === 1 ? "error" : "errors"} to save.`
     : dirty
-      ? 'You have unsaved changes.'
-      : 'All changes saved.'
+      ? "You have unsaved changes."
+      : "All changes saved.";
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10">
@@ -81,7 +97,7 @@ export default function SettingsPage() {
       </header>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
-        {/* ---------------- Identity ---------------- */}
+        {/* Identity */}
         <Card>
           <CardHeader>
             <CardTitle>Identity</CardTitle>
@@ -89,7 +105,7 @@ export default function SettingsPage() {
           </CardHeader>
 
           <CardContent className="space-y-6">
-            {/* Photo */}
+            {/* Avatar controls */}
             <div className="flex items-center gap-4">
               <Avatar className="size-20">
                 <AvatarImage src={avatarSrc} alt="Your profile photo" />
@@ -100,74 +116,118 @@ export default function SettingsPage() {
                 <input
                   ref={fileInput}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept={PROFILE_IMAGE_RULES.accept}
                   className="hidden"
                   onChange={handleFileChosen}
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={uploading}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
-                  {uploading ? 'Uploading…' : 'Replace photo'}
-                </Button>
-                <p className="text-xs text-muted-foreground">JPG, PNG, or WebP. 2 MB maximum.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={photoBusy}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                    {uploading ? "Uploading…" : "Replace photo"}
+                  </Button>
+                  {form.imageUrl && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={photoBusy}
+                      onClick={() => void deletePhoto()}
+                    >
+                      {deletingPhoto ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                      {deletingPhoto ? "Deleting…" : "Delete photo"}
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  JPG, PNG, or WebP. {PROFILE_IMAGE_RULES.maxMb} MB maximum.
+                </p>
               </div>
             </div>
 
             {/* Text fields */}
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
-                id="name" label="First name" autoComplete="given-name"
-                value={form.name} onChange={(v) => set('name', v)} error={errors.name}
+                id="name"
+                label="First name"
+                autoComplete="given-name"
+                value={form.name}
+                onChange={(v) => set("name", v)}
+                error={errors.name}
               />
               <TextField
-                id="lastName" label="Last name" autoComplete="family-name"
-                value={form.lastName} onChange={(v) => set('lastName', v)} error={errors.lastName}
+                id="lastName"
+                label="Last name"
+                autoComplete="family-name"
+                value={form.lastName}
+                onChange={(v) => set("lastName", v)}
+                error={errors.lastName}
               />
               <TextField
-                id="email" label="Email" type="email" autoComplete="email"
-                placeholder="you@example.com" className="sm:col-span-2"
-                value={form.email} onChange={(v) => set('email', v)} error={errors.email}
-              />
-              <TextField
-                id="headline" label="Headline" placeholder="Web pentester | CTF player"
+                id="email"
+                label="Email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
                 className="sm:col-span-2"
-                value={form.headline} onChange={(v) => set('headline', v)} error={errors.headline}
+                value={form.email}
+                onChange={(v) => set("email", v)}
+                error={errors.email}
+              />
+              <TextField
+                id="headline"
+                label="Headline"
+                placeholder="Web pentester | CTF player"
+                className="sm:col-span-2"
+                value={form.headline}
+                onChange={(v) => set("headline", v)}
+                error={errors.headline}
               />
 
               <Field
-                id="bio" label="Bio" className="sm:col-span-2"
-                hint={`${form.bio.length} / ${BIO_MAX}`} error={errors.bio}
+                id="bio"
+                label="Bio"
+                className="sm:col-span-2"
+                hint={`${form.bio.length} / ${PROFILE_LIMITS.bio}`}
+                error={errors.bio}
               >
                 <Textarea
                   id="bio"
                   rows={4}
-                  maxLength={BIO_MAX}
+                  maxLength={PROFILE_LIMITS.bio}
                   placeholder="What do you work on? What should people ask you about?"
-                  aria-invalid={!!errors.bio}
+                  aria-invalid={Boolean(errors.bio)}
                   value={form.bio}
-                  onChange={(e) => set('bio', e.target.value)}
+                  onChange={(e) => set("bio", e.target.value)}
                 />
               </Field>
 
               <TextField
-                id="country" label="Country" autoComplete="country-name" placeholder="Morocco"
-                value={form.country} onChange={(v) => set('country', v)} error={errors.country}
+                id="country"
+                label="Country"
+                autoComplete="country-name"
+                placeholder="Morocco"
+                value={form.country}
+                onChange={(v) => set("country", v)}
+                error={errors.country}
               />
 
               <Field id="timezone" label="Timezone" error={errors.timezone}>
                 <div className="flex gap-2">
-                  <Select value={form.timezone} onValueChange={(v) => set('timezone', v ?? '')}>
-                    <SelectTrigger id="timezone" className="w-full" aria-invalid={!!errors.timezone}>
+                  <Select value={form.timezone} onValueChange={(v) => set("timezone", v ?? "")}>
+                    <SelectTrigger id="timezone" className="w-full" aria-invalid={Boolean(errors.timezone)}>
                       <SelectValue placeholder="Select a timezone" />
                     </SelectTrigger>
                     <SelectContent className="max-h-72">
                       {timezones.map((tz) => (
-                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                        <SelectItem key={tz} value={tz}>
+                          {tz}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -180,7 +240,7 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* ---------------- Expertise ---------------- */}
+        {/* Expertise */}
         <Card>
           <CardHeader>
             <CardTitle>Expertise</CardTitle>
@@ -189,45 +249,35 @@ export default function SettingsPage() {
 
           <CardContent className="grid gap-5">
             <Field id="level" label="Level">
-              <Select value={form.level} onValueChange={(v) => set('level', v as Level)}>
+              <Select value={form.level} onValueChange={(v) => set("level", v as Level)}>
                 <SelectTrigger id="level" className="w-full sm:w-64">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {LEVELS.map(({ value, label }) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
 
-            <Field id="skills" label="Skills" error={errors.skills}>
-              <TagInput
-                id="skills" value={form.skills} invalid={!!errors.skills}
-                onChange={(v) => set('skills', v)}
-                placeholder="web, reverse engineering, OSINT"
-              />
-            </Field>
-
-            <Field id="interests" label="Interests" error={errors.interests}>
-              <TagInput
-                id="interests" value={form.interests} invalid={!!errors.interests}
-                onChange={(v) => set('interests', v)}
-                placeholder="red team, bug bounty, hardware"
-              />
-            </Field>
-
-            <Field id="tools" label="Tools" error={errors.tools}>
-              <TagInput
-                id="tools" value={form.tools} invalid={!!errors.tools}
-                onChange={(v) => set('tools', v)}
-                placeholder="Burp Suite, Ghidra, Nmap"
-              />
-            </Field>
+            {TAG_FIELDS.map(({ key, label, placeholder }) => (
+              <Field key={key} id={key} label={label} error={errors[key]}>
+                <TagInput
+                  id={key}
+                  value={form[key]}
+                  invalid={Boolean(errors[key])}
+                  onChange={(v) => set(key, v)}
+                  placeholder={placeholder}
+                />
+              </Field>
+            ))}
           </CardContent>
         </Card>
 
-        {/* ---------------- Links ---------------- */}
+        {/* Links */}
         <Card>
           <CardHeader>
             <CardTitle>Links</CardTitle>
@@ -235,18 +285,23 @@ export default function SettingsPage() {
           </CardHeader>
 
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            {LINKS.map(({ key, label, placeholder }) => (
+            {PROFILE_LINKS.map(({ key, label, placeholder }) => (
               <TextField
-                key={key} id={key} label={label} placeholder={placeholder}
-                value={form[key]} onChange={(v) => set(key, v)} error={errors[key]}
+                key={key}
+                id={key}
+                label={label}
+                placeholder={placeholder}
+                value={form[key]}
+                onChange={(v) => set(key, v)}
+                error={errors[key]}
               />
             ))}
           </CardContent>
         </Card>
 
-        {/* ---------------- Save bar ---------------- */}
-        <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border bg-background/90 p-3 shadow-lg backdrop-blur">
-          <p className={`text-sm ${hasErrors ? 'text-destructive' : 'text-muted-foreground'}`}>
+        {/* Sticky save bar */}
+        <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border bg-background/95 p-3 shadow-lg">
+          <p className={`text-sm ${hasErrors ? "text-destructive" : "text-muted-foreground"}`}>
             {statusMessage}
           </p>
 
@@ -260,10 +315,12 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
-          <div>
-            <DangerZone Profile={user}/>
-          </div>
       </form>
+
+      <div className="mt-6 space-y-6">
+        <TwoFactorSettings />
+        <DangerZone profileName={savedName} />
+      </div>
     </main>
-  )
+  );
 }

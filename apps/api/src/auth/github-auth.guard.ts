@@ -12,7 +12,7 @@ function cookieOptions(config: ConfigService): CookieOptions {
     httpOnly: true,
     secure: config.get<string>('NODE_ENV') === 'production',
     sameSite: 'lax',
-    // Match refresh cookies: nginx rewrites /auth to /api/auth externally.
+    // Match refresh cookies because nginx rewrites /auth to /api/auth externally.
     path: '/auth',
   };
 }

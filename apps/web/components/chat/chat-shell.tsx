@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useCurrentUser } from "@/hooks/use-current-user";
+import { useRealtime } from "@/components/realtime-provider";
 import { ConversationList } from "./conversation-list";
 import { ConversationPanel } from "./conversation-panel";
 import { NewChatSheet } from "./new-chat-sheet";
@@ -13,7 +13,7 @@ export function ChatShell({
 }: {
   conversationState?: "loading" | "error" | "ready";
 }) {
-  const { user } = useCurrentUser();
+  const { user } = useRealtime();
   const chat = useChat(conversationState, user?.id ?? null);
   const [newChatOpen, setNewChatOpen] = useState(false);
 

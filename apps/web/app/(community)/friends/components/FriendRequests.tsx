@@ -213,7 +213,7 @@ export function FriendRequests({
       <OutgoingRequests
         requests={outgoingRequests}
         busy={busy}
-        onCancel={(id) => void runAction(() => rejectFriendRequest(id))}
+        onCancel={(id) => void runAction(() => rejectFriendRequest(id, "cancel"))}
       />
     </div>
   );

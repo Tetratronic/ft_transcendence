@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage, ChatReadState } from "@/lib/chat-api";
-import { createChatSocket, type ChatSocket } from "@/lib/chat-socket";
+import { useRealtime } from "@/components/realtime-provider";
 
 export type RealtimeState = "connecting" | "connected" | "disconnected" | "error";
 
@@ -19,40 +19,33 @@ function getSocketErrorMessage(error: unknown) {
 }
 
 export function useChatRealtime({
-  userId,
   conversationId,
   onMessageCreated,
   onConversationRead,
-  onReconnect,
+  refreshChat,
 }: {
-  userId: string | null;
   conversationId: string | null;
   onMessageCreated: (message: ChatMessage) => void;
   onConversationRead: (state: ChatReadState & { userId: string }) => void;
-  onReconnect: (conversationId: string | null) => void;
+  refreshChat: (conversationId: string | null) => void;
 }) {
   const [realtimeState, setRealtimeState] = useState<RealtimeState>("disconnected");
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
-  const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(() => new Set());
-  const socketRef = useRef<ChatSocket | null>(null);
+  const { socket } = useRealtime();
   const joinedConversationRef = useRef<string | null>(null);
   const activeConversationRef = useRef(conversationId);
-  const callbacksRef = useRef({ onMessageCreated, onConversationRead, onReconnect });
+  const callbacksRef = useRef({ onMessageCreated, onConversationRead, refreshChat });
   const hasConnectedRef = useRef(false);
   activeConversationRef.current = conversationId;
-  callbacksRef.current = { onMessageCreated, onConversationRead, onReconnect };
+  callbacksRef.current = { onMessageCreated, onConversationRead, refreshChat };
 
-  // sign in and sign out
   useEffect(() => {
-    if (!userId) {
+    if (!socket) {
       setRealtimeState("disconnected");
       setRealtimeError(null);
-      setOnlineUserIds(new Set());
       return;
     }
 
-    const socket = createChatSocket();
-    socketRef.current = socket;
     setRealtimeState("connecting");
 
     const onConnect = () => {
@@ -66,7 +59,7 @@ export function useChatRealtime({
       }
 
       if (hasConnectedRef.current) {
-        callbacksRef.current.onReconnect(currentConversationId);
+        callbacksRef.current.refreshChat(currentConversationId);
       }
       hasConnectedRef.current = true;
     };
@@ -74,7 +67,6 @@ export function useChatRealtime({
     const onDisconnect = () => {
       joinedConversationRef.current = null;
       setRealtimeState("disconnected");
-      setOnlineUserIds(new Set());
     };
 
     const onConnectError = (error: Error) => {
@@ -94,47 +86,37 @@ export function useChatRealtime({
       callbacksRef.current.onConversationRead(state);
     };
 
-    const onPresenceSnapshot = (payload: { onlineUserIds: string[] }) => {
-      setOnlineUserIds(new Set(payload.onlineUserIds));
+    // A new message can belong to a conversation this tab hasn't joined.
+    const onInboxChange = (href?: string) => {
+      if (href === "/chat") callbacksRef.current.refreshChat(null);
     };
 
-    const onPresenceUpdated = (payload: { userId: string; online: boolean }) => {
-      setOnlineUserIds((current) => {
-        const next = new Set(current);
-        if (payload.online) next.add(payload.userId);
-        else next.delete(payload.userId);
-        return next;
-      });
-    };
-
+    socket.on("notifications.changed", onInboxChange);
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onConnectError);
     socket.on("exception", onSocketException);
     socket.on("message.created", onMessageCreated);
     socket.on("conversation.read", onConversationRead);
-    socket.on("presence.snapshot", onPresenceSnapshot);
-    socket.on("presence.updated", onPresenceUpdated);
-    socket.connect();
+    if (socket.connected) onConnect();
 
     return () => {
+      socket.off("notifications.changed", onInboxChange);
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
       socket.off("exception", onSocketException);
       socket.off("message.created", onMessageCreated);
       socket.off("conversation.read", onConversationRead);
-      socket.off("presence.snapshot", onPresenceSnapshot);
-      socket.off("presence.updated", onPresenceUpdated);
-      socket.disconnect();
-      socketRef.current = null;
+      if (socket.connected && joinedConversationRef.current) {
+        socket.emit("conversation.leave", { conversationId: joinedConversationRef.current });
+      }
       joinedConversationRef.current = null;
       hasConnectedRef.current = false;
     };
-  }, [userId]);
+  }, [socket]);
 
   useEffect(() => {
-    const socket = socketRef.current;
     if (!socket?.connected) return;
 
     const previousConversationId = joinedConversationRef.current;
@@ -147,7 +129,7 @@ export function useChatRealtime({
       socket.emit("conversation.join", { conversationId });
       joinedConversationRef.current = conversationId;
     }
-  }, [conversationId]);
+  }, [socket, conversationId]);
 
-  return { realtimeState, realtimeError, onlineUserIds };
+  return { realtimeState, realtimeError };
 }

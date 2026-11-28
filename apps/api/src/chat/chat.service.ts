@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FriendshipStatus, Prisma } from '@prisma/client';
+import { SocketGateway } from '../websocket/websocket.gateway';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { SendMessageDto } from './dto/send-message.dto';
@@ -40,7 +41,7 @@ const messageSenderSelect = {
 
 @Injectable()
 export class ChatService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly sockets: SocketGateway) {}
 
   async assertConversationParticipant(userId: string, conversationId: string): Promise<void> {
     const participant = await this.prisma.conversationParticipant.findFirst({
@@ -224,16 +225,21 @@ export class ChatService {
     );
 
     return {
-      conversations: page.map((participant) => ({
-        conversationId: participant.conversationId,
-        type: participant.conversation.type,
-        title: participant.conversation.title,
-        lastMessageAt: participant.conversation.lastMessageAt,
-        updatedAt: participant.conversation.updatedAt,
-        unreadCount: unreadCounts.get(participant.conversationId) ?? 0,
-        lastMessage: participant.conversation.messages[0] ?? null,
-        participant: participant.conversation.participants[0]?.user ?? null,
-      })),
+      conversations: page.map((participant) => {
+        const otherUser = participant.conversation.participants[0]?.user;
+        return {
+          conversationId: participant.conversationId,
+          type: participant.conversation.type,
+          title: participant.conversation.title,
+          lastMessageAt: participant.conversation.lastMessageAt,
+          updatedAt: participant.conversation.updatedAt,
+          unreadCount: unreadCounts.get(participant.conversationId) ?? 0,
+          lastMessage: participant.conversation.messages[0] ?? null,
+          participant: otherUser
+            ? { ...otherUser, isOnline: this.sockets.isUserOnline(otherUser.id) }
+            : null,
+        };
+      }),
       nextCursor: hasMore ? page[page.length - 1]?.conversationId ?? null : null,
       hasMore,
     };
@@ -435,6 +441,7 @@ export class ChatService {
         return createdMessage;
       });
 
+      this.sockets.notifyUser(otherParticipant.userId, '/chat');
       return { message, created: true };
     } catch (error) {
       if (
@@ -601,6 +608,7 @@ export class ChatService {
       return targetMessage.id;
     });
 
+    this.sockets.notifyUser(userId);
     return { conversationId, readAt: now, readMessageId };
   }
 

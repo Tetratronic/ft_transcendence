@@ -1,11 +1,13 @@
 "use client";
 
-import { Eye, Heart, MessageCircle, MoreVertical, Pencil, Send, Trash2, User, Users, type LucideIcon } from "lucide-react";
+import { Eye, Heart, MessageCircle, MoreVertical, Pencil, Send, Trash2, User, type LucideIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { API_URL } from "@/lib/api";
+import { linkify } from "@/lib/linkify";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 
 export type PostCardProps = {
   className?: string;
@@ -36,8 +38,6 @@ export type PostCardProps = {
   onEdit?: () => void;
   /** Only rendered when `canManage` is true. */
   onDelete?: () => void;
-  /** Opens the team page. Also powers the team badge. */
-  onOpenTeam?: () => void;
 };
 
 type ActionButtonProps = {
@@ -129,27 +129,20 @@ export function PostCard({
   onShare,
   onOpen,
   onViewProfile,
-  onOpenTeam,
   onEdit,
   onDelete,
 }: PostCardProps) {
-  const displayAvatarUrl = team
-    ? team.imageUrl
-      ? `${API_URL}/avatar/${encodeURIComponent(team.imageUrl)}`
-      : undefined
-    : avatarUrl;
+  const displayAvatarUrl = team ? getAvatarUrl(team.imageUrl) : avatarUrl;
   const displayName = team?.name ?? authorName;
   const displayHandle = team?.slug ?? username;
-  const displayInitials = (team?.name ?? username).slice(0, 2).toUpperCase();
+  const displayInitials = getShortInitials(team?.name ?? username);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const canManage = canManageProp ?? isOwner;
   const canEdit = canManage && Boolean(onEdit);
   const canDelete = canManage && Boolean(onDelete);
 
-  const hasMenu = team
-    ? Boolean(onOpenTeam || onOpen || canEdit || canDelete)
-    : Boolean(onViewProfile || onOpen || canEdit || canDelete);
+  const hasMenu = Boolean(onViewProfile || onOpen || canEdit || canDelete);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!onOpen || event.target !== event.currentTarget) return;
@@ -192,22 +185,9 @@ export function PostCard({
           </Avatar>
 
           <div className="min-w-0">
-            {team && onOpenTeam ? (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onOpenTeam();
-                }}
-                className="block max-w-full truncate text-left text-[15px] font-bold text-post-text hover:underline"
-              >
-                {displayName}
-              </button>
-            ) : (
-              <p className="truncate text-[15px] font-bold text-post-text">
-                {displayName}
-              </p>
-            )}
+            <p className="truncate text-[15px] font-bold text-post-text">
+              {displayName}
+            </p>
 
             <p className="flex items-center gap-1 text-[15px] text-post-dim">
               <span className="truncate">@{displayHandle}</span>
@@ -233,16 +213,16 @@ export function PostCard({
                 onClick={(event) => event.stopPropagation()}
                 className="w-48 gap-0.5 bg-post-card p-1 text-post-text ring-post-border"
               >
-                {team && onViewProfile && (
-                      <MenuItem
-                        icon={User}
-                        label="View profile"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onViewProfile();
-                        }}
-                      />
-                    )}
+                {onViewProfile && (
+                  <MenuItem
+                    icon={User}
+                    label="View profile"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onViewProfile();
+                    }}
+                  />
+                )}
 
                 {onOpen && (
                   <MenuItem
@@ -290,7 +270,7 @@ export function PostCard({
             clampContent && "line-clamp-4",
           )}
         >
-          {content}
+          {linkify(content)}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">

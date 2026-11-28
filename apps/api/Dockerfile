@@ -18,7 +18,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    HUSKY=0 pnpm install --frozen-lockfile
+    HUSKY=0 pnpm install --no-frozen-lockfile
 
 COPY apps/api apps/api
 

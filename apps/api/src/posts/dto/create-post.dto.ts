@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer'
-import { IsNotEmpty, IsOptional, IsString, MaxLength, Matches} from "class-validator";
+import { IsNotEmpty, IsOptional, IsString, MaxLength, Matches, ValidateIf} from "class-validator";
 
 export class CreatePostDto {
 
@@ -8,13 +8,14 @@ export class CreatePostDto {
     content!: string;
 
     @IsOptional() @IsString()
-    @Matches(/^\/uploads\/[\w.-]+$/, {
-        message: 'imageUrl must be an /uploads/<filename> path returned by POST /posts/image',
+    @Matches(/^\/uploads\/posts\/[\w-]+\/[\w.-]+$/, {
+        message: 'imageUrl must be an /uploads/posts/<userId>/<filename> path returned by POST /posts/image',
     })
     imageUrl?: string;
 
+    @ValidateIf((o) => !o.teamId)
     @IsString() @IsNotEmpty()
-    categoryId!: string;
+    categoryId?: string;
 
     @IsOptional()
     @IsString()

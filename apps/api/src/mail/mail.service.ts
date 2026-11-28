@@ -20,6 +20,10 @@ export class MailService {
             secure: port === 465 || this.configService.get<string>('SMTP_SECURE') === 'true',
             requireTLS: this.configService.get<string>('SMTP_REQUIRE_TLS') !== 'false',
             ...(user && pass ? { auth: { user, pass } } : {}),
+            // Fail fast instead of hanging the request for nodemailer's 2-minute default.
+            connectionTimeout: 10_000,
+            greetingTimeout: 10_000,
+            socketTimeout: 20_000,
         });
     }
 
@@ -28,8 +32,8 @@ export class MailService {
         await this.transporter.sendMail({
             from: this.configService.getOrThrow<string>('SMTP_FROM'),
             to: email,
-            subject: 'Reset your NULL ISLAND password',
-            text: `Click this link to reset your NULL ISLAND password:\n${url}\n\nThis link expires in one hour and can be used once. If you did not request this, you can ignore this email.`,
+            subject: 'Reset your Ring Zero password',
+            text: `Open this link to reset your Ring Zero password:\n${url}\n\nThis link expires in 1 hour and works once. If you did not request a reset, ignore this email.`,
         });
     }
 
@@ -37,13 +41,8 @@ export class MailService {
         await this.transporter.sendMail({
             from: this.configService.getOrThrow<string>('SMTP_FROM'),
             to: email,
-            subject: 'Confirm your NULL ISLAND email',
-            text: `Welcome to NULL ISLAND!
-
-                Click this link to confirm your email:
-                ${url}
-
-                This link expires in one hour.`,
+            subject: 'Verify your Ring Zero email',
+            text: `Welcome to Ring Zero.\n\nOpen this link to verify your email:\n${url}\n\nThis link expires in 1 hour.`,
         });
     }
 }

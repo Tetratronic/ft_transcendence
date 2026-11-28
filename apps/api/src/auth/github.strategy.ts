@@ -12,8 +12,8 @@ export class GitHubStrategy extends PassportStrategy(Strategy, 'github') {
       clientSecret: configService.getOrThrow<string>('GITHUB_CLIENT_SECRET'),
       callbackURL: configService.getOrThrow<string>('GITHUB_CALLBACK_URL'),
       scope: ['read:user'],
-      // Browser-bound state is issued/checked by the route guards, before
-      // Passport's token exchange. state: true would require express-session.
+      // The route guards issue and check browser-bound state before Passport
+      // exchanges the token. Setting state to true requires express-session.
     });
   }
 

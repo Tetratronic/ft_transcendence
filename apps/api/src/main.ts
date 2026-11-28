@@ -26,19 +26,19 @@ async function bootstrap() {
       transform: true,
     }),
   );
-   const config = new DocumentBuilder()
-    .setTitle('Ring Zero API')
-    .setDescription('API documentation')
-    .setVersion('1.0')
-    .addBearerAuth({
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
-    }, 'access-token') // name used to reference this auth scheme
-    .build();
+  if (process.env.NODE_ENV !== 'production') {
+    const config = new DocumentBuilder()
+      .setTitle('Ring Zero API')
+      .setDescription('API documentation')
+      .setVersion('1.0')
+      .addBearerAuth({
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      }, 'access-token') // name used to reference this auth scheme
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  if (process.env.NODE_ENV !== 'production'){
+    const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api-docs', app, document);
   }
 

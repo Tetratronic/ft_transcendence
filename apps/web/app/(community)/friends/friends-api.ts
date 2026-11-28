@@ -1,3 +1,4 @@
+import { withMutationToast } from "@/lib/mutation-notifications";
 import { apiFetch } from "@/lib/api-client";
 import type { BlockedUser, Friendship, FriendshipStatus, FriendUser } from "./types";
 
@@ -50,29 +51,41 @@ export function getFriends(): Promise<Friendship[]> {
 }
 
 export function sendFriendRequest(addresseeId: string): Promise<FriendshipRecord & { addressee: FriendUser }> {
-  return requestJson("/friends/request", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ addresseeId }),
-  });
+  return withMutationToast(
+    requestJson<FriendshipRecord & { addressee: FriendUser }>("/friends/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ addresseeId }),
+    }),
+    "Friend request sent.",
+  );
 }
 
 export function acceptFriendRequest(requestId: string): Promise<FriendshipRecord> {
-  return requestJson(`/friends/${encodeURIComponent(requestId)}/accept`, {
-    method: "PATCH",
-  });
+  return withMutationToast(
+    requestJson<FriendshipRecord>(`/friends/${encodeURIComponent(requestId)}/accept`, {
+      method: "PATCH",
+    }),
+    "Friend request accepted.",
+  );
 }
 
-export function rejectFriendRequest(requestId: string): Promise<FriendshipRecord> {
-  return requestJson(`/friends/${encodeURIComponent(requestId)}`, {
-    method: "DELETE",
-  });
+export function rejectFriendRequest(requestId: string, action: "decline" | "cancel" = "decline"): Promise<FriendshipRecord> {
+  return withMutationToast(
+    requestJson<FriendshipRecord>(`/friends/${encodeURIComponent(requestId)}`, {
+      method: "DELETE",
+    }),
+    action === "cancel" ? "Friend request cancelled." : "Friend request declined.",
+  );
 }
 
 export function removeFriend(friendshipId: string): Promise<FriendshipRecord> {
-  return requestJson(`/friends/${encodeURIComponent(friendshipId)}`, {
-    method: "DELETE",
-  });
+  return withMutationToast(
+    requestJson<FriendshipRecord>(`/friends/${encodeURIComponent(friendshipId)}`, {
+      method: "DELETE",
+    }),
+    "Friend removed.",
+  );
 }
 
 export function getBlockedUsers(): Promise<BlockedUser[]> {
@@ -80,13 +93,19 @@ export function getBlockedUsers(): Promise<BlockedUser[]> {
 }
 
 export function blockUser(targetUserId: string): Promise<BlockRecord> {
-  return requestJson(`/friends/block/${encodeURIComponent(targetUserId)}`, {
-    method: "POST",
-  });
+  return withMutationToast(
+    requestJson<BlockRecord>(`/friends/block/${encodeURIComponent(targetUserId)}`, {
+      method: "POST",
+    }),
+    "User blocked.",
+  );
 }
 
 export function unblockUser(targetUserId: string): Promise<BlockRecord> {
-  return requestJson(`/friends/block/${encodeURIComponent(targetUserId)}`, {
-    method: "DELETE",
-  });
+  return withMutationToast(
+    requestJson<BlockRecord>(`/friends/block/${encodeURIComponent(targetUserId)}`, {
+      method: "DELETE",
+    }),
+    "User unblocked.",
+  );
 }
