@@ -1,12 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
+import type { GlobalRole } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 
 export interface AccessTokenPayload {
   sub: string;
   username: string;
+  scope?: string;
+}
+
+export interface AuthenticatedUser extends AccessTokenPayload {
+  role: GlobalRole;
 }
 
 const extractAccessToken = (request: Request): string | null =>
@@ -14,7 +21,10 @@ const extractAccessToken = (request: Request): string | null =>
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([extractAccessToken]),
       ignoreExpiration: false,
@@ -22,7 +32,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  validate(payload: AccessTokenPayload) {
-    return payload;
+  async validate(payload: AccessTokenPayload): Promise<AuthenticatedUser> {
+    if (
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      payload.scope !== undefined
+    ) {
+      throw new UnauthorizedException();
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, username: true, role: true, bannedAt: true },
+    });
+    if (!user || user.bannedAt) throw new UnauthorizedException();
+
+    return { sub: user.id, username: user.username, role: user.role };
   }
 }

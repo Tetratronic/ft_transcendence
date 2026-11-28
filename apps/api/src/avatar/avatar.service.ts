@@ -1,0 +1,191 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { access, unlink } from 'fs/promises';
+import { join, basename, extname } from 'path';
+import { Role } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { ALLOWED_AVATAR_EXTENSIONS } from './image-upload.decorator';
+
+const UPLOAD_DIR = join(process.cwd(), '/uploads');
+
+@Injectable()
+export class AvatarService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // returns true if the file existed and was deleted, false if it was missing
+  private async removeFile(name: string): Promise<boolean> {
+    const filePath = join(UPLOAD_DIR, basename(name)); // basename blocks ../ tricks
+
+    try {
+      await access(filePath);          // throws if the file doesn't exist
+    } catch {
+      return false;                    // not found, nothing to delete
+    }
+
+    try {
+      await unlink(filePath);
+      return true;
+    } catch (err: any) {
+      if (err.code === 'ENOENT') return false; // deleted by someone else in between
+      console.error('Could not delete image', err);
+      throw err;
+    }
+  }
+
+  async timeAvatarUpload(
+    file: Express.Multer.File,
+    teamId: string,
+    actorId: string,
+  ) {
+    if (!file) throw new BadRequestException('No file submitted');
+
+    const current = await this.prisma.teams.findFirst({
+      where: { OR: [{ id: teamId }, { slug: teamId }] },
+      select: { id: true, imageUrl: true },
+    });
+
+    if (!current) {
+      await this.removeFile(file.filename); // team doesn't exist, drop the upload
+      throw new NotFoundException('team not found');
+    }
+
+    const actor = await this.prisma.teamMember.findFirst({
+      where: {
+        team_id: current.id,
+        User_id: actorId,
+        role: { in: [Role.OWNER, Role.ADMIN] },
+      },
+    });
+
+    if (!actor) {
+      await this.removeFile(file.filename); // unauthorized, drop the upload
+      throw new ForbiddenException('Only team admins can do this');
+    }
+
+    try {
+      await this.prisma.teams.update({
+        where: { id: current.id },
+        data: { imageUrl: file.filename },
+      });
+    } catch (err) {
+      await this.removeFile(file.filename);
+      throw err;
+    }
+
+    // delete the old team image after the DB update succeeded
+    if (current.imageUrl && current.imageUrl !== file.filename) {
+      await this.removeFile(current.imageUrl);
+    }
+
+    return { imageUrl: file.filename };
+  }
+
+  async create(file: Express.Multer.File, userId: string) {
+    if (!file) throw new BadRequestException('No file submitted');
+
+    const current = await this.prisma.userProfile.findUnique({
+      where: { id_user: userId },
+      select: { imageUrl: true },
+    });
+
+    try {
+      await this.prisma.userProfile.update({
+        where: { id_user: userId },
+        data: { imageUrl: file.filename },
+      });
+    } catch (err) {
+      await this.removeFile(file.filename);
+      throw err;
+    }
+
+    if (current?.imageUrl && current.imageUrl !== file.filename) {
+      await this.removeFile(current.imageUrl);
+    }
+
+    return { imageUrl: file.filename };
+  }
+  uploadAvatar(file: Express.Multer.File){
+
+    if (!file) throw new BadRequestException('No file submitted');
+    return { url: file.filename };
+  }
+
+  
+  findOne(image: string, res: Response) {
+    const safeName = basename(image);
+    const ext = extname(safeName).toLowerCase();
+
+    if (!ALLOWED_AVATAR_EXTENSIONS.has(ext)) {
+      throw new BadRequestException(
+        'Invalid image extension. Allowed extensions: jpg, jpeg, png, webp, gif',
+      );
+    }
+
+    return res.sendFile(
+      safeName,
+      { root: UPLOAD_DIR },
+      (err?: NodeJS.ErrnoException & { status?: number; statusCode?: number }) => {
+        if (!err || res.headersSent) return;
+
+        if (err.code === 'ENOENT' || err.status === 404 || err.statusCode === 404) {
+          res.status(404).json({ statusCode: 404, message: 'Avatar not found' });
+          return;
+        }
+
+        res.status(500).json({ statusCode: 500, message: 'Failed to load avatar' });
+      },
+    );
+  }
+
+  async deleteMyAvatar(userId: string) {
+    const current = await this.prisma.userProfile.findUnique({
+      where: { id_user: userId },
+      select: { imageUrl: true },
+    });
+    if (!current) throw new NotFoundException('Profile not found');
+
+    await this.prisma.userProfile.update({
+      where: { id_user: userId },
+      data: { imageUrl: null },
+    });
+
+    if (current.imageUrl) {
+      await this.removeFile(current.imageUrl);
+    }
+
+    return { imageUrl: null };
+  }
+
+  async deleteTeamAvatar(teamId: string, actorId: string) {
+    const current = await this.prisma.teams.findFirst({
+      where: { OR: [{ id: teamId }, { slug: teamId }] },
+      select: { id: true, imageUrl: true },
+    });
+    if (!current) throw new NotFoundException('Team not found');
+
+    const actor = await this.prisma.teamMember.findFirst({
+      where: {
+        team_id: current.id,
+        User_id: actorId,
+        role: { in: [Role.OWNER, Role.ADMIN] },
+      },
+    });
+    if (!actor) throw new ForbiddenException('Only team admins can do this');
+
+    await this.prisma.teams.update({
+      where: { id: current.id },
+      data: { imageUrl: null },
+    });
+
+    if (current.imageUrl) {
+      await this.removeFile(current.imageUrl);
+    }
+
+    return { imageUrl: null };
+  }
+}
