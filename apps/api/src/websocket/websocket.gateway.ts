@@ -79,6 +79,16 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
     this.server.to(room).emit(event, payload);
   }
 
+  disconnectUser(userId: string) {
+    const socketIds = this.connectionsByUserId.get(userId);
+    if (socketIds) {
+      for (const socketId of [...socketIds]) {
+        this.server?.sockets?.sockets.get(socketId)?.disconnect(true);
+      }
+    }
+    this.server?.in(`user:${userId}`).disconnectSockets(true);
+  }
+
   private async broadcastPresence(userId: string, isOnline: boolean) {
     const friendships = await this.prisma.friendship.findMany({
       where: {
