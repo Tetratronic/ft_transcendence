@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
-import type { BlockedUser, DiscoverUsersResponse, FriendSearchResult, Friendship, FriendshipStatus, FriendUser, IncomingFriendRequest, OutgoingFriendRequest } from "./types";
+import type { BlockedUser, FriendSearchResult, Friendship, FriendshipStatus, FriendUser } from "./types";
 
 type FriendshipRecord = {
   id: string;
@@ -52,10 +52,6 @@ export function getFriends(): Promise<Friendship[]> {
 // encodeURIComponent: convert the query to a URL, 'i love c++' => 'i%20love%20c%2B%2B'
 export function searchUsers(query: string): Promise<FriendSearchResult[]> {
   return requestJson(`/friends/search?q=${encodeURIComponent(query)}`);
-}
-
-export function discoverUsers(page = 1, limit = 20, signal?: AbortSignal): Promise<DiscoverUsersResponse> {
-  return requestJson(`/friends/discover?page=${page}&limit=${limit}`, { signal });
 }
 
 export function sendFriendRequest(addresseeId: string): Promise<FriendshipRecord & { addressee: FriendUser }> {
