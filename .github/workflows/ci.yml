@@ -86,5 +86,5 @@ jobs:
           JWT_REFRESH_SECRET: ci-refresh-placeholder
           TWO_FACTOR_ENCRYPTION_KEY: ci-placeholder
         run: |
-          docker compose --env-file .env.example --profile dev -f compose.yaml -f compose.monitoring.yaml config --quiet
+          docker compose --env-file .env.example --profile dev -f compose.yaml config --quiet
           sh -n infra/nginx/10-generate-cert.sh
