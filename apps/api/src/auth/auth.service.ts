@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OAuthProvider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
@@ -24,6 +24,12 @@ const REFRESH_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const CHALLENGE_EXPIRED_MSG = 'Two-factor authentication session expired. Sign in again.';
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+const matchesTokenHash = (token: string, expectedHash: string): boolean => {
+  const actual = Buffer.from(hashToken(token), 'utf8');
+  const expected = Buffer.from(expectedHash, 'utf8');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+};
 
 interface RefreshTokenPayload {
   sub: string;
@@ -241,7 +247,7 @@ export class AuthService {
       !session.revokedAt &&
       session.expiresAt > new Date() &&
       session.userId === payload.sub &&
-      (await bcrypt.compare(refreshToken, session.tokenHash));
+      matchesTokenHash(refreshToken, session.tokenHash);
     if (!isValid) throw new UnauthorizedException('Invalid refresh token');
 
     // Compare-and-set so concurrent refreshes cannot both rotate the same token.
@@ -306,7 +312,7 @@ export class AuthService {
       data: {
         id: sessionId,
         userId,
-        tokenHash: await bcrypt.hash(refreshToken, 12),
+        tokenHash: hashToken(refreshToken),
         expiresAt: new Date(Date.now() + REFRESH_LIFETIME_MS),
       },
     });
