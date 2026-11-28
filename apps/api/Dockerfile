@@ -11,23 +11,23 @@ RUN apt-get update \
 RUN npm install -g pnpm@12.15.0
 
 WORKDIR /app
-
-# Workspace manifests first so the dependency layer is cached
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY apps/api/package.json apps/api/
-COPY apps/web/package.json apps/web/
-
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    HUSKY=0 pnpm install --frozen-lockfile
-
-COPY apps/api apps/api
-
-WORKDIR /app/apps/api
-RUN pnpm exec prisma generate && pnpm run build \
- && mkdir -p /app/apps/api/uploads \
- && chown -R node:node /app
+RUN mkdir -p /app/apps/api/uploads /app/apps/web && chown -R node:node /app
 
 USER node
+
+# Workspace manifests first so the dependency layer is cached
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --chown=node:node apps/api/package.json apps/api/
+COPY --chown=node:node apps/web/package.json apps/web/
+
+RUN --mount=type=cache,id=pnpm-store,target=/home/node/.local/share/pnpm/store,uid=1000,gid=1000 \
+    HUSKY=0 pnpm install --frozen-lockfile
+
+COPY --chown=node:node apps/api apps/api
+
+WORKDIR /app/apps/api
+RUN pnpm exec prisma generate && pnpm run build
+
 ENV NODE_ENV=production
 EXPOSE 3001
 
