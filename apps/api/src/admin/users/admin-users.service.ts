@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { GlobalRole, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SocketGateway } from '../../websocket/websocket.gateway';
 import type { AdminActor } from '../access/actor';
 import { hasPermission, Permission } from '../access/permissions';
 import { assertCanAssignRole, assertCanManage, assertNotSelf } from '../access/policy';
@@ -60,7 +61,10 @@ const sensitiveDetailSelect = {
 
 @Injectable()
 export class AdminUsersService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly sockets: SocketGateway,
+    ) {}
 
     async list(actor: AdminActor, query: ListUsersQuery) {
         const canSeeSensitive = hasPermission(
@@ -340,7 +344,7 @@ export class AdminUsersService {
         const target = await this.getTarget(id);
         assertCanManage(actor, target);
 
-        return this.prisma.$transaction(async (tx) => {
+        const user = await this.prisma.$transaction(async (tx) => {
             const user = await tx.user.update({
                 where: { id },
                 data: {
@@ -359,6 +363,12 @@ export class AdminUsersService {
 
             return user;
         });
+
+        if (dto.banned) {
+            this.sockets.disconnectUser(id);
+        }
+
+        return user;
     }
 
     async revokeSessions(actor: AdminActor, id: string) {
