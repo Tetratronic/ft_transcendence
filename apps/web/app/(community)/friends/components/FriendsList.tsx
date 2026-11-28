@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { Users } from "lucide-react";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -75,9 +75,23 @@ export function FriendsList({ refreshKey = 0 }: { refreshKey?: number }) {
       </div>
       <ul className="divide-y divide-border rounded-xl border border-border">
         {friends.data.map(({ friendshipId, friend }) => {
+          const profileHref = friend.profile?.id
+            ? `/profile/${encodeURIComponent(friend.profile.id)}`
+            : null;
           return (
-            <li key={friendshipId} className="flex items-center gap-3 p-4">
-              <RequestUser user={friend} />
+            <li key={friendshipId}>
+              {profileHref ? (
+                <Link
+                  href={profileHref}
+                  className="group flex items-center gap-3 p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <RequestUser user={friend} interactive={false} />
+                </Link>
+              ) : (
+                <div className="flex items-center gap-3 p-4">
+                  <RequestUser user={friend} interactive={false} />
+                </div>
+              )}
             </li>
           );
         })}
