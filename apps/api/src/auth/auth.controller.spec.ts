@@ -96,13 +96,12 @@ describe('AuthController two-factor authentication flow', () => {
       verifyTwoFactorChallenge: jest
         .fn()
         .mockResolvedValue({ userId: 'u1', username: 'alice' }),
-      createSession: jest.fn().mockResolvedValue({
+    } as unknown as AuthService;
+    const twoFactorService = {
+      verify: jest.fn().mockResolvedValue({
         accessToken: 'access-jwt',
         refreshToken: 'refresh-jwt',
       }),
-    } as unknown as AuthService;
-    const twoFactorService = {
-      verify: jest.fn().mockResolvedValue('alice'),
     } as unknown as TwoFactorService;
     const controller = new AuthController(authService, twoFactorService, config);
     const res = makeResponse();
