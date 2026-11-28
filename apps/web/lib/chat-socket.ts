@@ -23,7 +23,6 @@ export type ChatSocket = Socket<ChatServerEvents, ChatClientEvents>;
 export function createChatSocket(): ChatSocket {
   const apiOrigin = new URL(API_URL, window.location.origin).origin;
   return io(apiOrigin, {
-    path: "/socket.io/",
     withCredentials: true,
     autoConnect: false,
   }) as ChatSocket;
