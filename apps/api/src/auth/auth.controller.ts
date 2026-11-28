@@ -25,14 +25,17 @@ import { DisableTwoFactorDto, TwoFactorCodeDto } from './dto/two-factor.dto';
 import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import type { AccessTokenPayload } from './jwt.strategy';
+import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard';
 import { TwoFactorService } from './two-factor.service';
 
 const CHALLENGE_COOKIE = 'two_factor_challenge';
+const SESSION_HINT_COOKIE = 'has_session';
 const ACCESS_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
+type OptionalAuthedRequest = Request & { user?: AccessTokenPayload | null };
 type GitHubRequest = Request & {
   user: { id: string; username: string; twoFactorEnabled?: boolean; bannedAt?: Date | null };
 };
@@ -160,6 +163,37 @@ export class AuthController {
     return { message: 'Session refreshed' };
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('session')
+  async session(
+    @Req() request: OptionalAuthedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    if (request.user) {
+      return { authenticated: true };
+    }
+
+    const refreshToken = request.cookies?.refresh_token;
+    if (!refreshToken) {
+      if (request.cookies?.access_token || request.cookies?.[SESSION_HINT_COOKIE]) {
+        this.clearSessionCookies(response);
+      }
+      return { authenticated: false };
+    }
+
+    try {
+      const session = await this.authService.refresh(refreshToken);
+      this.setSessionCookies(response, session);
+      return { authenticated: true };
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) throw error;
+      this.clearSessionCookies(response);
+      return { authenticated: false };
+    }
+  }
+
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('logout')
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
@@ -234,11 +268,13 @@ export class AuthController {
   private setSessionCookies(response: Response, session: AuthSession) {
     response.cookie('access_token', session.accessToken, this.cookieOptions('/', ACCESS_TTL_MS));
     response.cookie('refresh_token', session.refreshToken, this.cookieOptions('/auth', REFRESH_TTL_MS));
+    response.cookie(SESSION_HINT_COOKIE, '1', this.cookieOptions('/', REFRESH_TTL_MS));
   }
 
   private clearSessionCookies(response: Response) {
     response.clearCookie('access_token', this.cookieOptions('/'));
     response.clearCookie('refresh_token', this.cookieOptions('/auth'));
+    response.clearCookie(SESSION_HINT_COOKIE, this.cookieOptions('/'));
   }
 
   private setChallengeCookie(response: Response, token: string) {

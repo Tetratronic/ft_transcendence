@@ -1,6 +1,6 @@
 import { AuthForm } from "@/components/auth-form";
 import { GuestOnly } from "@/components/guest-only";
-import { redirectIfAuthenticated } from "@/lib/auth";
+import { hasSessionCookie, redirectIfAuthenticated } from "@/lib/auth";
 
 export default async function LoginPage({
   searchParams,
@@ -12,7 +12,10 @@ export default async function LoginPage({
   }>;
 }) {
   await redirectIfAuthenticated();
-  const params = await searchParams;
+  const [hasSessionHint, params] = await Promise.all([
+    hasSessionCookie(),
+    searchParams,
+  ]);
   const verificationStatus =
     params.verified === "1"
       ? "verified"
@@ -20,14 +23,14 @@ export default async function LoginPage({
         ? "invalid"
         : undefined;
 
-  return (
-    <GuestOnly>
-      <AuthForm
-        mode="login"
-        verificationStatus={verificationStatus}
-        initialTwoFactor={params.twoFactor === "1"}
-        backgroundSrc="/images/login.jpg"
-      />
-    </GuestOnly>
+  const content = (
+    <AuthForm
+      mode="login"
+      verificationStatus={verificationStatus}
+      initialTwoFactor={params.twoFactor === "1"}
+      backgroundSrc="/images/login.jpg"
+    />
   );
+
+  return hasSessionHint ? <GuestOnly>{content}</GuestOnly> : content;
 }

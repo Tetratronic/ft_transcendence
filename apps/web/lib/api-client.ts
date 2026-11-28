@@ -1,9 +1,10 @@
 import { API_URL } from "./api";
 
-const AUTH_ACTION_PATH_REGEX = /^\/auth\/(login|register|logout|refresh|2fa\/verify)\/?$/;
+const AUTH_ACTION_PATH_REGEX = /^\/auth\/(login|register|logout|refresh|session|2fa\/verify)\/?$/;
 
 // Browser requests in the same tab share refresh-token rotation.
 let refreshAttempt: Promise<boolean> | null = null;
+let sessionCheck: Promise<boolean> | null = null;
 let refreshVersion = 0;
 let refreshing = false;
 let loggingOut = false;
@@ -82,6 +83,36 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   if (!(await refreshSession(version)) || loggingOut) return response;
   request.signal.throwIfAborted();
   return fetch(retry);
+}
+
+/** Check or silently refresh the current session without triggering 401 errors. */
+export function checkSession(): Promise<boolean> {
+  if (sessionCheck) return sessionCheck;
+
+  sessionCheck = (async () => {
+    try {
+      const response = await fetch(apiUrl("/auth/session"), {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) return false;
+      const body: unknown = await response.json().catch(() => null);
+      return (
+        typeof body === "object" &&
+        body !== null &&
+        "authenticated" in body &&
+        body.authenticated === true
+      );
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    sessionCheck = null;
+  });
+
+  return sessionCheck;
 }
 
 /** Clear cookies after any pending rotation so refresh cannot undo logout. */
