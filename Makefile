@@ -12,7 +12,6 @@ POSTGRES_PORT     ?= 5432
 
 export DATABASE_URL        ?= postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?schema=public
 # These are development-only defaults; Compose requires real secrets.
-export NODE_ENV             := production
 export JWT_ACCESS_SECRET         := $(or $(JWT_ACCESS_SECRET),dev-access-secret)
 export JWT_REFRESH_SECRET        := $(or $(JWT_REFRESH_SECRET),dev-refresh-secret)
 export TWO_FACTOR_ENCRYPTION_KEY := $(or $(TWO_FACTOR_ENCRYPTION_KEY),AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=)
@@ -23,16 +22,15 @@ export WEB_ORIGIN           := http://localhost:3000
 export FRONTEND_URL         := http://localhost:3000
 export NEXT_PUBLIC_API_URL  := http://localhost:3001
 export API_INTERNAL_URL     := http://localhost:3001
-# export SMTP_HOST            := $(or $(SMTP_HOST),127.0.0.1)
-# export SMTP_PORT            ?= $(1025
-# export SMTP_FROM            ?= Transcendence <noreply@example.com>
-# export SMTP_REQUIRE_TLS     ?= false
-# export SMTP_SECURE          ?= false
-# export SMTP_USER SMTP_PASSWORD
+export SMTP_HOST            := $(or $(LOCAL_SMTP_HOST),127.0.0.1)
+export SMTP_PORT            ?= 1025
+export SMTP_FROM            ?= Ring Zero <noreply@example.com>
+export SMTP_REQUIRE_TLS     ?= false
+export SMTP_SECURE          ?= false
 
 .PHONY: help dev install db demo api web test build clean
 
-up: db 
+up:
 	docker compose up --build
 
 help:

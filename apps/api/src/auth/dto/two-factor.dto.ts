@@ -2,6 +2,7 @@ import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-valid
 
 export class TwoFactorCodeDto {
   @IsString()
+  @MaxLength(64)
   @Matches(/^\s*(?:\d\s*){6}$/, {
     message: 'Enter a valid 6-digit authenticator code',
   })
@@ -10,6 +11,7 @@ export class TwoFactorCodeDto {
 
 export class TwoFactorChallengeDto {
   @IsString()
+  @MaxLength(64)
   @Matches(/^\s*(?:(?:\d\s*){6}|(?:[a-f\d][\s-]*){15}[a-f\d]\s*)$/i, {
     message: 'Enter a 6-digit authenticator code or a 16-character recovery code',
   })

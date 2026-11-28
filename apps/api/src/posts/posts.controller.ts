@@ -7,7 +7,6 @@ import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { ALLOWED_IMAGE_TYPES, POST_UPLOAD_DIR } from './posts.constants';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
-import { Dot } from 'lucide-react';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { mkdirSync } from 'fs';
 import { join } from 'path';

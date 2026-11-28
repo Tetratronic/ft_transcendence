@@ -5,7 +5,6 @@ import { useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { API_URL } from "@/lib/api";
 import { linkify } from "@/lib/linkify";
 import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 

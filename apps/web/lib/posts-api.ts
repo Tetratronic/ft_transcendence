@@ -1,5 +1,7 @@
 import { withMutationToast } from "@/lib/mutation-notifications";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch, extractApiMessage } from "@/lib/api-client";
+
+export { ApiError };
 
 export type AuthorProfile = { id?: string | null; name: string | null; lastName: string | null; imageUrl: string | null};
 
@@ -85,26 +87,13 @@ export type PostTeam = {
 };
 
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
 async function toApiError(response: Response): Promise<ApiError> {
-  let message = `Request failed (${response.status})`;
+  let body: unknown = null;
   try {
-    const body = (await response.json()) as { message?: string | string[] };
-    const first = Array.isArray(body.message) ? body.message[0] : body.message;
-    if (typeof first === "string")
-        message = first;
+    body = await response.json();
   } catch {
   }
-  return new ApiError(message, response.status);
+  return new ApiError(extractApiMessage(body, `Request failed (${response.status})`), response.status);
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -143,7 +132,7 @@ export function createPost(input: CreatePostInput) {
     "Post published.",
   );
 }
- // need to check
+
 export function uploadPostImage(file: File) {
   const form = new FormData();
   form.append("file", file);
@@ -208,18 +197,4 @@ export function relativeTime(iso: string, now = Date.now()): string {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d`;
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-export function detailTimestamp(iso: string): string {
-  const date = new Date(iso);
-  const time = date.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  const day = date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-  return `${time} · ${day}`;
 }
