@@ -1,6 +1,6 @@
 import { API_URL } from "@/lib/api";
 
-const ABSOLUTE_OR_ROOT_URL = /^(https?:\/\/|\/)/;
+const ABSOLUTE_OR_ROOT_URL = /^(https?:\/\/|\/(?!\/))/;
 const FLAG_CDN_BASE_URL = "https://flagcdn.com/w40";
 
 /**

@@ -1,6 +1,9 @@
+import { Logger } from '@nestjs/common';
 import {promises as fs} from 'fs'
 import {join, normalize, sep} from 'path'
 import {POST_UPLOAD_DIR, POST_UPLOAD_URL_PREFIX} from './posts.constants'
+
+const logger = new Logger('PostImageFiles');
 
 export function resolvePostUploadPath(imageUrl: string, userId: string): string | null {
   const prefix = `${POST_UPLOAD_URL_PREFIX}${userId}/`;
@@ -21,7 +24,7 @@ export async function deleteImageFile(imageUrl?: string | null, userId?: string)
 
     const filePath = resolvePostUploadPath(imageUrl, userId);
     if (!filePath) {
-        console.warn(`UPLOADS refused to delete outside user folder: ${imageUrl}`)
+        logger.warn(`UPLOADS refused to delete outside user folder: ${imageUrl}`)
         return
     }
 
@@ -31,6 +34,6 @@ export async function deleteImageFile(imageUrl?: string | null, userId?: string)
         const code = (err as NodeJS.ErrnoException)?.code
         if (code === 'ENOENT')
             return
-        console.error(`UPLOADS could not delete ${filePath}:`, err)
+        logger.error(`UPLOADS could not delete ${filePath}`, err)
     }
 }
