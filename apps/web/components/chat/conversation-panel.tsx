@@ -139,7 +139,9 @@ export function ConversationPanel({
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              if (sending || !draft.trim() || draft.trim().length > 5000) return;
               onSend();
+              onUpdateDraft("");
               composerRef.current?.focus();
             }}
             className="border-t border-border/60 px-3 pt-2.5 pb-3 sm:px-4 sm:pt-3 sm:pb-3.5"
