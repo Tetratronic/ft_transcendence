@@ -52,9 +52,9 @@ export default function DangerZone({ team }: { team: Team }) {
         )}
 
         <AlertDialog onOpenChange={() => setConfirmName("")}>
-          <AlertDialogTrigger>
-            <Button variant="destructive">Delete team</Button>
-          </AlertDialogTrigger>
+          <AlertDialogTrigger render={<Button variant="destructive" />}>
++          Delete team
++         </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Delete {team.name}?</AlertDialogTitle>
