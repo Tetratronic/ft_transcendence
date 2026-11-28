@@ -24,7 +24,7 @@ export class ProfileController {
   async deleteMyProfile(@Req() request: Request & { user: AccessTokenPayload }) {
     return await this.profileService.deleteMyProfile(request.user.sub);
   }
-
+ @UseGuards(JwtAuthGuard)
   @Get('search')
   async search(@Query('name') name: string) {
     return await this.profileService.search(name);
@@ -54,7 +54,7 @@ export class ProfileController {
       updateProfileDto,
     );
   }
-
+ @UseGuards(JwtAuthGuard)
   @Get(':id')
   async findOne(@Param('id') id: string) {
     return await this.profileService.findOne(id);

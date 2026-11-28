@@ -27,36 +27,40 @@ export default function TeamSettingsPage({
   const canManage = canManageMembers || Boolean(me && canManageTeams(me.role));
   const canDelete = myRole === "OWNER" || Boolean(me && canDeleteTeams(me.role));
   const isOwner = myRole === "OWNER";
-  const isAdminNotOwner = myRole === "ADMIN" && team?.Owner_id !== me?.id;
+  const isMember = Boolean(myRole);
+  const canAccess = canManage || isMember;
+  const canLeave = isMember && !isOwner && team?.Owner_id !== me?.id;
 
-  // Redirect non-managers back to the team page.
+  // Redirect non-members / non-managers back to the team page.
   useEffect(() => {
-    if (!loading && !error && !canManage) {
+    if (!loading && !error && !canAccess) {
       router.replace(`/team/${teamId}`);
     }
-  }, [loading, error, canManage, router, teamId]);
+  }, [loading, error, canAccess, router, teamId]);
 
   if (loading) return <p className="p-8 text-muted-foreground">Loading...</p>;
   if (error) return <p className="p-8 text-destructive">{error}</p>;
-  if (!team || !me || !canManage) return null;
+  if (!team || !me || !canAccess) return null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-8">
       <h1 className="text-2xl font-semibold">Team settings</h1>
 
-      <TeamForm
-        title="Edit team"
-        submitLabel="Save changes"
-        initialValues={teamToFormValues(team)}
-        onSubmit={async (payload) => {
-          await teamApi.update(teamId, payload);
-          await reload();
-        }}
-        onDeleteImage={async () => {
-          await teamApi.deleteAvatar(team.id);
-          await reload();
-        }}
-      />
+      {canManage && (
+        <TeamForm
+          title="Edit team"
+          submitLabel="Save changes"
+          initialValues={teamToFormValues(team)}
+          onSubmit={async (payload) => {
+            await teamApi.update(teamId, payload);
+            await reload();
+          }}
+          onDeleteImage={async () => {
+            await teamApi.deleteAvatar(team.id);
+            await reload();
+          }}
+        />
+      )}
 
       {canManageMembers && myRole && (
         <>
@@ -77,7 +81,7 @@ export default function TeamSettingsPage({
       )}
 
       {canDelete && <DangerZone team={team} />}
-      {isAdminNotOwner && <LeaveTeam team={team} />}
+      {canLeave && <LeaveTeam team={team} isAdmin={myRole === "ADMIN"} />}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export class TeamController {
 	) {
 		return this.teamService.create(createTeamDto, request.user.sub);
 	}
-
+@UseGuards(JwtAuthGuard)
 	@Get('status')
 	async findTeam(@Query() query: TeamStatusQueryDto) {
 		return await this.teamService.findTeams(query.status);
@@ -34,7 +34,7 @@ export class TeamController {
 		return this.teamService.findAll();
 	}
 	
-	
+	@UseGuards(JwtAuthGuard)
 	@Get('search')
 	async search(@Query('name') name: string) {
 		return await this.teamService.search(name);
