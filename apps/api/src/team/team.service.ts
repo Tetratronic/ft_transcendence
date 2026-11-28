@@ -4,10 +4,13 @@ import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { GlobalRole, Prisma, Role } from '@prisma/client';
 import { hasPermission, Permission } from '../admin/access/permissions';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class TeamService {
-  constructor( private readonly prisma: PrismaService){}
+  constructor( private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService
+  ){}
 
   private async resolveTeam(
     idOrSlug: string,
@@ -15,7 +18,7 @@ export class TeamService {
   ) {
     const team = await db.teams.findFirst({
       where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
-      select: { id: true, Owner_id: true },
+      select: { id: true, Owner_id: true, name: true },
     });
     if (!team) throw new NotFoundException('team not found');
     return team;
@@ -111,26 +114,45 @@ export class TeamService {
 
     try{
 
-      return await  this.prisma.teams.update({
-        where:{id: team.id},
-        data:{
-          name: updateTeamDto.name,
-          bio: updateTeamDto.bio,
-          imageUrl: updateTeamDto.imageUrl,
-          category: updateTeamDto.category,
-          country: updateTeamDto.country,
-          status: updateTeamDto.status,
-          requirement: updateTeamDto.requirement,
-          ranking: updateTeamDto.ranking,
-          website: updateTeamDto.website, 
-          discord: updateTeamDto.discord,
-          github: updateTeamDto.github,
-          ctftimeUrl: updateTeamDto.ctftimeUrl,
-          tagline: updateTeamDto.tagline,
-          slug: updateTeamDto.slug,
+      return await this.notifications.withNotification(async (tx) => {
+        const result = await tx.teams.update({
+          where: { id: team.id },
+          data: {
+            name: updateTeamDto.name,
+            bio: updateTeamDto.bio,
+            imageUrl: updateTeamDto.imageUrl,
+            category: updateTeamDto.category,
+            country: updateTeamDto.country,
+            status: updateTeamDto.status,
+            requirement: updateTeamDto.requirement,
+            ranking: updateTeamDto.ranking,
+            website: updateTeamDto.website,
+            discord: updateTeamDto.discord,
+            github: updateTeamDto.github,
+            ctftimeUrl: updateTeamDto.ctftimeUrl,
+            tagline: updateTeamDto.tagline,
+            slug: updateTeamDto.slug,
+          },
+        });
+
+        if (result.name === team.name) {
+          return { result };
         }
-      });
-    }catch(error){
+
+        const members = await tx.teamMember.findMany({
+          where: { team_id: team.id },
+          select: { User_id: true },
+        });
+        return {
+          result,
+          notice: {
+            actorId: user_id,
+            recipientId: members.map((m) => m.User_id),
+            text: `renamed team ${team.name} to ${result.name}.`,
+            href: `/team/${team.id}`,
+          },
+        };
+      });}catch(error){
       throw new ConflictException("Team name or slug already exists.")
     }
   }
