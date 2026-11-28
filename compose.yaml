@@ -6,7 +6,6 @@
 #                       └── / -> web (Next.js :3000)
 #
 # Only the proxy is public; database and development tools bind to loopback.
-# Monitoring is optional: add -f compose.monitoring.yaml after -f compose.yaml.
 
 name: ft_transcendence
 
