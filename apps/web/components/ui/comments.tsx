@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LoaderCircle, MessageCircle, Trash2, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Skeleton } from "@/components/ui/skeleton";
 import { API_URL } from "@/lib/api";
 import {
   createComment,
@@ -16,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { canModerateContent, type GlobalRole } from "@/lib/moderation-permissions";
 import { ConfirmAction } from "@/components/moderation/confirm-action";
+import { linkify } from "@/lib/linkify";
 
 export type CommentUser = {
   id: string;
@@ -84,7 +84,7 @@ export function CommentForm({
     <form
       onSubmit={handleSubmit}
       className={cn(
-        "flex gap-3 border-b border-post-border px-4 py-3",
+        "flex gap-3 border-b border-gray-800 px-4 py-3",
         className,
       )}
     >
@@ -96,8 +96,8 @@ export function CommentForm({
           <AvatarFallback>{initials(currentUser.username)}</AvatarFallback>
         </Avatar>
       ) : (
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-post-disabled text-post-dim">
-          <User className="size-5" aria-hidden="true" />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-700 text-gray-400">
+          <User className="h-5 w-5" aria-hidden="true" />
         </span>
       )}
 
@@ -110,24 +110,21 @@ export function CommentForm({
             disabled={!currentUser || submitting}
             rows={1}
             maxLength={500}
-            className="min-h-10 flex-1 resize-none bg-transparent text-xl leading-7 text-post-text outline-none placeholder:text-post-dim disabled:opacity-60"
+            className="min-h-10 flex-1 resize-none bg-transparent text-xl leading-7 text-white outline-none placeholder:text-gray-500 disabled:text-gray-500"
           />
 
           <button
             type="submit"
             disabled={!canSubmit}
             className={cn(
-              "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[15px] font-bold transition-colors",
+              "flex items-center gap-2 rounded-full px-4 py-2 text-base font-bold",
               canSubmit
-                ? "bg-post-blue text-post-white hover:bg-post-blue/90"
-                : "cursor-not-allowed bg-post-disabled text-post-dim",
+                ? "bg-red-600 text-white hover:bg-red-700"
+                : "cursor-not-allowed bg-gray-700 text-gray-400",
             )}
           >
             {submitting && (
-              <LoaderCircle
-                className="size-4 animate-spin"
-                aria-hidden="true"
-              />
+              <LoaderCircle className="h-4 w-4" aria-hidden="true" />
             )}
             Reply
           </button>
@@ -147,15 +144,15 @@ export function CommentSkeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex gap-3 border-b border-post-border px-4 py-3",
+        "flex gap-3 border-b border-gray-800 px-4 py-3",
         className,
       )}
     >
-      <Skeleton className="size-10 shrink-0 rounded-full bg-post-card" />
-      <div className="min-w-0 flex-1 space-y-2 pt-1">
-        <Skeleton className="h-3 w-32 bg-post-card" />
-        <Skeleton className="h-3 w-full bg-post-card" />
-        <Skeleton className="h-3 w-2/3 bg-post-card" />
+      <div className="h-10 w-10 shrink-0 rounded-full bg-gray-800" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
+        <div className="h-3 w-32 rounded bg-gray-800" />
+        <div className="h-3 w-full rounded bg-gray-800" />
+        <div className="h-3 w-2/3 rounded bg-gray-800" />
       </div>
     </div>
   );
@@ -184,7 +181,7 @@ export function CommentCard({
   return (
     <article
       className={cn(
-        "flex gap-3 border-b border-post-border px-4 py-3 transition-colors hover:bg-post-hover",
+        "flex gap-3 border-b border-gray-800 px-4 py-3 hover:bg-gray-800",
         className,
       )}
     >
@@ -194,14 +191,14 @@ export function CommentCard({
       </Avatar>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1 text-[15px]">
-          <span className="truncate font-bold text-post-text">
+        <div className="flex items-center gap-1 text-base">
+          <span className="truncate font-bold text-white">
             @{comment.author.username}
           </span>
-          <span aria-hidden="true" className="text-post-dim">
+          <span aria-hidden="true" className="text-gray-400">
             ·
           </span>
-          <span className="shrink-0 text-post-dim">
+          <span className="shrink-0 text-gray-400">
             {relativeTime(comment.createdAt)}
           </span>
 
@@ -211,22 +208,19 @@ export function CommentCard({
               onClick={() => onDelete(comment.id)}
               disabled={deleting}
               aria-label="Delete comment"
-              className="ml-auto grid size-8 shrink-0 place-items-center rounded-full text-post-dim transition-colors hover:bg-post-like/10 hover:text-post-like disabled:opacity-50"
+              className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-400 hover:bg-gray-700 hover:text-red-500 disabled:text-gray-600"
             >
               {deleting ? (
-                <LoaderCircle
-                  className="size-4 animate-spin"
-                  aria-hidden="true"
-                />
+                <LoaderCircle className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Trash2 className="size-4" aria-hidden="true" />
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
           )}
         </div>
 
-        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-6 text-post-text">
-          {comment.content}
+        <p className="mt-1 whitespace-pre-wrap wrap-break-word text-base leading-6 text-white">
+          {linkify(comment.content)}
         </p>
       </div>
     </article>
@@ -340,7 +334,7 @@ export function Comments({
   return (
     <section
       id="comments"
-      className={cn("scroll-mt-32 border-t border-post-border", className)}
+      className={cn("border-t border-gray-800", className)}
     >
       <CommentForm
         postId={postId}
@@ -352,7 +346,7 @@ export function Comments({
       {actionError && (
         <p
           role="alert"
-          className="border-b border-post-border px-4 py-2 text-sm text-red-500"
+          className="border-b border-gray-800 px-4 py-2 text-sm text-red-500"
         >
           {actionError}
         </p>
@@ -366,19 +360,19 @@ export function Comments({
         </>
       ) : error ? (
         <div className="flex flex-col items-center gap-3 p-10 text-center">
-          <p className="text-sm text-post-dim">{error}</p>
+          <p className="text-sm text-gray-400">{error}</p>
           <button
             type="button"
             onClick={() => setAttempt((value) => value + 1)}
-            className="rounded-full bg-post-blue px-4 py-1.5 text-sm font-bold text-post-white"
+            className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
           >
             Retry
           </button>
         </div>
       ) : comments.length === 0 ? (
         <div className="flex flex-col items-center gap-2 p-10 text-center">
-          <MessageCircle className="size-6 text-post-dim" aria-hidden="true" />
-          <p className="text-sm text-post-dim">
+          <MessageCircle className="h-6 w-6 text-gray-400" aria-hidden="true" />
+          <p className="text-sm text-gray-400">
             No comments yet. Start the conversation.
           </p>
         </div>
@@ -400,13 +394,10 @@ export function Comments({
               type="button"
               onClick={() => void loadMore()}
               disabled={loadingMore}
-              className="flex w-full items-center justify-center gap-2 border-b border-post-border px-4 py-3 text-sm font-bold text-post-blue transition-colors hover:bg-post-hover disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 border-b border-gray-800 px-4 py-3 text-sm font-bold text-red-500 hover:bg-gray-800 disabled:text-gray-500"
             >
               {loadingMore && (
-                <LoaderCircle
-                  className="size-4 animate-spin"
-                  aria-hidden="true"
-                />
+                <LoaderCircle className="h-4 w-4" aria-hidden="true" />
               )}
               {loadingMore ? "Loading..." : "Load more comments"}
             </button>
@@ -415,7 +406,7 @@ export function Comments({
           {moreError && (
             <p
               role="alert"
-              className="border-b border-post-border px-4 py-2 text-sm text-red-500"
+              className="border-b border-gray-800 px-4 py-2 text-sm text-red-500"
             >
               {moreError}
             </p>

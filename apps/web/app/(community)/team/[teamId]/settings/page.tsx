@@ -1,71 +1,83 @@
-'use client'
+"use client";
 
-// app/team/[teamId]/settings/page.tsx
-import { use, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { use, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-import { AppShell } from '@/components/app-shell'
+import { canDeleteTeams, canManageTeams } from "@/lib/moderation-permissions";
+import TeamForm from "../../_components/TeamForm";
+import { teamApi } from "../../_lib/team-api";
+import { teamToFormValues } from "../../_lib/team-form";
+import DangerZone from "./_components/DangerZone";
+import InviteUsers from "./_components/InviteUsers";
+import LeaveTeam from "./_components/LeaveTeam";
+import MembersList from "./_components/MembersList";
+import MemberStatus from "./_components/MemberStatus";
+import { useTeamSettings } from "./_lib/useTeamSettings";
 
-import DangerZone from './_components/DangerZone'
-import InviteUsers from './_components/InviteUsers'
-import MembersList from './_components/MembersList'
-import TeamForm from './_components/TeamForm'
-import { teamApi } from './_lib/teamApi'
-import { teamToFormValues } from './_lib/teamForm'
-import { useTeamSettings } from './_lib/useTeamSettings'
-import MemberStatus from './_components/MemberStatus'
+export default function TeamSettingsPage({
+  params,
+}: {
+  params: Promise<{ teamId: string }>;
+}) {
+  const { teamId } = use(params);
+  const router = useRouter();
+  const { team, members, me, myRole, loading, error, reload } = useTeamSettings(teamId);
 
-export default function TeamSettingsPage({ params }: { params: Promise<{ teamId: string }> }) {
-  const { teamId } = use(params)
-  const router = useRouter()
-  const { team, members, me, myRole, loading, error, reload } = useTeamSettings(teamId)
+  const canManageMembers = myRole === "OWNER" || myRole === "ADMIN";
+  const canManage = canManageMembers || Boolean(me && canManageTeams(me.role));
+  const canDelete = myRole === "OWNER" || Boolean(me && canDeleteTeams(me.role));
+  const isOwner = myRole === "OWNER";
+  const isAdminNotOwner = myRole === "ADMIN" && team?.Owner_id !== me?.id;
 
-  const canManage = myRole === 'OWNER' || myRole === 'ADMIN'
-  const isOwner = myRole === 'OWNER'
-
-  // Not logged in / not in the team / plain member -> leave this page.
+  // Redirect non-managers back to the team page.
   useEffect(() => {
-    if (!loading && !error && !canManage) router.replace(`/team/${teamId}`)
-  }, [loading, error, canManage, router, teamId])
+    if (!loading && !error && !canManage) {
+      router.replace(`/team/${teamId}`);
+    }
+  }, [loading, error, canManage, router, teamId]);
 
-  if (loading) return <AppShell><p className="p-8">Loading...</p></AppShell>
-  if (error) return <AppShell><p className="p-8 text-destructive">{error}</p></AppShell>
-  if (!team || !me || !myRole || !canManage) return null
-  
+  if (loading) return <p className="p-8 text-muted-foreground">Loading...</p>;
+  if (error) return <p className="p-8 text-destructive">{error}</p>;
+  if (!team || !me || !canManage) return null;
 
   return (
-    <>
-      <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-8">
-        <h1 className="text-2xl font-semibold">Team settings</h1>
+    <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-8">
+      <h1 className="text-2xl font-semibold">Team settings</h1>
 
-        <TeamForm
-          title="Edit team"
-          submitLabel="Saved changes"
-          initialValues={teamToFormValues(team)}
-          onSubmit={async (payload) => {
-            await teamApi.update(teamId, payload)
-            await reload()
-          }}
-        />
+      <TeamForm
+        title="Edit team"
+        submitLabel="Save changes"
+        initialValues={teamToFormValues(team)}
+        onSubmit={async (payload) => {
+          await teamApi.update(teamId, payload);
+          await reload();
+        }}
+        onDeleteImage={async () => {
+          await teamApi.deleteAvatar(team.id);
+          await reload();
+        }}
+      />
 
-        <InviteUsers teamId={teamId} memberIds={members.map((m) => m.User_id)} />
+      {canManageMembers && myRole && (
+        <>
+          <InviteUsers teamId={teamId} memberIds={members.map((member) => member.User_id)} />
 
-        <MembersList
-          teamId={teamId}
-          members={members}
-          myId={me.id}
-          myRole={myRole}
-          onChanged={reload}
-          
-        />
+          <MembersList
+            teamId={teamId}
+            members={members}
+            myId={me.id}
+            myRole={myRole}
+            onChanged={reload}
+          />
+        </>
+      )}
 
       {isOwner && (
-  <>
-    <MemberStatus team={team} members={members} myId={me.id} onChanged={reload} />
-    <DangerZone team={team} />
-  </>
-)}
-      </div>
-    </>
-  )
+        <MemberStatus team={team} members={members} myId={me.id} onChanged={reload} />
+      )}
+
+      {canDelete && <DangerZone team={team} />}
+      {isAdminNotOwner && <LeaveTeam team={team} />}
+    </div>
+  );
 }

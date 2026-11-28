@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
-import { deletePost, getPostsByAuthor, likePost, relativeTime, unlikePost, type Post } from "@/lib/posts-api";
+import { getAvatarUrl, getFullName } from "@/lib/display-helpers";
+import { canModerateContent } from "@/lib/moderation-permissions";
+import { deletePost, getPostsByAuthor, likePost, unlikePost, type Post } from "@/lib/posts-api";
 
 type ProfilePostsProps = {
   authorId: string | null | undefined;
@@ -17,36 +20,50 @@ type Status = "loading" | "ready" | "error";
 
 export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps) {
   const router = useRouter();
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [status, setStatus] = useState<Status>("loading");
+  const { user } = useCurrentUser();
+  const canManagePosts = canManage || canModerateContent(user?.role);
+  const [result, setResult] = useState<{
+    key: string;
+    posts: Post[];
+    status: Exclude<Status, "loading">;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
 
+  const requestKey = authorId ? `${authorId}:${attempt}` : null;
+
   useEffect(() => {
-    if (!authorId) {
-      setStatus("ready");
-      return;
-    }
+    if (!authorId || !requestKey) return;
 
     const controller = new AbortController();
-    setStatus("loading");
-    setLikeError(null);
 
     getPostsByAuthor(authorId, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        setPosts(data);
-        setStatus("ready");
+        setResult({ key: requestKey, posts: data, status: "ready" });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setStatus("error");
+        setResult({ key: requestKey, posts: [], status: "error" });
       });
 
     return () => controller.abort();
-  }, [authorId, attempt]);
+  }, [authorId, requestKey]);
+
+  const current = requestKey && result?.key === requestKey ? result : null;
+  const status: Status = !authorId ? "ready" : (current?.status ?? "loading");
+  const posts = current?.posts ?? [];
+
+  function setPosts(updater: (currentPosts: Post[]) => Post[]) {
+    if (!requestKey) return;
+    setResult((prev) => ({
+      key: requestKey,
+      status: "ready",
+      posts: updater(prev?.key === requestKey ? prev.posts : []),
+    }));
+  }
 
   async function handleLike(post: Post) {
     const wasLiked = post.likedByMe;
@@ -102,7 +119,10 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
   }
 
   async function handleDelete(post: Post) {
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    const message = post.authorId === user?.id
+      ? "Delete this post? This cannot be undone."
+      : "You are deleting another member's post as a moderator. This cannot be undone.";
+    if (!window.confirm(message)) return;
 
     setActionError(null);
     try {
@@ -161,47 +181,20 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
           </p>
         ) : (
           <div className="flex flex-col gap-3">
-            {posts.map((post) => {
-              const profile = post.author.profile;
-              const authorName =
-                [profile?.name, profile?.lastName].filter(Boolean).join(" ") ||
-                post.author.username;
-              const avatarUrl = profile?.imageUrl
-                ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
-                : undefined;
-              const team = post.team;
-
-              return (
-                <PostCard
-                  key={post.id}
-                  authorName={authorName}
-                  username={post.author.username}
-                  avatarUrl={avatarUrl}
-                  time={relativeTime(post.createdAt)}
-                  content={post.content}
-                  category={post.category.name}
-                  team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
-                  onOpenTeam={
-                    team
-                      ? () => router.push(`/team/${encodeURIComponent(team.slug)}`)
-                      : undefined
-                  }
-                  imageUrl={
-                    post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined
-                  }
-                  likeCount={post.likeCount}
-                  commentCount={post.commentCount}
-                  liked={post.likedByMe}
-                  isOwner={canManage}
-                  onEdit={() => setEditingPost(post)}
-                  onDelete={() => void handleDelete(post)}
-                  onLike={() => void handleLike(post)}
-                  onComment={() => openPost(post.id)}
-                  onOpen={() => openPost(post.id)}
-                  onShare={() => handleShare(post)}
-                />
-              );
-            })}
+            {posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                currentUserId={user?.id}
+                canManage={canManagePosts}
+                onEdit={() => setEditingPost(post)}
+                onDelete={() => void handleDelete(post)}
+                onLike={() => void handleLike(post)}
+                onComment={() => openPost(post.id)}
+                onOpen={() => openPost(post.id)}
+                onShare={() => handleShare(post)}
+              />
+            ))}
           </div>
         )}
         </CardContent>

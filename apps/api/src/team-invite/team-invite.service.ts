@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   ConflictException,
   ForbiddenException,
@@ -6,15 +7,22 @@ import {
 } from '@nestjs/common';
 import { Prisma, RequestType, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { error, profile } from 'node:console';
-// import { ConflictException, NotFoundException } from '@nestjs/common';
 
 const EXPIRE_DAYS = 9;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class TeamInviteService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
+
+  private async resolveTeam(idOrSlug: string) {
+    const team = await this.prisma.teams.findFirst({
+      where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
+      select: { id: true, name: true },
+    });
+    if (!team) throw new NotFoundException('Team not found');
+    return team;
+  }
 
   private async assertCanManage(teamId: string, actorId: string) {
     const actor = await this.prisma.teamMember.findFirst({
@@ -23,82 +31,100 @@ export class TeamInviteService {
     if (!actor) throw new ForbiddenException('Only team admins can do this');
   }
 
-  async create(teamId: string, userId: string, actorId: string) {
-   
-    const team = await this.prisma.teams.findUnique({ where: { id: teamId } });
-    if (!team) throw new NotFoundException('Team not found');
+  async create(teamIdOrSlug: string, userId: string, actorId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
 
     await this.assertCanManage(teamId, actorId);
 
-    const isMember = await this.prisma.teamMember.findFirst({
-      where: { User_id: userId, team_id: teamId },
-    });
-    if (isMember) throw new ConflictException('User is already in this team');
-
-    const invitee = await this.prisma.userProfile.findUnique({ where: { id: userId } });
+    const invitee = await this.prisma.userProfile.findUnique({ where: { id: userId }, select: { id_user: true } });
     if (!invitee) throw new NotFoundException('User not found');
-    const key = { teamId_inviteeId: { teamId, inviteeId: userId } };
-    const existing = await this.prisma.teamInvitation.findUnique({ where: key });
-    if (existing?.status === RequestType.PENDING && existing.expireDate > new Date()) {
-      throw new ConflictException('An invitation is already pending');
-    }
-
-    const expireDate = new Date(Date.now() + DAY_MS * EXPIRE_DAYS);
-    
-
-
-    try{
-      return await this.prisma.teamInvitation.upsert({
-        where: key,
-        update: { status: RequestType.PENDING, inviterId: actorId, expireDate },
-        create: { teamId, inviteeId: invitee.id_user, inviterId: actorId, expireDate },
+    const inviteeId = invitee.id_user;
+    const now = new Date();
+    const expireDate = new Date(now.getTime() + DAY_MS * EXPIRE_DAYS);
+    try {
+      return await this.notifications.withNotification(async (tx) => {
+        const [renewed] = await tx.teamInvitation.updateManyAndReturn({
+          where: { teamId, inviteeId, OR: [{ status: { not: RequestType.PENDING } }, { expireDate: { lte: now } }] },
+          data: { status: RequestType.PENDING, inviterId: actorId, expireDate },
+        });
+        const result = renewed ?? await tx.teamInvitation.create({
+          data: { teamId, inviteeId, inviterId: actorId, expireDate },
+        });
+        const isMember = await tx.teamMember.findUnique({
+          where: { User_id_team_id: { User_id: inviteeId, team_id: teamId } },
+        });
+        if (isMember) throw new ConflictException('User is already in this team');
+        return {
+          result,
+          notice: {
+            actorId,
+            recipientId: inviteeId,
+            text: `invited you to join ${team.name}.`,
+            href: '/team/invitations',
+          },
+        };
       });
-      
-    }catch(error){
-        return error
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('An invitation is already pending');
+      }
+      throw error;
     }
   }
 
   async reject(requestId: string, userId: string) {
-    const { count } = await this.prisma.teamInvitation.updateMany({
-      where: { id: requestId, inviteeId: userId, status: RequestType.PENDING },
-      data: { status: RequestType.REJECTED },
+    return this.notifications.withNotification(async (tx) => {
+      const [invite] = await tx.teamInvitation.updateManyAndReturn({
+        where: { id: requestId, inviteeId: userId, status: RequestType.PENDING },
+        data: { status: RequestType.REJECTED },
+        include: { team: { select: { name: true } } },
+      });
+      if (!invite) throw new NotFoundException('Pending request not found');
+      return {
+        result: { id: requestId, status: RequestType.REJECTED },
+        notice: {
+          actorId: userId,
+          recipientId: invite.inviterId,
+          text: `declined your invitation to ${invite.team.name}.`,
+          href: `/team/${invite.teamId}`,
+        },
+      };
     });
-    if (count === 0) throw new NotFoundException('Pending request not found');
-    return { id: requestId, status: RequestType.REJECTED };
   }
 
   async acceptInvitation(requestId: string, userId: string) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const invite = await tx.teamInvitation.findFirst({
-          where: {
-            id: requestId,
-            inviteeId: userId,
-            status: RequestType.PENDING,
-            expireDate: { gt: new Date() },
-          },
+      return await this.notifications.withNotification(async (tx) => {
+        const [invite] = await tx.teamInvitation.updateManyAndReturn({
+          where: { id: requestId, inviteeId: userId, status: RequestType.PENDING, expireDate: { gt: new Date() } },
+          data: { status: RequestType.ACCEPTED },
+          include: { team: { select: { name: true } } },
         });
         if (!invite) throw new NotFoundException('Pending request not found');
-
-        await tx.teamInvitation.update({
-          where: { id: invite.id },
-          data: { status: RequestType.ACCEPTED },
-        });
-
-        return tx.teamMember.create({
-          data: { User_id: userId, team_id: invite.teamId },
-        });
+        const result = await tx.teamMember.create({ data: { User_id: userId, team_id: invite.teamId } });
+        return {
+          result,
+          notice: {
+            actorId: userId,
+            recipientId: invite.inviterId,
+            text: `accepted your invitation to ${invite.team.name}.`,
+            href: `/team/${invite.teamId}`,
+          },
+        };
       });
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException('You are already in this team');
       }
-      throw e;
+      throw error;
     }
   }
 
-  async cancelRequest(teamId: string, id: string, actorId: string) {
+  async cancelRequest(teamIdOrSlug: string, id: string, actorId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
+
     await this.assertCanManage(teamId, actorId);
 
     const { count } = await this.prisma.teamInvitation.updateMany({
@@ -122,15 +148,18 @@ export class TeamInviteService {
     return this.prisma.teamInvitation.delete({ where: { id } });
   }
 
-  async teamRequest(teamId: string, actorId: string) {
+  async teamRequest(teamIdOrSlug: string, actorId: string) {
+    const team = await this.resolveTeam(teamIdOrSlug);
+    const teamId = team.id;
+
     await this.assertCanManage(teamId, actorId);
     return this.prisma.teamInvitation.findMany({ where: { teamId } });
   }
 
   async userGetHisRequest(userId: string) {
-
-  return await this.prisma.teamInvitation.findMany({ where: { inviteeId: userId, status: RequestType.PENDING } });
-   
-   
+    return this.prisma.teamInvitation.findMany({
+      where: { inviteeId: userId, status: RequestType.PENDING, expireDate: { gt: new Date() } },
+      include: { team: { select: { name: true } }, inviter: { select: { username: true } } },
+    });
   }
 }

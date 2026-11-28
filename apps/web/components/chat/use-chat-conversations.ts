@@ -120,6 +120,19 @@ export function useChatConversations(
     void loadConversations({ quiet: true });
   }, [loadConversations]);
 
+  const updateParticipantPresence = useCallback((userId: string, isOnline: boolean) => {
+    setConversations((current) =>
+      current.map((conversation) =>
+        conversation.participant?.id === userId
+          ? {
+              ...conversation,
+              participant: { ...conversation.participant, isOnline },
+            }
+          : conversation,
+      ),
+    );
+  }, []);
+
   useEffect(() => {
     const refreshForVisibleTab = () => {
       if (document.visibilityState === "visible") {
@@ -157,5 +170,6 @@ export function useChatConversations(
     markConversationUnreadZero,
     applyIncomingMessage,
     applySentMessage,
+    updateParticipantPresence,
   };
 }

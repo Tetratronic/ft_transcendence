@@ -1,9 +1,12 @@
-import { API_URL } from "@/lib/api"
-import type { CurrentUser, JoinRequest, teamInvitations } from "../settings/_lib/types"
+import { ApiError, apiFetch, extractApiMessage } from "@/lib/api-client"
+import { withMutationToast } from "@/lib/mutation-notifications";
+import type { CurrentUser } from "@/hooks/use-current-user";
+import type { TeamRequest } from "../../_lib/types";
+
+type teamInvitations = TeamRequest;
+type JoinRequest = TeamRequest;
 
 
-// Where your NestJS serves uploaded images
-export const IMAGE_BASE = "http://localhost:3001/avatar/"
 
 // All backend paths in one place (API_URL is added for you)
 export const endpoints = {
@@ -14,6 +17,8 @@ export const endpoints = {
   TeamRequests: (teamId: string) => `/team-invite/${teamId}/teamRequests`,
   // GET: all join requests of this team (TeamJoinController.findAll)
   joinRequests: (teamId: string) => `/team/${teamId}/team-join`,
+  // GET: current user's own join request status for this team
+  myJoinRequest: (teamId: string) => `/team/${teamId}/team-join/me`,
   // PATCH: accept one join request
   acceptRequest: (teamId: string, requestId: string) =>
     `/team/${teamId}/team-join/${requestId}/accept`,
@@ -35,13 +40,15 @@ async function request(path: string, options: RequestInit = {}) {
     throw new Error("Endpoint is empty. Fill it in team-api.ts")
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    credentials: "include", // send the login cookie
+  const response = await apiFetch(path, {
     headers: { "Content-Type": "application/json" },
     ...options,
   })
 
-  if (!response.ok) throw new Error("Request failed")
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new ApiError(extractApiMessage(body, "Could not complete the team request."), response.status)
+  }
   return response
 }
 
@@ -58,11 +65,10 @@ export async function getJoinRequests(teamId: string): Promise<JoinRequest[]> {
   const response = await request(endpoints.joinRequests(teamId))
   return response.json()
 }
-export async function cancelInvitations(teamId: string, invited: string ): Promise<teamInvitations[]>{
+export async function cancelInvitations(teamId: string, invited: string): Promise<void> {
+  await withMutationToast(request(endpoints.CancelInvite(teamId, invited), { method: "PATCH" }), "Invitation cancelled.")
+}
 
-  const response = await request(endpoints.CancelInvite(teamId, invited), {method: "PATCH"})
-  return response.json();
-  } 
 export async function answerJoinRequest(
   teamId: string,
   requestId: string,
@@ -73,15 +79,32 @@ export async function answerJoinRequest(
     ? endpoints.acceptRequest(teamId, requestId)
     : endpoints.rejectRequest(teamId, requestId)
 
-  await request(path, { method: "PATCH" })
+  await withMutationToast(request(path, { method: "PATCH" }), accept ? "Join request accepted." : "Join request declined.")
+}
+
+export type MyJoinRequest = {
+  id: string
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELED"
+  createdAt: string
+  expireDate: string
+  expired: boolean
+}
+
+export async function getMyJoinRequest(
+  teamId: string,
+  signal?: AbortSignal
+): Promise<MyJoinRequest | null> {
+  const response = await request(endpoints.myJoinRequest(teamId), { signal })
+  const text = await response.text()
+  return text ? (JSON.parse(text) as MyJoinRequest) : null
 }
 
 export async function sendJoinRequest(teamId: string) {
-  await request(endpoints.sendJoinRequest(teamId), { method: "POST" })
+  await withMutationToast(request(endpoints.sendJoinRequest(teamId), { method: "POST" }), "Join request sent.")
 }
 
 export async function leaveTeam(teamId: string) {
-  await request(endpoints.leaveTeam(teamId), { method: "POST" })
+  await withMutationToast(request(endpoints.leaveTeam(teamId), { method: "POST" }), "You left the team.")
 }
 
 export async function createPost(teamId: string, text: string) {

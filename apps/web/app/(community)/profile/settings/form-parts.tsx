@@ -1,25 +1,26 @@
-'use client'
+"use client";
 
-import { useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 /* ---------- Field: label + input slot + optional error ---------- */
 type FieldProps = {
-  id: string
-  label: string
-  hint?: ReactNode
-  error?: string
-  className?: string
-  children: ReactNode
-}
+  id: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+};
 
-export function Field({ id, label, hint, error, className = '', children }: FieldProps) {
+export function Field({ id, label, hint, error, className, children }: FieldProps) {
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={cn("space-y-2", className)}>
       <div className="flex items-center justify-between">
         <Label htmlFor={id}>{label}</Label>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -33,24 +34,32 @@ export function Field({ id, label, hint, error, className = '', children }: Fiel
         </p>
       )}
     </div>
-  )
+  );
 }
 
-/* ---------- TextField: Field + Input, so pages don't repeat the same long line ---------- */
+/* ---------- TextField: Field + Input shorthand ---------- */
 type TextFieldProps = {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-  error?: string
-  placeholder?: string
-  type?: string
-  autoComplete?: string
-  className?: string
-}
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  placeholder?: string;
+  type?: string;
+  autoComplete?: string;
+  className?: string;
+};
 
 export function TextField({
-  id, label, value, onChange, error, placeholder, type, autoComplete, className,
+  id,
+  label,
+  value,
+  onChange,
+  error,
+  placeholder,
+  type,
+  autoComplete,
+  className,
 }: TextFieldProps) {
   return (
     <Field id={id} label={label} error={error} className={className}>
@@ -59,44 +68,43 @@ export function TextField({
         type={type}
         autoComplete={autoComplete}
         placeholder={placeholder}
-        aria-invalid={!!error}
+        aria-invalid={Boolean(error)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
     </Field>
-  )
+  );
 }
 
 /* ---------- TagInput: type a word, press Enter or comma, get a removable badge ---------- */
 type TagInputProps = {
-  id: string
-  value: string[]
-  onChange: (next: string[]) => void
-  placeholder: string
-  invalid?: boolean
-}
+  id: string;
+  value: string[];
+  onChange: (next: string[]) => void;
+  placeholder: string;
+  invalid?: boolean;
+};
 
 export function TagInput({ id, value, onChange, placeholder, invalid }: TagInputProps) {
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState("");
 
   function addDraft() {
-    const tag = draft.trim()
-    const alreadyExists = value.some((t) => t.toLowerCase() === tag.toLowerCase())
-
-    if (tag && !alreadyExists) onChange([...value, tag])
-    setDraft('')
+    const tag = draft.trim();
+    const alreadyExists = value.some((item) => item.toLowerCase() === tag.toLowerCase());
+    if (tag && !alreadyExists) onChange([...value, tag]);
+    setDraft("");
   }
 
   function removeTag(tag: string) {
-    onChange(value.filter((t) => t !== tag))
+    onChange(value.filter((item) => item !== tag));
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault() // don't submit the form
-      addDraft()
-    } else if (e.key === 'Backspace' && !draft && value.length > 0) {
-      onChange(value.slice(0, -1)) // remove the last tag
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();
+      addDraft();
+    } else if (e.key === "Backspace" && !draft && value.length > 0) {
+      onChange(value.slice(0, -1));
     }
   }
 
@@ -130,5 +138,5 @@ export function TagInput({ id, value, onChange, placeholder, invalid }: TagInput
         </div>
       )}
     </div>
-  )
+  );
 }

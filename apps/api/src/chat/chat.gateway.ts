@@ -1,9 +1,14 @@
-import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer, WsException } from '@nestjs/websockets';
-import { HttpException, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
-import { Server, Socket } from 'socket.io';
-import { AccessTokenPayload } from '../auth/jwt.strategy';
+import {
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayConnection,
+  SubscribeMessage,
+  WebSocketGateway,
+  WsException,
+} from '@nestjs/websockets';
+import { HttpException } from '@nestjs/common';
+import { SocketGateway, type AuthenticatedSocket } from '../websocket/websocket.gateway';
+import { websocketOptions } from '../websocket/websocket.options';
 import { ChatService } from './chat.service';
 import { ChatClientEvent, ChatServerEvent } from './chat.types';
 import type { ChatMessagePayload, ChatReadStatePayload } from './chat.types';
@@ -14,80 +19,15 @@ import {
   sendChatMessageEventSchema,
 } from './dto/chat-events.schema';
 
-type AuthenticatedSocket = Socket & {
-  data: {
-    userId: string;
-  };
-};
-
-// Cross-Origin Resource Sharing (CORS) is a security feature implemented by web browsers that restricts web pages from making requests to a different domain
-@WebSocketGateway({
-  cors: {
-    origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
-    credentials: true,
-  },
-})
-// implements: like an interface
-export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
-  @WebSocketServer() server!: Server;
-  private readonly onlineSocketsByUserId = new Map<string, Set<string>>();
-
+@WebSocketGateway(websocketOptions)
+export class ChatGateway implements OnGatewayConnection {
   constructor(
     private readonly chatService: ChatService,
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly sockets: SocketGateway,
   ) {}
 
-  afterInit(server: Server) {
-    server.use((client, next) => {
-      void this.authenticate(client)
-        .then(() => next())
-        .catch(() => next(new Error('Unauthorized')));
-    });
-  }
-
   handleConnection(client: AuthenticatedSocket) {
-    const userId = client.data.userId;
-    let sockets = this.onlineSocketsByUserId.get(userId);
-    const becameOnline = !sockets || sockets.size === 0;
-    if (!sockets) {
-      sockets = new Set<string>();
-      this.onlineSocketsByUserId.set(userId, sockets);
-    }
-    sockets.add(client.id);
-
-    client.emit(ChatServerEvent.Connected, { userId });
-    client.emit(ChatServerEvent.PresenceSnapshot, {
-      onlineUserIds: [...this.onlineSocketsByUserId.keys()],
-    });
-
-    if (becameOnline) {
-      client.broadcast.emit(ChatServerEvent.PresenceUpdated, {
-        userId,
-        online: true,
-      });
-    }
-  }
-
-  handleDisconnect(client: AuthenticatedSocket) {
-    const userId = client.data?.userId;
-    if (!userId) {
-      return;
-    }
-
-    const sockets = this.onlineSocketsByUserId.get(userId);
-    if (!sockets) {
-      return;
-    }
-
-    sockets.delete(client.id);
-    if (sockets.size === 0) {
-      this.onlineSocketsByUserId.delete(userId);
-      this.server.emit(ChatServerEvent.PresenceUpdated, {
-        userId,
-        online: false,
-      });
-    }
+    client.emit(ChatServerEvent.Connected, { userId: client.data.userId });
   }
 
   @SubscribeMessage(ChatClientEvent.ConversationJoin)
@@ -166,53 +106,22 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   publishMessage(conversationId: string, message: ChatMessagePayload) {
-    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.MessageCreated, message);
+    this.sockets.emitToRoom(
+      this.roomName(conversationId),
+      ChatServerEvent.MessageCreated,
+      message,
+    );
   }
 
   publishReadState(
     conversationId: string,
     readState: ChatReadStatePayload & { userId: string },
   ) {
-    this.server.to(this.roomName(conversationId)).emit(ChatServerEvent.ConversationRead, readState);
-  }
-
-  private async authenticate(client: Socket) {
-    const accessToken = this.getAccessToken(client);
-    if (!accessToken) {
-      throw new Error('Missing access token');
-    }
-
-    const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(accessToken, {
-      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
-    });
-
-    if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
-      throw new Error('Invalid access token payload');
-    }
-
-    (client as AuthenticatedSocket).data.userId = payload.sub;
-  }
-
-  private getAccessToken(client: Socket): string | null {
-    const authToken = client.handshake.auth?.accessToken;
-    if (typeof authToken === 'string' && authToken.length > 0) {
-      return authToken;
-    }
-
-    const cookie = client.handshake.headers.cookie
-      ?.split(';')
-      .map((value) => value.trim())
-      .find((value) => value.startsWith('access_token='));
-
-    if (!cookie) {
-      return null;
-    }
-
-    try {
-      return decodeURIComponent(cookie.slice('access_token='.length));
-    } catch {
-      return null;
-    }
+    this.sockets.emitToRoom(
+      this.roomName(conversationId),
+      ChatServerEvent.ConversationRead,
+      readState,
+    );
   }
 
   private async runSocketAction<T>(action: () => Promise<T>): Promise<T> {

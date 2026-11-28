@@ -1,60 +1,36 @@
 "use client";
 
-import { Eye, Heart, MessageCircle, MoreVertical, Pencil, Send, Trash2, User, Users, type LucideIcon} from "lucide-react";
+import { Eye, Heart, MessageCircle, MoreVertical, Pencil, Send, Trash2, User, type LucideIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
+import { API_URL } from "@/lib/api";
+import { relativeTime, type Post } from "@/lib/posts-api";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { API_URL } from "@/lib/api";
+import { linkify } from "@/lib/linkify";
 
 export type PostCardProps = {
-  className?: string;
-  authorName: string;
-  username: string;
-  time: string;
-  content: string;
-  category: string;
-  team?: { name: string; slug: string; imageUrl?: string | null } | null;
-  avatarUrl?: string;
-  imageUrl?: string;
-  likeCount: number;
-  commentCount: number;
-  liked: boolean;
+  post: Post;
+  currentUserId?: string | null;
+  canManage?: boolean;
   clampContent?: boolean;
-  /** Current viewer owns this post: shows Edit/Delete in the menu. */
-  isOwner?: boolean;
   onLike?: () => void;
   onComment?: () => void;
   onShare?: () => void;
-  /** Opens the post detail page. Also powers the "View post" menu item. */
   onOpen?: () => void;
-  /** Opens the author's profile. Also powers the "View profile" menu item. */
   onViewProfile?: () => void;
-  /** Only rendered when `isOwner` is true. */
   onEdit?: () => void;
-  /** Only rendered when `isOwner` is true. */
   onDelete?: () => void;
-  /** Opens the team page. Also powers the team badge. */
-  onOpenTeam?: () => void;
 };
 
-type ActionButtonProps = {
+function ActionButton({icon: Icon, label, count, active, className, onClick }: {
   icon: LucideIcon;
   label: string;
   count?: number;
   active?: boolean;
   className?: string;
   onClick?: () => void;
-};
-
-function ActionButton({
-  icon: Icon,
-  label,
-  count,
-  active,
-  className,
-  onClick,
-}: ActionButtonProps) {
+}) {
   return (
     <button
       type="button"
@@ -65,28 +41,26 @@ function ActionButton({
         onClick?.();
       }}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] text-post-dim transition-colors",
+        "flex items-center gap-2 rounded-full px-3 py-2 text-sm text-gray-400",
         className,
-        active && "text-post-like",
+        active && "text-red-500",
       )}
     >
       <Icon
         aria-hidden="true"
-        className={cn("size-[18px]", active && "fill-current")}
+        className={cn("h-5 w-5", active && "fill-current")}
       />
       {typeof count === "number" && <span>{count}</span>}
     </button>
   );
 }
 
-type MenuItemProps = {
+function MenuItem({ icon: Icon, label, onClick, danger }: {
   icon: LucideIcon;
   label: string;
   onClick: () => void;
   danger?: boolean;
-};
-
-function MenuItem({ icon: Icon, label, onClick, danger }: MenuItemProps) {
+}) {
   return (
     <button
       type="button"
@@ -96,52 +70,40 @@ function MenuItem({ icon: Icon, label, onClick, danger }: MenuItemProps) {
         onClick();
       }}
       className={cn(
-        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[15px] font-semibold text-post-text transition-colors hover:bg-post-hover",
-        danger && "text-post-like hover:bg-post-like/10",
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-base font-semibold text-white hover:bg-gray-800",
+        danger && "text-red-500",
       )}
     >
-      <Icon className="size-[18px]" aria-hidden="true" />
+      <Icon className="h-5 w-5" aria-hidden="true" />
       {label}
     </button>
   );
 }
 
-export function PostCard({
-  className,
-  authorName,
-  username,
-  time,
-  content,
-  category,
-  team,
-  avatarUrl,
-  imageUrl,
-  likeCount,
-  commentCount,
-  liked,
-  clampContent = true,
-  isOwner = false,
-  onLike,
-  onComment,
-  onShare,
-  onOpen,
-  onViewProfile,
-  onOpenTeam,
-  onEdit,
-  onDelete,
-}: PostCardProps) {
-  const displayAvatarUrl = team
-  ? team.imageUrl
-    ? `${API_URL}/avatar/${encodeURIComponent(team.imageUrl)}`
-    : undefined
-  : avatarUrl;
-  const displayName = team?.name ?? authorName;
-  const displayHandle = team?.slug ?? username;
-  const displayInitials = (team?.name ?? username).slice(0, 2).toUpperCase();
+export function PostCard({ post, currentUserId, canManage = false, clampContent = true, onLike, onComment, onShare, onOpen, onViewProfile, onEdit, onDelete }: PostCardProps) {
+  const profile = post.author.profile;
+  const avatar = post.team
+    ? post.team.imageUrl
+      ? `${API_URL}/avatar/${encodeURIComponent(post.team.imageUrl)}`
+      : undefined
+    : profile?.imageUrl
+      ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
+      : undefined;
+  const name =
+    post.team?.name ??
+    ([profile?.name, profile?.lastName].filter(Boolean).join(" ") ||
+      post.author.username);
+  const handle = post.team?.slug ?? post.author.username;
+  const initials = (post.team?.name ?? post.author.username)
+    .slice(0, 2)
+    .toUpperCase();
+  const imageUrl = post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined;
+
   const [menuOpen, setMenuOpen] = useState(false);
-  const hasMenu = team
-  ? Boolean(onOpenTeam || onOpen)
-  : Boolean(onViewProfile || onOpen || (isOwner && (onEdit || onDelete)));
+  const isOwner = Boolean(currentUserId && post.authorId === currentUserId);
+  const canEdit = (isOwner || canManage) && Boolean(onEdit);
+  const canDelete = (isOwner || canManage) && Boolean(onDelete);
+  const hasMenu = Boolean(onViewProfile || onOpen || canEdit || canDelete);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!onOpen || event.target !== event.currentTarget) return;
@@ -150,17 +112,6 @@ export function PostCard({
       onOpen();
     }
   }
-
-  function handleShare() {
-    if (onShare) {
-      onShare();
-      return;
-    }
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(window.location.href);
-    }
-  }
-
   return (
     <article
       onClick={onOpen}
@@ -168,43 +119,25 @@ export function PostCard({
       role={onOpen ? "link" : undefined}
       tabIndex={onOpen ? 0 : undefined}
       className={cn(
-        "w-full rounded-3xl border border-post-border bg-post-card p-4 text-post-text transition-colors",
-        onOpen &&
-          "cursor-pointer hover:bg-post-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-post-blue",
-        className,
+        "w-full rounded-xl border border-gray-800 bg-gray-900 p-4 text-white",
+        onOpen && "cursor-pointer hover:bg-gray-800",
       )}
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar size="lg" className="shrink-0">
-            {displayAvatarUrl ? <AvatarImage src={displayAvatarUrl} alt="" /> : null}
-            <AvatarFallback className="bg-post-blue text-sm font-bold text-post-white">
-              {displayInitials}
+            {avatar ? <AvatarImage src={avatar} alt="" /> : null}
+            <AvatarFallback className="bg-red-600 text-sm font-bold text-white">
+              {initials}
             </AvatarFallback>
           </Avatar>
 
           <div className="min-w-0">
-            {team && onOpenTeam ? (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onOpenTeam();
-                }}
-                className="block max-w-full truncate text-left text-[15px] font-bold text-post-text hover:underline"
-              >
-                {displayName}
-              </button>
-            ) : (
-              <p className="truncate text-[15px] font-bold text-post-text">
-                {displayName}
-              </p>
-            )}
-
-            <p className="flex items-center gap-1 text-[15px] text-post-dim">
-              <span className="truncate">@{displayHandle}</span>
+            <p className="truncate text-base font-bold text-white">{name}</p>
+            <p className="flex items-center gap-1 text-base text-gray-400">
+              <span className="truncate">@{handle}</span>
               <span aria-hidden="true">·</span>
-              <span className="shrink-0">{time}</span>
+              <span className="shrink-0">{relativeTime(post.createdAt)}</span>
             </p>
           </div>
         </div>
@@ -214,149 +147,108 @@ export function PostCard({
             <Popover open={menuOpen} onOpenChange={setMenuOpen}>
               <PopoverTrigger
                 aria-label="Post options"
-                className="grid size-9 shrink-0 place-items-center rounded-full text-post-dim transition-colors hover:bg-post-hover hover:text-post-text"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-400 hover:bg-gray-800 hover:text-white"
               >
-                <MoreVertical className="size-5" aria-hidden="true" />
+                <MoreVertical className="h-5 w-5" aria-hidden="true" />
               </PopoverTrigger>
 
               <PopoverContent
                 align="end"
                 sideOffset={8}
                 onClick={(event) => event.stopPropagation()}
-                className="w-48 gap-0.5 bg-post-card p-1 text-post-text ring-post-border"
+                className="w-48 gap-1 bg-gray-900 p-1 text-white"
               >
-                {team ? (
-                  <>
-                    {onOpenTeam && (
-                      <MenuItem
-                        icon={Users}
-                        label="View team"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onOpenTeam();
-                        }}
-                      />
-                    )}
+                {onViewProfile && (
+                  <MenuItem
+                    icon={User}
+                    label="View profile"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onViewProfile();
+                    }}
+                  />
+                )}
+                {onOpen && (
+                  <MenuItem
+                    icon={Eye}
+                    label="View post"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpen();
+                    }}
+                  />
+                )}
+                {canEdit && (
+                  <MenuItem
+                    icon={Pencil}
+                    label="Edit post"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onEdit?.();
+                    }}
+                  />
+                )}
 
-                    {onOpen && (
-                      <MenuItem
-                        icon={Eye}
-                        label="View post"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onOpen();
-                        }}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {onViewProfile && (
-                      <MenuItem
-                        icon={User}
-                        label="View profile"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onViewProfile();
-                        }}
-                      />
-                    )}
-
-                    {onOpen && (
-                      <MenuItem
-                        icon={Eye}
-                        label="View post"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onOpen();
-                        }}
-                      />
-                    )}
-
-                    {isOwner && onEdit && (
-                      <MenuItem
-                        icon={Pencil}
-                        label="Edit post"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onEdit();
-                        }}
-                      />
-                    )}
-
-                    {isOwner && onDelete && (
-                      <MenuItem
-                        icon={Trash2}
-                        label="Delete post"
-                        danger
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onDelete();
-                        }}
-                      />
-                    )}
-                  </>
+                {canDelete && (
+                  <MenuItem
+                    icon={Trash2}
+                    label="Delete post"
+                    danger
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete?.();
+                    }}
+                  />
                 )}
               </PopoverContent>
             </Popover>
           </div>
         )}
       </div>
-
       <div className="mt-3 flex flex-col gap-3">
         <p
           className={cn(
-            "whitespace-pre-wrap text-[15px] leading-6 break-words text-post-text",
-            clampContent && "line-clamp-4",
+            "whitespace-pre-wrap text-base leading-6 break-words text-white",
+            clampContent && "max-h-40 overflow-hidden",
           )}
         >
-          {content}
+          {linkify(post.content)}
         </p>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="w-fit rounded-full border border-post-border px-3 py-0.5 text-xs font-semibold text-post-blue">
-            {category}
-          </span>
-        </div>
-
         {imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={imageUrl}
             alt=""
             loading="lazy"
-            className="max-h-[510px] w-full rounded-2xl border border-post-border object-cover"
+            className="max-h-96 w-full rounded-xl border border-gray-800 object-cover"
           />
         )}
       </div>
-
-      <div className="mt-3 flex items-center justify-evenly gap-1 border-t border-post-border pt-2">
+      <div className="mt-3 flex items-center justify-evenly gap-1 border-t border-gray-800 pt-2">
         <ActionButton
           icon={MessageCircle}
           label="Comment"
-          count={commentCount}
+          count={post.commentCount}
           onClick={onComment}
-          className="hover:bg-post-blue/10 hover:text-post-blue"
+          className="hover:bg-gray-800 hover:text-red-500"
         />
 
         <ActionButton
           icon={Heart}
-          label={liked ? "Unlike" : "Like"}
-          count={likeCount}
-          active={liked}
+          label={post.likedByMe ? "Unlike" : "Like"}
+          count={post.likeCount}
+          active={post.likedByMe}
           onClick={onLike}
-          className="hover:bg-post-like/10 hover:text-post-like"
+          className="hover:bg-gray-800 hover:text-red-500"
         />
 
         <ActionButton
           icon={Send}
           label="Share"
-          onClick={handleShare}
-          className="hover:bg-post-blue/10 hover:text-post-blue"
+          onClick={onShare}
+          className="hover:bg-gray-800 hover:text-red-500"
         />
       </div>
     </article>
   );
 }
-
-export default PostCard;

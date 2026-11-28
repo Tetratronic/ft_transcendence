@@ -1,27 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { API_URL } from "@/lib/api";
+import { isApiStatus } from "@/lib/api-client";
+import { useApiResource } from "@/hooks/use-api-resource";
 
-// change this to your backend url
+import { TEAM_ENDPOINTS, teamApi } from "@/app/(community)/team/_lib/team-api";
+import type { UserInvitation } from "@/app/(community)/team/_lib/types";
+import { useRealtime } from "@/components/realtime-provider";
 
-// ---------- one card ----------
-function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => void }) {
+
+
+const INVITATIONS_ROUTE = "/team/invitations";
+
+function InviteCard({ invite, onDone }: { invite: UserInvitation; onDone: () => void }) {
   const [loading, setLoading] = useState(false);
 
-  // action is "accept" or "reject"
-  async function handle(action: string) {
+  async function handleAction(action: "accept" | "reject") {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/team-invite/${invite.id}/${action}`, {
-        method: "PATCH",
-        credentials: "include", // sends your login cookie
-        // if you use a token instead, add:
-        // headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) onDone(invite.id); // remove card from the list
+      if (action === "accept") await teamApi.acceptInvitation(invite.id);
+      else await teamApi.rejectInvitation(invite.id);
+      onDone();
+    } catch {
+      // Error toast is already displayed by teamApi via Sonner.
     } finally {
       setLoading(false);
     }
@@ -30,18 +34,18 @@ function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => v
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>{invite.inviter?.name} invited you</CardTitle>
+        <CardTitle>@{invite.inviter.username} invited you</CardTitle>
         <CardDescription>
-          Join team <b>{invite.team?.name}</b> · expires{" "}
+          Join team <b>{invite.team.name}</b> · expires{" "}
           {new Date(invite.expireDate).toLocaleDateString()}
         </CardDescription>
       </CardHeader>
 
       <CardFooter className="flex gap-2">
-        <Button disabled={loading} onClick={() => handle("accept")}>
+        <Button disabled={loading} onClick={() => void handleAction("accept")}>
           Accept
         </Button>
-        <Button disabled={loading} variant="outline" onClick={() => handle("reject")}>
+        <Button disabled={loading} variant="outline" onClick={() => void handleAction("reject")}>
           Reject
         </Button>
       </CardFooter>
@@ -49,29 +53,36 @@ function InviteCard({ invite, onDone }: { invite: any; onDone: (id: string) => v
   );
 }
 
-// ---------- the list ----------
 export default function InviteList() {
-  const [invites, setInvites] = useState<any[]>([]);
+  const { socket } = useRealtime();
+  const { data: invites, error, reload } = useApiResource<UserInvitation[]>(
+    socket ? TEAM_ENDPOINTS.myInvitations : null,
+  );
 
   useEffect(() => {
-    fetch(`${API_URL}/team-invite/userRequests`, { credentials: "include" })
-      .then((res) =>  res.json())
-      .then((data) => setInvites(Array.isArray(data) ? data : data.invites ?? []));
-    
-  }, []);
+    const refresh = (href?: string) => {
+      if (href === INVITATIONS_ROUTE) reload();
+    };
+    socket?.on("notifications.changed", refresh);
+    return () => {
+      socket?.off("notifications.changed", refresh);
+    };
+  }, [socket, reload]);
 
-  
-
-  function removeInvite(id: string) {
-    setInvites(invites.filter((i) => i.id !== id));
+  if (error) {
+    return (
+      <Button variant="ghost" onClick={reload}>
+        Retry loading invitations
+      </Button>
+    );
   }
-
+  if (!invites) return null;
   if (invites.length === 0) return <p>No invitations</p>;
 
   return (
     <div className="flex flex-col gap-4">
       {invites.map((invite) => (
-        <InviteCard key={invite.id} invite={invite} onDone={removeInvite} />
+        <InviteCard key={invite.id} invite={invite} onDone={reload} />
       ))}
     </div>
   );

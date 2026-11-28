@@ -1,9 +1,9 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,31 +14,26 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { teamApi } from "../../../_lib/team-api";
+import type { Team } from "../../../_lib/types";
 
-import { teamApi } from '../_lib/teamApi'
-import type { Team } from '../_lib/types'
-
-type Props = {
-  team: Team
-}
-
-// Owner only: delete the team.
-export default function DangerZone({ team }: Props) {
-  const router = useRouter()
-  const [confirmName, setConfirmName] = useState('')
-  const [error, setError] = useState<string | null>(null)
+/** Team owner or global admin only: permanently delete the team. */
+export default function DangerZone({ team }: { team: Team }) {
+  const router = useRouter();
+  const [confirmName, setConfirmName] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   async function deleteTeam() {
-    setError(null)
+    setError(null);
     try {
-      await teamApi.remove(team.id)
-      router.push('/team')
+      await teamApi.remove(team.id);
+      router.push("/team");
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete the team.')
+      setError(err instanceof Error ? err.message : "Could not delete the team.");
     }
   }
 
@@ -56,8 +51,8 @@ export default function DangerZone({ team }: Props) {
           </Alert>
         )}
 
-        <AlertDialog onOpenChange={() => setConfirmName('')}>
-          <AlertDialogTrigger >
+        <AlertDialog onOpenChange={() => setConfirmName("")}>
+          <AlertDialogTrigger>
             <Button variant="destructive">Delete team</Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
@@ -78,5 +73,5 @@ export default function DangerZone({ team }: Props) {
         </AlertDialog>
       </CardContent>
     </Card>
-  )
+  );
 }
