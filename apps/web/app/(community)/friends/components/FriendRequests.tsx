@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -22,24 +23,39 @@ function displayName(user: FriendUser) {
 
 // Helper function to generate the profile image absolute URL
 function profileImageUrl(imageUrl: string) {
-  return `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
+  return /^(https?:\/\/|\/)/.test(imageUrl) ? imageUrl : `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
 }
 
-export function RequestUser({ user }: { user: FriendUser }) {
+export function RequestUser({ user, interactive = true }: { user: FriendUser; interactive?: boolean }) {
   const name = displayName(user);
-  return (
-    <div className="flex min-w-0 items-center gap-3">
+  const profileHref = user.profile?.id ? `/profile/${encodeURIComponent(user.profile.id)}` : null;
+
+  const content = (
+    <>
       {/* if the friend has image, display it. else, display AvatarFallback initials */}
       <Avatar size="lg">
-        {user.profile?.imageUrl && <AvatarImage src={profileImageUrl(user.profile.imageUrl)}/>}
+        {user.profile?.imageUrl && <AvatarImage src={profileImageUrl(user.profile.imageUrl)} alt="" />}
         <AvatarFallback>{initials(name)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{name}</p>
+        <p className="truncate text-sm font-medium group-hover:underline">{name}</p>
         <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
       </div>
-    </div>
+    </>
   );
+
+  if (interactive && profileHref) {
+    return (
+      <Link
+        href={profileHref}
+        className="group flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return <div className="flex min-w-0 items-center gap-3">{content}</div>;
 }
 
 function RequestsLoading() {

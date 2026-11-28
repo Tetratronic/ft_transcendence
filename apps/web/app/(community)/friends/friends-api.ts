@@ -1,6 +1,6 @@
 import { withMutationToast } from "@/lib/mutation-notifications";
 import { apiFetch } from "@/lib/api-client";
-import type { BlockedUser, DiscoverUsersResponse, Friendship, FriendshipStatus, FriendUser } from "./types";
+import type { BlockedUser, Friendship, FriendshipStatus, FriendUser } from "./types";
 
 type FriendshipRecord = {
   id: string;
@@ -48,10 +48,6 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
 
 export function getFriends(): Promise<Friendship[]> {
   return requestJson("/friends");
-}
-
-export function discoverUsers(page = 1, limit = 20, signal?: AbortSignal): Promise<DiscoverUsersResponse> {
-  return requestJson(`/friends/discover?page=${page}&limit=${limit}`, { signal });
 }
 
 export function sendFriendRequest(addresseeId: string): Promise<FriendshipRecord & { addressee: FriendUser }> {
