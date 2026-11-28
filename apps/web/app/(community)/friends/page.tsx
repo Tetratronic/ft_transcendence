@@ -7,7 +7,6 @@ import { Suspense, useEffect, useState } from "react";
 import { useRealtime } from "@/components/realtime-provider";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FriendDiscovery } from "./components/FriendDiscovery";
 import { FriendRequests } from "./components/FriendRequests";
 import { FriendsList } from "./components/FriendsList";
 import { BlockedUsers } from "./components/BlockedUsers";
@@ -15,7 +14,6 @@ import { BlockedUsers } from "./components/BlockedUsers";
 const sections = [
   { value: "friends", label: "Friends" },
   { value: "requests", label: "Requests" },
-  { value: "discover", label: "Discover" },
   { value: "blocked", label: "Blocked" },
 ];
 
@@ -51,13 +49,6 @@ function FriendsContent() {
       return (
         <FriendRequests
           refreshKey={requestsRefreshKey}
-          onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
-        />
-      );
-    } else if (tabValue === "discover") {
-      return (
-        <FriendDiscovery
-          onRequestSent={() => setRequestsRefreshKey((key) => key + 1)}
           onFriendAccepted={() => setFriendsRefreshKey((key) => key + 1)}
         />
       );

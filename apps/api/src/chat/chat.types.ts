@@ -13,6 +13,8 @@ export const ChatServerEvent = {
   ConversationLeft: 'conversation.left',
   MessageCreated: 'message.created',
   ConversationRead: 'conversation.read',
+  PresenceSnapshot: 'presence.snapshot',
+  PresenceUpdated: 'presence.updated',
 } as const;
 
 export interface ChatUserSummary {
@@ -109,4 +111,6 @@ export interface ChatServerEventPayloads {
   [ChatServerEvent.ConversationLeft]: { conversationId: string };
   [ChatServerEvent.MessageCreated]: ChatMessagePayload;
   [ChatServerEvent.ConversationRead]: ChatReadStatePayload & { userId: string };
+  [ChatServerEvent.PresenceSnapshot]: { onlineUserIds: string[] };
+  [ChatServerEvent.PresenceUpdated]: { userId: string; online: boolean };
 }

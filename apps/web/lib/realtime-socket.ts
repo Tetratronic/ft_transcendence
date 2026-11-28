@@ -10,6 +10,8 @@ export type ServerEvents = {
   "conversation.left": (payload: { conversationId: string }) => void;
   "message.created": (message: ChatMessage) => void;
   "conversation.read": (payload: ChatReadState & { userId: string }) => void;
+  "presence.snapshot": (payload: { onlineUserIds: string[] }) => void;
+  "presence.updated": (payload: { userId: string; online: boolean }) => void;
   exception: (payload: unknown) => void;
 };
 
@@ -23,7 +25,6 @@ export type RealtimeSocket = Socket<ServerEvents, ClientEvents>;
 export function createRealtimeSocket(): RealtimeSocket {
   const apiOrigin = new URL(API_URL, window.location.origin).origin;
   return io(apiOrigin, {
-    path: "/socket.io/",
     withCredentials: true,
     autoConnect: false,
   }) as RealtimeSocket;

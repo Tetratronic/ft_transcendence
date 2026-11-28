@@ -13,8 +13,8 @@ import { formatTime, initials, userName, type ConversationListState } from "./ch
 function ConversationLoading() {
   return (
     <div role="status" aria-label="Loading conversations" aria-busy="true" className="space-y-4 p-4">
-      {Array.from({ length: 5 }, (_, index) => (
-        <div key={index} className="flex items-center gap-3">
+      {[1, 2, 3, 4, 5].map((key) => (
+        <div key={key} className="flex items-center gap-3">
           <Skeleton className="size-11 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-4 w-2/5" />
@@ -80,7 +80,6 @@ export function ConversationList({
     );
   }
 
-
   return (
     <div className="pb-3">
       {refreshError && (
@@ -95,14 +94,12 @@ export function ConversationList({
           const preview = conversation.lastMessage?.content ?? (
             conversation.lastMessage ? "Message deleted" : "No messages yet"
           );
-          const selected = conversation.conversationId === selectedId;
 
           return (
             <li key={conversation.conversationId}>
               <button
                 type="button"
                 disabled={isSending}
-                aria-current={selected ? "true" : undefined}
                 onClick={() => onSelect(conversation)}
                 className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-current:bg-muted"
               >
