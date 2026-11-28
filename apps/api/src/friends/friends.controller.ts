@@ -5,7 +5,6 @@ import {
     Post, // send data to server
     Patch, // update data on server
     Param,
-    Query,
     Delete, // delete data from server
     Request,
     UseGuards,
@@ -92,13 +91,5 @@ export class FriendsController {
     @Get('blocked')
     async getBlockedUsers(@Request() req: AuthenticatedRequest) {
         return this.friendsService.getBlockedUsers(req.user.sub);
-    }
-
-    @Get('search')
-    async searchUsers(
-        @Request() req: AuthenticatedRequest,
-        @Query('q') query: string // like args, url?query=searchTerm
-    ) {
-        return this.friendsService.searchUsers(req.user.sub, query);
     }
 }
