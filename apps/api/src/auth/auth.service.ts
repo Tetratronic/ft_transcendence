@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { OAuthProvider } from '@prisma/client';
+import { OAuthProvider, type Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { MailService } from '../mail/mail.service';
@@ -300,15 +300,15 @@ export class AuthService {
     });
   }
 
-  async createSession(userId: string, username: string): Promise<AuthSession> {
-    await this.assertNotBanned(userId);
+  async createSession(userId: string, username: string, db: Prisma.TransactionClient = this.prisma): Promise<AuthSession> {
+    await this.assertNotBanned(userId, db);
     const sessionId = randomUUID();
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync({ sub: userId, username }, { secret: this.accessSecret, expiresIn: '15m' }),
       this.jwtService.signAsync({ sub: userId, sessionId }, { secret: this.refreshSecret, expiresIn: '30d' }),
     ]);
 
-    await this.prisma.refreshToken.create({
+    await db.refreshToken.create({
       data: {
         id: sessionId,
         userId,
@@ -357,8 +357,8 @@ export class AuthService {
     return this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
   }
 
-  private async assertNotBanned(userId: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { bannedAt: true } });
+  private async assertNotBanned(userId: string, db: Prisma.TransactionClient = this.prisma): Promise<void> {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { bannedAt: true } });
     if (!user || user.bannedAt) throw new UnauthorizedException('This account is unavailable.');
   }
 

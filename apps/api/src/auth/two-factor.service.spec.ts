@@ -2,7 +2,10 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { authenticator } from 'otplib';
 import { PrismaService } from '../prisma/prisma.service';
+import type { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
+
+const session = { accessToken: 'access', refreshToken: 'refresh' };
 
 function fixture() {
   const user = {
@@ -12,6 +15,7 @@ function fixture() {
     bannedAt: null,
     twoFactorEnabled: false,
     twoFactorSecret: null as string | null,
+    twoFactorRecoveryCodeHashes: [] as string[],
     twoFactorLastUsedStep: null,
     twoFactorAttemptCount: 0,
     twoFactorAttemptStart: null,
@@ -33,8 +37,10 @@ function fixture() {
   const config = new ConfigService({
     TWO_FACTOR_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString('base64'),
   });
+  const auth = { createSession: jest.fn().mockResolvedValue(session) };
   return {
-    service: new TwoFactorService(prisma as unknown as PrismaService, config),
+    service: new TwoFactorService(prisma as unknown as PrismaService, config, auth as unknown as AuthService),
+    auth,
     user,
   };
 }
@@ -60,7 +66,7 @@ it('encrypts the secret, verifies enrollment, and rejects reuse of an accepted s
   clock.mockReturnValue(now + 30000);
   await expect(
     service.verify(user.id, authenticator.generate(manualKey)),
-  ).resolves.toBe('alice');
+  ).resolves.toEqual(session);
 });
 
 it('persists a temporary lockout across rate windows after five failures', async () => {
@@ -118,4 +124,58 @@ it('rejects an incorrect six-digit code without recording it as an accepted step
   });
   expect(user.twoFactorLastUsedStep).toBeNull();
   expect(user.twoFactorEnabled).toBe(false);
+});
+
+it('issues eight recovery codes and accepts each only once without resetting TOTP replay protection', async () => {
+  const { service, user, auth } = fixture();
+  jest.spyOn(Date, 'now').mockReturnValue(1800000000000);
+  const { manualKey } = await service.setup(user.id);
+  const totp = authenticator.generate(manualKey);
+  const { recoveryCodes } = await service.enable(user.id, totp);
+  expect(new Set(recoveryCodes).size).toBe(8);
+  expect(recoveryCodes.every((code) => /^(?:[a-f0-9]{4}-){3}[a-f0-9]{4}$/i.test(code))).toBe(true);
+  expect(user.twoFactorRecoveryCodeHashes).toHaveLength(8);
+  for (const code of recoveryCodes) {
+    expect(user.twoFactorRecoveryCodeHashes).not.toContain(code);
+    expect(user.twoFactorRecoveryCodeHashes).not.toContain(code.replaceAll('-', ''));
+  }
+  auth.createSession.mockRejectedValueOnce(new Error('Session write failed'));
+  await expect(service.verify(user.id, recoveryCodes[0])).rejects.toThrow('Session write failed');
+  await expect(service.verify(user.id, recoveryCodes[0].toUpperCase().replaceAll('-', ' '))).resolves.toEqual(session);
+  await expect(service.verify(user.id, recoveryCodes[0])).rejects.toMatchObject({ status: 401 });
+  await expect(service.verify(user.id, totp)).rejects.toMatchObject({ status: 401 });
+  await expect(service.verify(user.id, recoveryCodes[1].replaceAll('-', ''))).resolves.toEqual(session);
+});
+
+it('rotates only with a fresh TOTP and clears the replacement codes when disabling with one', async () => {
+  const { service, user } = fixture();
+  const now = 1800000000000;
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+  user.passwordHash = await bcrypt.hash('correct password', 4);
+  const { manualKey } = await service.setup(user.id);
+  const totp = authenticator.generate(manualKey);
+  await expect(service.regenerateRecoveryCodes(user.id, totp)).rejects.toMatchObject({ status: 400 });
+  const original = await service.enable(user.id, totp);
+  await expect(service.regenerateRecoveryCodes(user.id, original.recoveryCodes[0])).rejects.toMatchObject({ status: 400 });
+  await expect(service.regenerateRecoveryCodes(user.id, totp)).rejects.toMatchObject({ status: 400 });
+  clock.mockReturnValue(now + 30000);
+  const nextTotp = authenticator.generate(manualKey);
+  const { recoveryCodes } = await service.regenerateRecoveryCodes(user.id, nextTotp);
+  await expect(service.verify(user.id, nextTotp)).rejects.toMatchObject({ status: 401 });
+  await expect(service.verify(user.id, original.recoveryCodes[0])).rejects.toMatchObject({ status: 401 });
+  await expect(service.disable(user.id, 'wrong password', recoveryCodes[0])).rejects.toMatchObject({ status: 401 });
+  await service.disable(user.id, 'correct password', recoveryCodes[0]);
+  expect(user.twoFactorRecoveryCodeHashes).toEqual([]);
+  expect(user.twoFactorEnabled).toBe(false);
+});
+
+it('applies the shared lockout to recovery codes', async () => {
+  const { service, user } = fixture();
+  const { manualKey } = await service.setup(user.id);
+  const { recoveryCodes } = await service.enable(user.id, authenticator.generate(manualKey));
+  await service.verify(user.id, recoveryCodes[0]);
+  for (let i = 0; i < 5; i++) {
+    await expect(service.verify(user.id, recoveryCodes[0])).rejects.toMatchObject({ status: 401 });
+  }
+  await expect(service.verify(user.id, recoveryCodes[1])).rejects.toMatchObject({ status: 429 });
 });

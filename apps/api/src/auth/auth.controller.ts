@@ -21,7 +21,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import { DisableTwoFactorDto, TwoFactorCodeDto } from './dto/two-factor.dto';
+import { DisableTwoFactorDto, TwoFactorChallengeDto, TwoFactorCodeDto } from './dto/two-factor.dto';
 import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import type { AccessTokenPayload } from './jwt.strategy';
@@ -75,7 +75,7 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @Post('2fa/verify')
   async verifyTwoFactor(
-    @Body() dto: TwoFactorCodeDto,
+    @Body() dto: TwoFactorChallengeDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
@@ -87,8 +87,7 @@ export class AuthController {
       throw error;
     }
 
-    const username = await this.twoFactorService.verify(challenge.userId, dto.code);
-    const session = await this.authService.createSession(challenge.userId, username);
+    const session = await this.twoFactorService.verify(challenge.userId, dto.code);
     this.clearChallengeCookie(response);
     this.setSessionCookies(response, session);
     return { message: 'Login successful' };
@@ -115,8 +114,17 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @Post('2fa/enable')
   async enableTwoFactor(@Req() request: AuthedRequest, @Body() dto: TwoFactorCodeDto) {
-    await this.twoFactorService.enable(request.user.sub, dto.code);
-    return { message: 'Two-factor authentication enabled.' };
+    const { recoveryCodes } = await this.twoFactorService.enable(request.user.sub, dto.code);
+    return { message: 'Two-factor authentication enabled.', recoveryCodes };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('2fa/recovery-codes')
+  regenerateRecoveryCodes(@Req() request: AuthedRequest, @Body() dto: TwoFactorCodeDto) {
+    return this.twoFactorService.regenerateRecoveryCodes(request.user.sub, dto.code);
   }
 
   @UseGuards(JwtAuthGuard)
