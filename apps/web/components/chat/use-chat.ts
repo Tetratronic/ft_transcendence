@@ -56,8 +56,9 @@ export function useChat(
   const onMessageCreated = useCallback((message: ChatMessage) => {
     if (hasSeenMessage(message.id)) return;
     markMessageSeen(message.id);
-    applyIncomingMessage(message, activeConversationRef.current, userId);
+    applyIncomingMessage(message, activeConversationRef.current, userId); // Update conversation list and thread state
 
+    // If the message is for the currently active conversation, update the thread state to include the new message
     if (activeConversationRef.current === message.conversationId) {
       receiveActiveMessage(message);
     }
