@@ -333,15 +333,6 @@ export class ChatService {
     };
   }
 
-  async sendMessage(
-    userId: string,
-    conversationId: string,
-    dto: SendMessageDto,
-  ): Promise<ChatMessagePayload> {
-    const result = await this.sendMessageWithDelivery(userId, conversationId, dto);
-    return result.message;
-  }
-
   async sendMessageWithDelivery(
     userId: string,
     conversationId: string,

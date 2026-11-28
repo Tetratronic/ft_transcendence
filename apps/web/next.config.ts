@@ -8,9 +8,7 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: "example.com" },
       { protocol: "https", hostname: "flagcdn.com" },
-      { protocol: "http", hostname: "localhost", port: "3001" },
     ],
   },
 };

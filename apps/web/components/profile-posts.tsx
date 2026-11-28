@@ -6,8 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { API_URL } from "@/lib/api";
-import { getAvatarUrl, getFullName } from "@/lib/display-helpers";
 import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getPostsByAuthor, likePost, unlikePost, type Post } from "@/lib/posts-api";
 
