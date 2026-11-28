@@ -8,7 +8,15 @@ export class TwoFactorCodeDto {
   code: string;
 }
 
-export class DisableTwoFactorDto extends TwoFactorCodeDto {
+export class TwoFactorChallengeDto {
+  @IsString()
+  @Matches(/^\s*(?:(?:\d\s*){6}|(?:[a-f\d][\s-]*){15}[a-f\d]\s*)$/i, {
+    message: 'Enter a 6-digit authenticator code or a 16-character recovery code',
+  })
+  code: string;
+}
+
+export class DisableTwoFactorDto extends TwoFactorChallengeDto {
   @IsOptional()
   @IsString()
   @MinLength(1)

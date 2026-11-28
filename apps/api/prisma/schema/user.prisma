@@ -25,6 +25,7 @@ model User {
   passwordHash               String?
   twoFactorEnabled           Boolean    @default(false)
   twoFactorSecret            String?
+  twoFactorRecoveryCodeHashes String[]  @default([])
   twoFactorLastUsedStep      Int?
   twoFactorAttemptCount      Int        @default(0)
   twoFactorAttemptStart      DateTime?
