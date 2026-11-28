@@ -6,8 +6,6 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import {NestExpressApplication} from "@nestjs/platform-express"
 import {join} from 'path'
 import helmet from 'helmet';
-import type { NextFunction, Request, Response } from 'express';
-import { MetricsService } from './metrics/metrics.module';
 
 
 
@@ -45,26 +43,6 @@ async function bootstrap() {
   app.enableCors({
     origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
     credentials: true,
-  });
-
-  const metrics = app.get(MetricsService);
-
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    // Don't include Prometheus scrapes in application traffic.
-    if (req.path === '/metrics') {
-      return next();
-    }
-
-    const stopTimer = metrics.httpDuration.startTimer();
-
-    res.once('finish', () => {
-      stopTimer({
-        method: req.method,
-        status: String(res.statusCode),
-      });
-    });
-
-    next();
   });
 
   await app.listen(process.env.PORT ?? 3001);
