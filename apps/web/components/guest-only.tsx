@@ -2,22 +2,19 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch } from "@/lib/api-client";
+import { checkSession } from "@/lib/api-client";
 
 export function GuestOnly({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
     let active = true;
 
-    apiFetch("/auth/me", {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-    })
-      .then((response) => {
+    checkSession()
+      .then((authenticated) => {
         if (!active) return;
-        if (response.ok) {
+        if (authenticated) {
           router.replace("/dashboard");
           router.refresh();
         } else {
@@ -30,7 +27,6 @@ export function GuestOnly({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
-      controller.abort();
     };
   }, [router]);
 
