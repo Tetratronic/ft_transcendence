@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Flag, House, MessagesCircle, Search, UserRoundGroup, Users } from "lucide-react";
+import { BrandLogo } from "@/components/brand-mark";
 import { LegalLinks } from "@/components/legal-links";
 import { SidebarAccountMenu } from "@/components/sidebar-account-menu";
 import { cn } from "@/lib/utils";
@@ -34,12 +35,10 @@ export function AppSidebar({
           href="/dashboard"
           aria-label="Ring Zero home"
           onClick={onNavigate}
-          className={cn(
-            "flex min-h-11 items-center rounded-xl px-3 text-base font-bold text-white hover:bg-gray-800",
-            !mobile && "md:hidden xl:flex",
-          )}
+          className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-base font-bold text-white hover:bg-gray-800"
         >
-          Ring Zero
+          <BrandLogo />
+          <span className={labelClass}>Ring Zero</span>
         </Link>
       </div>
 
