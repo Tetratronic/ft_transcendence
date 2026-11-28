@@ -6,14 +6,13 @@ import { CreatePost } from "@/components/ui/create-post"
 import { Button } from "@/components/ui/button"
 import { getCurrentUser } from "./_lib/team-api"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CurrentUser, useCurrentUser } from "@/hooks/use-current-user";
+import { CurrentUser } from "@/hooks/use-current-user";
 import { canManageTeams } from "@/lib/moderation-permissions";
 import { getTeamRole } from "../_lib/get-role";
 import type { Team, TeamMember } from "../_lib/types";
 import TeamInvitations from "./_components/invite-request";
 import JoinRequests from "./_components/join-requests";
 import MemberList from "./_components/member-list";
-import PostForm from "./_components/post-form";
 import TeamActions from "./_components/team-actions";
 import TeamHeader from "./_components/team-header";
 import TeamInfo from "./_components/team-info";

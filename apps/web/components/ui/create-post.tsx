@@ -248,7 +248,7 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
               disabled={uploading || submitting}
               className="flex h-9 w-9 items-center justify-center rounded-full text-red-500 hover:bg-gray-800 disabled:text-gray-500"
             >
-              {uploading ? <LoaderCircle className="h-5 w-5" /> : <ImagePlus className="h-5 w-5" />}
+              {uploading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
             </button>
 
             {/* Hidden file input, opened by the image button */}
@@ -269,7 +269,7 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
               (canSubmit ? "bg-red-600 text-white hover:bg-red-700" : "cursor-not-allowed bg-gray-700 text-gray-400")
             }
           >
-            {submitting && <LoaderCircle className="h-4 w-4" />}
+            {submitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
             {submitting ? (editing ? "Saving..." : "Posting...") : editing ? "Save" : "Post"}
           </button>
         </div>

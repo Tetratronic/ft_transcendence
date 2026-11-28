@@ -178,8 +178,11 @@ export class TwoFactorService {
     const step = matchTotpStep(decrypt(this.key, user.twoFactorSecret!), code, user.twoFactorLastUsedStep, now);
     if (step !== null) return ok({ twoFactorLastUsedStep: step });
     if (accepts === 'either') {
-      const hash = this.recoveryCodeHash(code);
-      const remaining = user.twoFactorRecoveryCodeHashes.filter((stored) => stored !== hash);
+      const hashBuf = Buffer.from(this.recoveryCodeHash(code), 'hex');
+      const remaining = user.twoFactorRecoveryCodeHashes.filter((stored) => {
+        const storedBuf = Buffer.from(stored, 'hex');
+        return storedBuf.length !== hashBuf.length || !timingSafeEqual(storedBuf, hashBuf);
+      });
       if (remaining.length < user.twoFactorRecoveryCodeHashes.length) {
         return ok({ twoFactorRecoveryCodeHashes: remaining });
       }

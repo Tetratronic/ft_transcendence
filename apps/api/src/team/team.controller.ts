@@ -1,11 +1,10 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query } from '@nestjs/common';
+import type { Request } from 'express';
 import { TeamService } from './team.service';
 import { changeStatusDto, CreateTeamDto, TeamStatusQueryDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload, AuthenticatedUser } from '../auth/jwt.strategy';
-import { AnyFilesInterceptor } from '@nestjs/platform-express';
-import { UseInterceptors } from '@nestjs/common';
 
 
 
