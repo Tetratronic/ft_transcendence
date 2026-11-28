@@ -21,8 +21,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { teamApi } from "../../../_lib/team-api";
 import type { Team } from "../../../_lib/types";
 
-/** Admin (non-owner) only: leave the team from settings. */
-export default function LeaveTeam({ team }: { team: Team }) {
+/** Non-owner member or admin: leave the team from settings. */
+export default function LeaveTeam({
+  team,
+  isAdmin = false,
+}: {
+  team: Team;
+  isAdmin?: boolean;
+}) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,8 +51,9 @@ export default function LeaveTeam({ team }: { team: Team }) {
       <CardHeader>
         <CardTitle className="text-destructive">Leave team</CardTitle>
         <CardDescription>
-          You will lose your admin access to {team.name} and need a new invite or join request to
-          return.
+          {isAdmin
+            ? `You will lose your admin access to ${team.name} and need a new invite or join request to return.`
+            : `You will lose access to ${team.name} and need a new invite or join request to return.`}
         </CardDescription>
       </CardHeader>
 
@@ -66,8 +73,8 @@ export default function LeaveTeam({ team }: { team: Team }) {
             <AlertDialogHeader>
               <AlertDialogTitle>Leave {team.name}?</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to leave <strong>{team.name}</strong>? You will no longer be a
-                member or admin of this team.
+                Are you sure you want to leave <strong>{team.name}</strong>? You will no longer be a{" "}
+                {isAdmin ? "member or admin" : "member"} of this team.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

@@ -65,9 +65,9 @@ export default function DangerZone({ profileName }: DangerZoneProps) {
         )}
 
         <AlertDialog onOpenChange={() => setConfirmName("")}>
-          <AlertDialogTrigger>
-            <Button variant="destructive">Delete Profile</Button>
-          </AlertDialogTrigger>
+          <AlertDialogTrigger render={<Button variant="destructive" />}>
+          Delete Profile
+         </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Delete {profileName}?</AlertDialogTitle>
