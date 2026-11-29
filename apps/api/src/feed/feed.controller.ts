@@ -1,12 +1,12 @@
 import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { FeedService } from './feed.service';
-import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('feed')
+@UseGuards(JwtAuthGuard)
 export class FeedController {
     constructor(private readonly feedService: FeedService) {}
 
-    @UseGuards(OptionalJwtAuthGuard)
     @Get()
     getFeed(
         @Req() req: any,

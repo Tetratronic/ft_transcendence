@@ -1,8 +1,9 @@
 import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { SearchService } from './search.service';
-import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('search')
+@UseGuards(JwtAuthGuard)
 export class SearchController {
     constructor(private readonly searchService: SearchService) {}
 
@@ -21,7 +22,6 @@ export class SearchController {
         return { pageNum, limitNum };
     }
 
-    @UseGuards(OptionalJwtAuthGuard)
     @Get()
     search(
         @Req() req: any,
@@ -47,7 +47,6 @@ export class SearchController {
         });
     }
 
-    @UseGuards(OptionalJwtAuthGuard)
     @Get('users')
     searchUsers(
         @Req() req: any,
@@ -65,7 +64,6 @@ export class SearchController {
         });
     }
 
-    @UseGuards(OptionalJwtAuthGuard)
     @Get('teams')
     searchTeams(
         @Query('q') q = '',

@@ -6,24 +6,22 @@ import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { ImageUpload } from './image-upload.decorator';
 
 @Controller('avatar')
+@UseGuards(JwtAuthGuard)
 export class AvatarController {
   constructor(private readonly avatarService: AvatarService) {}
 
-  @UseGuards(JwtAuthGuard)
   @Post()
   @ImageUpload("image")
   create(@UploadedFile() file: Express.Multer.File,  @Req() request:Request & { user: AccessTokenPayload }) {
     return  this.avatarService.create(file, request.user.sub );
 }
 
-  @UseGuards(JwtAuthGuard)
   @Post('upload')
   @ImageUpload()
   upload(@UploadedFile() file: Express.Multer.File){
     return this.avatarService.uploadAvatar(file);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post(':teamId')
   @ImageUpload('image')
   uploadTeam(
@@ -38,13 +36,11 @@ export class AvatarController {
     return this.avatarService.findOne(image, res);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Delete('me')
   removeMyAvatar(@Req() request: Request & { user: AccessTokenPayload }) {
     return this.avatarService.deleteMyAvatar(request.user.sub);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Delete('team/:teamId')
   removeTeamAvatar(
     @Param('teamId') teamId: string,
