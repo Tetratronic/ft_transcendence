@@ -6,28 +6,25 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { ALLOWED_IMAGE_TYPES, POST_UPLOAD_DIR } from './posts.constants';
-import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { mkdirSync } from 'fs';
 import { join } from 'path';
 
 @Controller('posts')
+@UseGuards(JwtAuthGuard)
 export class PostsController {
     constructor(private readonly postsService: PostsService) {}
 
-    @UseGuards(JwtAuthGuard)
     @Post()
     create(@Req() req: any, @Body() dto: CreatePostDto) {
         return this.postsService.create(req.user.sub, dto);
     }
 
-    @UseGuards(OptionalJwtAuthGuard)
     @Get(':id')
     findById(@Req() req: any, @Param('id') id: string) {
         return this.postsService.findById(id, req.user?.sub);
     }
 
-    @UseGuards(OptionalJwtAuthGuard)
     @Get('author/:authorId')
     findByAuthor(@Req() req: any, @Param('authorId') authorId: string) {
         return this.postsService.findByAuthor(authorId, req.user?.sub);
@@ -42,13 +39,11 @@ export class PostsController {
     return this.postsService.teamPosts(teamId, req.user?.id, Number(page), Number(pageSize));
     }
 
-    @UseGuards(JwtAuthGuard)
     @Delete(':id')
     remove(@Req() req: any, @Param('id') id: string) {
         return this.postsService.remove(req.user.sub, id);
     }
 
-    @UseGuards(JwtAuthGuard)
     @Post('image')
     @UseInterceptors(FileInterceptor('file', {
         storage: multer.diskStorage({
@@ -77,7 +72,6 @@ export class PostsController {
         return this.postsService.saveImageUrl(file, req.user.sub);
     }
 
-    @UseGuards(JwtAuthGuard)
     @Patch(':id')
     update(@Req() req: any, @Param('id') id: string, @Body() dto: UpdatePostDto ) {
         return this.postsService.update(req.user.sub, id, dto);

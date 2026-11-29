@@ -4,10 +4,10 @@ import { CommentsService } from './comments.service'
 import { CreateCommentDto } from './dto/create-comment.dto'
 
 @Controller('posts')
+@UseGuards(JwtAuthGuard)
 export class CommentsController {
     constructor(private readonly commentsService: CommentsService) {}
 
-    @UseGuards(JwtAuthGuard)
     @Post(':postId/comments')
     create(
         @Req() req: any,
@@ -34,7 +34,6 @@ export class CommentsController {
         return this.commentsService.findByPost(postId, pageNum, limitNum);
     }
 
-    @UseGuards(JwtAuthGuard)
     @Delete(':postId/comments/:commentId')
     remove (
         @Req() req: any,
