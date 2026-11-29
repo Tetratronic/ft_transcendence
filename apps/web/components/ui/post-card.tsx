@@ -119,8 +119,8 @@ export function PostCard({ post, currentUserId, canDelete: canDeleteProp = false
       role={onOpen ? "link" : undefined}
       tabIndex={onOpen ? 0 : undefined}
       className={cn(
-        "w-full rounded-xl border border-gray-800 bg-gray-900 p-4 text-white",
-        onOpen && "cursor-pointer hover:bg-gray-800",
+        "w-full rounded-xl border border-black-950 bg-gray-900 p-4 text-white",
+        onOpen && "cursor-pointer",
       )}
     >
       <div className="flex items-center justify-between gap-4">

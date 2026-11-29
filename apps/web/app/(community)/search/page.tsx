@@ -273,8 +273,8 @@ export default function SearchPage() {
       : null;
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
-      <div className="sticky top-16 z-20 border-b border-post-border bg-post-bg/95 md:bg-post-bg/85 px-4 py-3 md:backdrop-blur-sm">
+    <div className="min-h-[calc(100dvh-4rem)] w-full bg-gray-950 text-post-text">
+      <div className="sticky top-16 z-20 border-b border-post-border px-4 py-3 md:backdrop-blur-sm">
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-post-dim"
