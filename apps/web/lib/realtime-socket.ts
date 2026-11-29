@@ -10,8 +10,6 @@ export type ServerEvents = {
   "conversation.left": (payload: { conversationId: string }) => void;
   "message.created": (message: ChatMessage) => void;
   "conversation.read": (payload: ChatReadState & { userId: string }) => void;
-  "presence.snapshot": (payload: { onlineUserIds: string[] }) => void;
-  "presence.updated": (payload: { userId: string; online: boolean }) => void;
   exception: (payload: unknown) => void;
 };
 
