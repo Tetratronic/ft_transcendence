@@ -1,10 +1,8 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react"
+import { use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { apiFetch } from "@/lib/api-client"
-import { SERVER_API_URL } from "@/lib/api"
-import { notFound } from "next/navigation"
 import TeamProfile from "./TeamProfile"
 import type { Team, TeamMember } from "../_lib/types"
 import { safeDecodeParam } from "@/lib/display-helpers";

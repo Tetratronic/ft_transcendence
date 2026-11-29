@@ -1,9 +1,8 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, UseGuards, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { TeamJoinService } from './team-join.service';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-
-import { UserRoundIcon } from 'lucide-react';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
 
 @Controller('/team/:teamId/team-join')

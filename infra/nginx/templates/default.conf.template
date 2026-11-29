@@ -37,13 +37,8 @@ server {
     location /socket.io/ {
         proxy_pass http://api:3001;
         proxy_buffering off;
-        proxy_read_timeout 60s;
-        proxy_send_timeout 60s;
-    }
-
-    # Metrics are scraped over the internal network, not the public proxy.
-    location ^~ /api/metrics {
-        return 404;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
     }
 
     # NestJS API: /api/* -> api:3001/* (prefix stripped)

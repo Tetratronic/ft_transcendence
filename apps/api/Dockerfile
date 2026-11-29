@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # NestJS API — built from the repository root (see compose.yaml: context: .)
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 
 # OpenSSL is required by the Prisma query engine
 RUN apt-get update \
@@ -11,16 +11,19 @@ RUN apt-get update \
 RUN npm install -g pnpm@12.15.0
 
 WORKDIR /app
+RUN mkdir -p /app/apps/api/uploads /app/apps/web && chown -R node:node /app
+
+USER node
 
 # Workspace manifests first so the dependency layer is cached
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY apps/api/package.json apps/api/
-COPY apps/web/package.json apps/web/
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --chown=node:node apps/api/package.json apps/api/
+COPY --chown=node:node apps/web/package.json apps/web/
 
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    HUSKY=0 pnpm install --no-frozen-lockfile
+RUN --mount=type=cache,id=pnpm-store,target=/home/node/.local/share/pnpm/store,uid=1000,gid=1000 \
+    HUSKY=0 pnpm install --frozen-lockfile
 
-COPY apps/api apps/api
+COPY --chown=node:node apps/api apps/api
 
 WORKDIR /app/apps/api
 RUN pnpm exec prisma generate && pnpm run build

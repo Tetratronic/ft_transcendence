@@ -7,26 +7,17 @@ import { toast } from "sonner";
 import * as z from "zod";
 import { API_URL } from "@/lib/api";
 import { extractApiMessage } from "@/lib/api-client";
+import { twoFactorCodeField } from "@/lib/auth-form-schema";
 import { Button } from "@/components/ui/button";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-const WHITESPACE_REGEX = /\s+/g;
-
-const challengeSchema = z.object({
-  code: z
-    .string()
-    .transform((value) => value.replace(WHITESPACE_REGEX, ""))
-    .pipe(
-      z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app."),
-    ),
-});
+const challengeSchema = z.object({ code: twoFactorCodeField });
 
 type ChallengeValues = z.input<typeof challengeSchema>;
 
@@ -48,14 +39,14 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         cache: "no-store",
-        body: JSON.stringify({ code: values.code.replace(WHITESPACE_REGEX, "") }),
+        body: JSON.stringify({ code: values.code }),
       });
 
       if (!response.ok) {
         const body: unknown = await response.json().catch(() => null);
         const message = extractApiMessage(
           body,
-          "Invalid authenticator code. Try again.",
+          "Invalid code. Try again.",
         );
         toast.error(message);
         form.setError("root.server", { message });
@@ -88,22 +79,19 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="auth-2fa-code" className="text-base">
-                Authenticator code
+                Authenticator or recovery code
               </FieldLabel>
               <Input
                 {...field}
                 id="auth-2fa-code"
-                inputMode="numeric"
+                autoCapitalize="none"
+                spellCheck={false}
                 autoComplete="one-time-code"
                 autoFocus
-                placeholder="123456"
                 disabled={isSubmitting}
                 aria-invalid={fieldState.invalid}
-                aria-describedby={`auth-2fa-help${fieldState.invalid ? " auth-2fa-error" : ""}`}
+                aria-describedby={fieldState.invalid ? "auth-2fa-error" : undefined}
               />
-              <FieldDescription id="auth-2fa-help">
-                Enter the 6-digit code from your authenticator app.
-              </FieldDescription>
               {fieldState.invalid ? (
                 <FieldError id="auth-2fa-error" errors={[fieldState.error]} />
               ) : null}

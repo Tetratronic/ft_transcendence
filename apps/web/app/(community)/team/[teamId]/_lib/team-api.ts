@@ -13,7 +13,6 @@ export const endpoints = {
   // GET: the logged in user
   me: "/auth/me",
   CancelInvite: (teamId: string, invite: string) => `/team-invite/${teamId}/${invite}/cancel`,
-  deleteInvite: (teamId: string) => ``,
   TeamRequests: (teamId: string) => `/team-invite/${teamId}/teamRequests`,
   // GET: all join requests of this team (TeamJoinController.findAll)
   joinRequests: (teamId: string) => `/team/${teamId}/team-join`,
@@ -29,9 +28,6 @@ export const endpoints = {
   sendJoinRequest: (teamId: string) => `/team/${teamId}/team-join`,
   // POST: the current user leaves this team (TeamController.LeaveTeam)
   leaveTeam: (teamId: string) => `/team/${teamId}/leave`,
-  // POST: create a post in this team (no post controller was shared yet, fill this in)
-  createPost: (teamId: string) => "",
-  
 }
 
 // One small helper used by all the functions below
@@ -105,11 +101,4 @@ export async function sendJoinRequest(teamId: string) {
 
 export async function leaveTeam(teamId: string) {
   await withMutationToast(request(endpoints.leaveTeam(teamId), { method: "POST" }), "You left the team.")
-}
-
-export async function createPost(teamId: string, text: string) {
-  await request(endpoints.createPost(teamId), {
-    method: "POST",
-    body: JSON.stringify({ text }),
-  })
 }

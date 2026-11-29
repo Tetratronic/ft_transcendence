@@ -23,16 +23,15 @@ export WEB_ORIGIN           := http://localhost:3000
 export FRONTEND_URL         := http://localhost:3000
 export NEXT_PUBLIC_API_URL  := http://localhost:3001
 export API_INTERNAL_URL     := http://localhost:3001
-# export SMTP_HOST            := $(or $(SMTP_HOST),127.0.0.1)
-# export SMTP_PORT            ?= $(1025
-# export SMTP_FROM            ?= Transcendence <noreply@example.com>
-# export SMTP_REQUIRE_TLS     ?= false
-# export SMTP_SECURE          ?= false
-# export SMTP_USER SMTP_PASSWORD
+export SMTP_HOST            := $(or $(LOCAL_SMTP_HOST),127.0.0.1)
+export SMTP_PORT            ?= 1025
+export SMTP_FROM            ?= Ring Zero <noreply@example.com>
+export SMTP_REQUIRE_TLS     ?= false
+export SMTP_SECURE          ?= false
 
 .PHONY: help dev install db demo api web test build clean
 
-up: db 
+up:
 	docker compose up --build
 
 help:

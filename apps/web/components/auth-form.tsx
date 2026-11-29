@@ -137,7 +137,7 @@ export function AuthForm({
     return (
       <AuthShell
         title="Two-factor authentication"
-        description="Enter your authenticator code to finish signing in."
+        description="Enter the 6-digit code from your authenticator app or use one of your saved recovery codes."
         backgroundSrc={backgroundSrc}
       >
         <TwoFactorChallengeForm
@@ -308,14 +308,7 @@ export function AuthForm({
                     className="pr-11"
                     disabled={isSubmitting}
                     aria-invalid={fieldState.invalid}
-                    aria-describedby={
-                      [
-                        isRegister ? `${formId}-password-help` : "",
-                        fieldState.invalid ? `${formId}-password-error` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
+                    aria-describedby={fieldState.invalid ? `${formId}-password-error` : undefined}
                   />
                   <Button
                     type="button"
@@ -335,11 +328,6 @@ export function AuthForm({
                     )}
                   </Button>
                 </div>
-                {isRegister ? (
-                  <FieldDescription id={`${formId}-password-help`}>
-                    Use 12 to 128 characters.
-                  </FieldDescription>
-                ) : null}
                 {fieldState.invalid ? (
                   <FieldError
                     id={`${formId}-password-error`}

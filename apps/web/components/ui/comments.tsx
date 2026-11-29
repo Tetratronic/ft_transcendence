@@ -397,7 +397,7 @@ export function Comments({
               className="flex w-full items-center justify-center gap-2 border-b border-gray-800 px-4 py-3 text-sm font-bold text-red-500 hover:bg-gray-800 disabled:text-gray-500"
             >
               {loadingMore && (
-                <LoaderCircle className="h-4 w-4" aria-hidden="true" />
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
               )}
               {loadingMore ? "Loading..." : "Load more comments"}
             </button>

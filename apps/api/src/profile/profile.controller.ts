@@ -1,11 +1,10 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Req} from '@nestjs/common';
+import { Controller, Get, Body, Patch, Param, Delete, Query, UseGuards, Req} from '@nestjs/common';
+import type { Request } from 'express';
 import { ProfileService } from './profile.service';
-import { CreateProfileDto } from './dto/create-profile.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
 import { updateAvatar } from './dto/update-avatar.dto';
-// import { AccessTokenPayload } from 'src/auth/jwt.strategy';
 
 
 // GET    /profile/me               → get your own profile (full detail)
@@ -20,17 +19,12 @@ import { updateAvatar } from './dto/update-avatar.dto';
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
 
-  // @Post()
-  // create(@Body() createProfileDto: CreateProfileDto, userId: string) {
-  //   return this.profileService.create(userId, createProfileDto);
-  // }
-
   @UseGuards(JwtAuthGuard)
   @Delete('me')
   async deleteMyProfile(@Req() request: Request & { user: AccessTokenPayload }) {
     return await this.profileService.deleteMyProfile(request.user.sub);
   }
-
+ @UseGuards(JwtAuthGuard)
   @Get('search')
   async search(@Query('name') name: string) {
     return await this.profileService.search(name);
@@ -60,7 +54,7 @@ export class ProfileController {
       updateProfileDto,
     );
   }
-
+ @UseGuards(JwtAuthGuard)
   @Get(':id')
   async findOne(@Param('id') id: string) {
     return await this.profileService.findOne(id);

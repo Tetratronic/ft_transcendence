@@ -5,7 +5,6 @@ import {
     Post, // send data to server
     Patch, // update data on server
     Param,
-    Query,
     Delete, // delete data from server
     Request,
     UseGuards,
@@ -14,7 +13,6 @@ import { FriendsService } from './friends.service';
 import { Request as ExpressRequest } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
-import { DiscoverFriendsQueryDto } from './dto/discover-friends.query';
 
 /* we add a new node to interface ExpressRequest (struct), because Jwt set user id here (extend) */
 interface AuthenticatedRequest extends ExpressRequest {
@@ -72,14 +70,6 @@ export class FriendsController {
         return this.friendsService.getFriendsList(req.user.sub);
     }
 
-    @Get('discover')
-    async discoverUsers(
-        @Request() req: AuthenticatedRequest,
-        @Query() query: DiscoverFriendsQueryDto,
-    ) {
-        return this.friendsService.discoverUsers(req.user.sub, query.page, query.limit);
-    }
-
     @Get('requests/pending')
     async getPendingRequests(@Request() req: AuthenticatedRequest) {
         return this.friendsService.getPendingRequests(req.user.sub);
@@ -102,5 +92,4 @@ export class FriendsController {
     async getBlockedUsers(@Request() req: AuthenticatedRequest) {
         return this.friendsService.getBlockedUsers(req.user.sub);
     }
-
 }
