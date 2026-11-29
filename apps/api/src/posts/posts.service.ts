@@ -5,8 +5,8 @@ import { POST_UPLOAD_URL_PREFIX } from "./posts.constants"
 import { deleteImageFile, resolvePostUploadPath } from './image_files'
 import {attachCounts} from '../feed/post.counts'
 import { BadRequestException } from '@nestjs/common';
-import { promises as fs } from 'fs';
 import { GlobalRole } from '@prisma/client';
+import { promises as fs } from 'fs';
 import { UpdatePostDto } from "./dto/update-post.dto";
 
 @Injectable()
@@ -205,7 +205,7 @@ export class PostsService{
                 totalPages: Math.max(1, Math.ceil(total / take)),
             };
     }
-    async remove(userId: string, postId: string, role: GlobalRole = GlobalRole.USER) {
+    async remove(userId: string, postId: string) {
         const post = await this.prisma.post.findUnique( {
             where: { id: postId},
         });
@@ -214,7 +214,7 @@ export class PostsService{
         }
         if (
             post.authorId !== userId &&
-            !this.canModerate(role) &&
+            !(await this.canModerate(userId)) &&
             !(await this.canManageTeamPost(userId, post.teamId))
         ) {
             throw new ForbiddenException('You cannot delete someone else post');
@@ -231,7 +231,7 @@ export class PostsService{
         return { imageUrl: `${POST_UPLOAD_URL_PREFIX}${userId}/${file.filename}`, size: file.size }
     }
 
-    async update(userId: string, postId: string, dto: UpdatePostDto, role: GlobalRole = GlobalRole.USER) {
+    async update(userId: string, postId: string, dto: UpdatePostDto) {
         const post = await this.prisma.post.findUnique({
             where: {id: postId},
             select: {id: true, authorId: true, imageUrl: true, teamId: true},
@@ -240,7 +240,6 @@ export class PostsService{
             throw new NotFoundException('post not found');
         if (
             post.authorId !== userId &&
-            !this.canModerate(role) &&
             !(await this.canManageTeamPost(userId, post.teamId))
         ) {
             throw new ForbiddenException('You cannot edit someone else post');
@@ -291,9 +290,12 @@ export class PostsService{
         return this.findById(postId, userId);
     }
 
-    private canModerate(role: GlobalRole) {
-        return role === GlobalRole.MODERATOR ||
-            role === GlobalRole.ADMIN;
+    private async canModerate(userId: string) {
+        const user = await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { role: true },
+        });
+        return user?.role === GlobalRole.ADMIN || user?.role === GlobalRole.MODERATOR;
     }
 
     private async canManageTeamPost(userId: string, teamId: string | null) {

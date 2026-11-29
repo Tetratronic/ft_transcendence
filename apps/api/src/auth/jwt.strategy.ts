@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
-import type { GlobalRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface AccessTokenPayload {
@@ -12,9 +11,7 @@ export interface AccessTokenPayload {
   scope?: string;
 }
 
-export interface AuthenticatedUser extends AccessTokenPayload {
-  role: GlobalRole;
-}
+export type AuthenticatedUser = AccessTokenPayload;
 
 const extractAccessToken = (request: Request): string | null =>
   request?.cookies?.access_token ?? null;
@@ -43,10 +40,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, username: true, role: true, bannedAt: true },
+      select: { id: true, username: true },
     });
-    if (!user || user.bannedAt) throw new UnauthorizedException();
+    if (!user) throw new UnauthorizedException();
 
-    return { sub: user.id, username: user.username, role: user.role };
+    return { sub: user.id, username: user.username };
   }
 }

@@ -16,7 +16,7 @@ interface StoredRefreshToken {
 }
 
 function makeFixture() {
-  const user = { id: 'user-1', username: 'alice', bannedAt: null as Date | null };
+  const user = { id: 'user-1', username: 'alice' };
   const sessions = new Map<string, StoredRefreshToken>();
 
   const prisma = {
@@ -54,8 +54,7 @@ function makeFixture() {
             !record ||
             record.userId !== where.userId ||
             record.tokenHash !== where.tokenHash ||
-            record.revokedAt !== null ||
-            user.bannedAt !== null
+            record.revokedAt !== null
           ) {
             return { count: 0 };
           }

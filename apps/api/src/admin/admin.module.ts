@@ -1,12 +1,9 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
-import { AdminMeController } from './admin-me.controller';
-import { AdminPermissionsGuard } from './access/permissions.guard';
-import { AdminUsersModule } from './users/admin-users.module';
+import { AdminUsersController } from './admin-users.controller';
+import { AdminUsersService } from './admin-users.service';
 
 @Module({
-    imports: [AdminUsersModule],
-    controllers: [AdminMeController],
-    providers: [{ provide: APP_GUARD, useClass: AdminPermissionsGuard }],
+  controllers: [AdminUsersController],
+  providers: [AdminUsersService],
 })
 export class AdminModule {}

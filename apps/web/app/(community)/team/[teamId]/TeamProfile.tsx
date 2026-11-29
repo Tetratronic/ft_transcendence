@@ -6,8 +6,7 @@ import { CreatePost } from "@/components/ui/create-post"
 import { Button } from "@/components/ui/button"
 import { getCurrentUser } from "./_lib/team-api"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CurrentUser } from "@/hooks/use-current-user";
-import { canManageTeams } from "@/lib/moderation-permissions";
+import type { CurrentUser } from "@/hooks/use-current-user";
 import { getTeamRole } from "../_lib/get-role";
 import type { Team, TeamMember } from "../_lib/types";
 import TeamInvitations from "./_components/invite-request";
@@ -48,7 +47,8 @@ export default function TeamProfile({
   }
 
   const role = getTeamRole(user, team, members);
-  const canManage = role === "admin" || canManageTeams(user.role);
+  const canModerate = user.role === "ADMIN" || user.role === "MODERATOR";
+  const canManage = role === "admin" || canModerate;
   const canPost = role === "admin" || role === "member";
   const canSeeRequests = role === "admin" && team.status;
 
@@ -101,7 +101,7 @@ export default function TeamProfile({
         </div>
       </div>
       <TeamInfo team={team || null} memberCount={members.length} />
-      {(canPost || canManage) && (
+      {(canPost || canManage || canModerate) && (
         <TeamPosts teamId={team.id} viewerRole={role} />
       )}
 

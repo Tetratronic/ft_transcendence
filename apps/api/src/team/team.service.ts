@@ -3,7 +3,6 @@ import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { GlobalRole, Prisma, Role } from '@prisma/client';
-import { hasPermission, Permission } from '../admin/access/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
@@ -11,6 +10,14 @@ export class TeamService {
   constructor( private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService
   ){}
+
+  private async canManageAnyTeam(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    return user?.role === GlobalRole.ADMIN || user?.role === GlobalRole.MODERATOR;
+  }
 
   private async resolveTeam(
     idOrSlug: string,
@@ -106,10 +113,10 @@ export class TeamService {
     return team;
   }
 
- async update(id: string, updateTeamDto: UpdateTeamDto, user_id : string, role: GlobalRole = GlobalRole.USER) {
+ async update(id: string, updateTeamDto: UpdateTeamDto, user_id : string) {
     const team = await this.resolveTeam(id);
 
-    if (!this.canManageTeams(role))
+    if (!(await this.canManageAnyTeam(user_id)))
       await this.assertCanManage(team.id, user_id)
 
     try{
@@ -156,10 +163,10 @@ export class TeamService {
       throw new ConflictException("Team name or slug already exists.")
     }
   }
-  async remove(id: string, actorId: string, role: GlobalRole = GlobalRole.USER) {
+  async remove(id: string, actorId: string) {
     const team = await this.resolveTeam(id);
 
-    if (team.Owner_id !== actorId && !this.canDeleteTeams(role))
+    if (team.Owner_id !== actorId && !(await this.canManageAnyTeam(actorId)))
       throw new ForbiddenException('You cannot delete this team')
 
     return await this.prisma.teams.delete({where:{id: team.id}});
@@ -289,14 +296,6 @@ async findTeamMembers(id: string) {
       }
       throw error;
     }
-  }
-
-  private canManageTeams(role: GlobalRole) {
-    return hasPermission(role, Permission.TeamsManage);
-  }
-
-  private canDeleteTeams(role: GlobalRole) {
-    return hasPermission(role, Permission.TeamsDelete);
   }
 
   async leaveTeam(teamIdOrSlug: string, userId: string) {

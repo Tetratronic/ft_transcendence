@@ -71,6 +71,6 @@ test('Dockerfiles exist and copy workspace pnpm-lock.yaml', async () => {
     readRootFile('apps/web/Dockerfile'),
   ]);
 
-  assert.match(apiDockerfile, /COPY package\.json pnpm-lock\.yaml pnpm-workspace\.yaml/);
-  assert.match(webDockerfile, /COPY package\.json pnpm-lock\.yaml pnpm-workspace\.yaml/);
+  assert.match(apiDockerfile, /COPY(?: --chown=node:node)? package\.json pnpm-lock\.yaml pnpm-workspace\.yaml/);
+  assert.match(webDockerfile, /COPY(?: --chown=node:node)? package\.json pnpm-lock\.yaml pnpm-workspace\.yaml/);
 });

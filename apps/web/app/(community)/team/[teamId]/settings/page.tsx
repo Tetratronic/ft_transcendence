@@ -3,7 +3,6 @@
 import { use, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-import { canDeleteTeams, canManageTeams } from "@/lib/moderation-permissions";
 import TeamForm from "../../_components/TeamForm";
 import { teamApi } from "../../_lib/team-api";
 import { teamToFormValues } from "../../_lib/team-form";
@@ -24,8 +23,9 @@ export default function TeamSettingsPage({
   const { team, members, me, myRole, loading, error, reload } = useTeamSettings(teamId);
 
   const canManageMembers = myRole === "OWNER" || myRole === "ADMIN";
-  const canManage = canManageMembers || Boolean(me && canManageTeams(me.role));
-  const canDelete = myRole === "OWNER" || Boolean(me && canDeleteTeams(me.role));
+  const canModerate = me?.role === "ADMIN" || me?.role === "MODERATOR";
+  const canManage = canManageMembers || canModerate;
+  const canDelete = myRole === "OWNER" || canModerate;
   const isOwner = myRole === "OWNER";
   const isMember = Boolean(myRole);
   const canAccess = canManage || isMember;

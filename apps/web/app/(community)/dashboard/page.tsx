@@ -6,7 +6,6 @@ import { CategoryTabs, type FeedCategory } from "@/components/posts/category-tab
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getFeed, likePost, unlikePost, type Post } from "@/lib/posts-api";
 import { FeedResponse } from "@/lib/posts-api";
 import { SearchPagination } from "@/components/search/search-pagination";
@@ -14,7 +13,7 @@ import { SearchPagination } from "@/components/search/search-pagination";
 export default function DashboardPage() {
   const router = useRouter();
   const { user: currentUser } = useCurrentUser();
-  const canManagePosts = canModerateContent(currentUser?.role);
+  const canManagePosts = currentUser?.role === "ADMIN" || currentUser?.role === "MODERATOR";
   const [category, setCategory] = useState<FeedCategory>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,11 +101,7 @@ export default function DashboardPage() {
   }
 
   async function handleDelete(post: Post) {
-    const message = post.authorId === currentUser?.id
-      ? "Delete this post? This cannot be undone."
-      : "You are deleting another member's post as a moderator. This cannot be undone.";
-
-    if (!window.confirm(message))
+    if (!window.confirm("Delete this post? This cannot be undone."))
       return;
 
     setActionError(null);
@@ -185,7 +180,7 @@ export default function DashboardPage() {
                 key={post.id}
                 post={post}
                 currentUserId={currentUser?.id}
-                canManage={canManagePosts}
+                canDelete={canManagePosts}
                 onLike={() => void handleLike(post)}
                 onComment={() =>
                   router.push(`/dashboard/posts/${post.id}`)

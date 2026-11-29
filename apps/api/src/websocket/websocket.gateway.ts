@@ -131,10 +131,10 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { bannedAt: true },
+      select: { id: true },
     });
-    if (!user || user.bannedAt) {
-      throw new Error('Account unavailable');
+    if (!user) {
+      throw new Error('User not found');
     }
 
     client.data.userId = payload.sub;
