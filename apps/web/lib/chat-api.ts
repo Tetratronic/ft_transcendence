@@ -55,10 +55,6 @@ export type ChatMessage = {
   } | null;
 };
 
-export type ChatDisplayMessage = ChatMessage & {
-  sendState?: "pending" | "failed";
-};
-
 export type ChatMessagePage = {
   conversationId: string;
   messages: ChatMessage[];
@@ -72,16 +68,6 @@ export type ChatReadState = {
   readMessageId: string | null;
 };
 
-export type ChatUnreadConversation = {
-  conversationId: string;
-  unreadCount: number;
-};
-
-export type ChatUnreadSummary = {
-  totalUnread: number;
-  conversations: ChatUnreadConversation[];
-};
-
 async function getErrorMessage(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
@@ -93,7 +79,7 @@ async function getErrorMessage(response: Response): Promise<string> {
       }
     }
   } catch {
-    // Non-JSON errors use the status fallback.
+    // Non-JSON errors fall back to the HTTP status message below.
   }
 
   return `Chat request failed (${response.status})`;
@@ -107,17 +93,10 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function listQuery(limit: number, cursor?: string | null) {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (cursor) params.set("cursor", cursor);
-  return params.toString();
-}
-
 export function listChatConversations(
-  cursor?: string | null,
   signal?: AbortSignal,
 ): Promise<ChatConversationPage> {
-  return requestJson(`/chat/conversations?${listQuery(30, cursor)}`, { signal });
+  return requestJson("/chat/conversations?limit=100", { signal });
 }
 
 export function createDirectConversation(
@@ -135,8 +114,10 @@ export function getChatMessages(
   cursor?: string | null,
   signal?: AbortSignal,
 ): Promise<ChatMessagePage> {
+  const params = new URLSearchParams({ limit: "30" });
+  if (cursor) params.set("cursor", cursor);
   return requestJson(
-    `/chat/conversations/${encodeURIComponent(conversationId)}/messages?${listQuery(30, cursor)}`,
+    `/chat/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`,
     { signal },
   );
 }
@@ -144,14 +125,11 @@ export function getChatMessages(
 export function sendChatMessage(
   conversationId: string,
   content: string,
-  clientMessageId: string,
-  signal?: AbortSignal,
 ): Promise<ChatMessage> {
   return requestJson(`/chat/conversations/${encodeURIComponent(conversationId)}/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content, clientMessageId }),
-    signal,
+    body: JSON.stringify({ content }),
   });
 }
 
@@ -163,15 +141,7 @@ export function markChatConversationRead(
   return requestJson(`/chat/conversations/${encodeURIComponent(conversationId)}/read`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(
-      lastReadMessageId ? { lastReadMessageId } : {},
-    ),
+    body: JSON.stringify(lastReadMessageId ? { lastReadMessageId } : {}),
     signal,
   });
-}
-
-export function getChatUnreadSummary(
-  signal?: AbortSignal,
-): Promise<ChatUnreadSummary> {
-  return requestJson("/chat/unread-count", { signal });
 }
