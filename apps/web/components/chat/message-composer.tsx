@@ -53,7 +53,7 @@ export function MessageComposer({
       }}
       className="border-t border-border/60 px-3 pt-2.5 pb-3 sm:px-4 sm:pt-3 sm:pb-3.5"
     >
-      <InputGroup className="min-h-20">
+      <InputGroup className="min-h-20 max-h-40">
         <InputGroupTextarea
           ref={textareaRef}
           aria-label="Write a message"
