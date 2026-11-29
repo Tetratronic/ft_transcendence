@@ -1,6 +1,10 @@
 import { API_URL } from "./api";
 
 const AUTH_ACTION_PATH_REGEX = /^\/auth\/(login|register|logout|refresh|session|2fa\/verify)\/?$/;
+const SESSION_LOCK = "auth-session";
+const LAST_REFRESH_KEY = "auth:last-refresh";
+// Access tokens live 15 minutes; rotate well before the server-rendered pages see them expire.
+const KEEP_ALIVE_MS = 10 * 60_000;
 
 // Browser requests in the same tab share refresh-token rotation.
 let refreshAttempt: Promise<boolean> | null = null;
@@ -40,6 +44,20 @@ export function extractApiMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Tabs share one cookie jar, so only one of them may rotate the refresh token at a time. */
+function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator === "undefined" || !navigator.locks) return task();
+  return navigator.locks.request(SESSION_LOCK, task);
+}
+
+function lastRefreshAt(): number {
+  return Number(window.localStorage.getItem(LAST_REFRESH_KEY)) || 0;
+}
+
+function markRefreshed(): void {
+  window.localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
+}
+
 function refreshSession(requestVersion: number): Promise<boolean> {
   // A late 401 may belong to a request sent before the last refresh finished.
   if (refreshAttempt && (refreshing || requestVersion !== refreshVersion)) {
@@ -47,7 +65,7 @@ function refreshSession(requestVersion: number): Promise<boolean> {
   }
 
   refreshing = true;
-  refreshAttempt = (async () => {
+  refreshAttempt = withSessionLock(async () => {
     const response = await fetch(apiUrl("/auth/refresh"), {
       method: "POST",
       credentials: "include",
@@ -57,8 +75,9 @@ function refreshSession(requestVersion: number): Promise<boolean> {
     });
     if (response.status === 401 || response.status === 403) return false;
     if (!response.ok) throw new Error("Could not refresh your session. Try again.");
+    markRefreshed();
     return true;
-  })().finally(() => {
+  }).finally(() => {
     refreshing = false;
     refreshVersion += 1;
   });
@@ -89,7 +108,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
 export function checkSession(): Promise<boolean> {
   if (sessionCheck) return sessionCheck;
 
-  sessionCheck = (async () => {
+  sessionCheck = withSessionLock(async () => {
     try {
       const response = await fetch(apiUrl("/auth/session"), {
         method: "POST",
@@ -108,11 +127,17 @@ export function checkSession(): Promise<boolean> {
     } catch {
       return false;
     }
-  })().finally(() => {
+  }).finally(() => {
     sessionCheck = null;
   });
 
   return sessionCheck;
+}
+
+/** Rotate tokens before the access cookie expires so server-rendered pages never see a lapsed session. */
+export function keepSessionAlive(): Promise<boolean> {
+  if (Date.now() - lastRefreshAt() < KEEP_ALIVE_MS) return Promise.resolve(true);
+  return refreshSession(refreshVersion);
 }
 
 /** Clear cookies after any pending rotation so refresh cannot undo logout. */
@@ -120,12 +145,14 @@ export async function logoutSession(): Promise<void> {
   loggingOut = true;
   try {
     if (refreshing && refreshAttempt) await refreshAttempt.catch(() => undefined);
-    const response = await fetch(apiUrl("/auth/logout"), {
-      method: "POST",
-      credentials: "include",
-      cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
-    });
+    const response = await withSessionLock(() =>
+      fetch(apiUrl("/auth/logout"), {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
+      }),
+    );
     if (!response.ok) throw new Error("Could not sign out. Try again.");
   } finally {
     refreshVersion += 1;
