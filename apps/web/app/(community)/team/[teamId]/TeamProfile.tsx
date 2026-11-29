@@ -102,7 +102,7 @@ export default function TeamProfile({
       </div>
       <TeamInfo team={team || null} memberCount={members.length} />
       {(canPost || canManage) && (
-        <TeamPosts teamId={team.id} viewerRole={role} />
+        <TeamPosts key={postsVersion} teamId={team.id} viewerRole={role} />
       )}
 
       {composerOpen && (

@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -30,7 +31,6 @@ export function MembersTable({
   members,
   loading,
   error,
-  onManage,
   onRetry,
   onReset,
   onPageChange,
@@ -39,7 +39,6 @@ export function MembersTable({
   members: UsersPage | null;
   loading: boolean;
   error: string | null;
-  onManage: (userId: string) => void;
   onRetry: () => void;
   onReset: () => void;
   onPageChange: (page: number) => void;
@@ -105,12 +104,7 @@ export function MembersTable({
           </TableHeader>
           <TableBody>
             {members.data.map((user) => (
-              <MemberRow
-                key={user.id}
-                user={user}
-                actor={actor}
-                onManage={onManage}
-              />
+              <MemberRow key={user.id} user={user} actor={actor} />
             ))}
           </TableBody>
         </Table>
@@ -150,11 +144,9 @@ export function MembersTable({
 function MemberRow({
   user,
   actor,
-  onManage,
 }: {
   user: AdminUser;
   actor: AdminSession;
-  onManage: (userId: string) => void;
 }) {
   const name =
     [user.profile?.name, user.profile?.lastName].filter(Boolean).join(" ") ||
@@ -226,13 +218,13 @@ function MemberRow({
         </time>
       </TableCell>
       <TableCell className="py-3 text-right">
-        <Button
-          size="sm"
+        <Link
+          href={`/admin/users/${user.id}`}
           aria-label={`Manage @${user.username}`}
-          onClick={() => onManage(user.id)}
+          className={buttonVariants({ size: "sm" })}
         >
           Manage
-        </Button>
+        </Link>
       </TableCell>
     </TableRow>
   );

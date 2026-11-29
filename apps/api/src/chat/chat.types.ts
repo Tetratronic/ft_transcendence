@@ -89,28 +89,3 @@ export interface ChatReadStatePayload {
   readAt: Date;
   readMessageId: string | null;
 }
-
-export interface ChatClientEventPayloads {
-  [ChatClientEvent.ConversationJoin]: { conversationId: string };
-  [ChatClientEvent.ConversationLeave]: { conversationId: string };
-  [ChatClientEvent.MessageSend]: {
-    conversationId: string;
-    content?: string;
-    replyToMessageId?: string;
-    clientMessageId?: string;
-  };
-  [ChatClientEvent.ConversationRead]: {
-    conversationId: string;
-    lastReadMessageId?: string;
-  };
-}
-
-export interface ChatServerEventPayloads {
-  [ChatServerEvent.Connected]: { userId: string };
-  [ChatServerEvent.ConversationJoined]: { conversationId: string };
-  [ChatServerEvent.ConversationLeft]: { conversationId: string };
-  [ChatServerEvent.MessageCreated]: ChatMessagePayload;
-  [ChatServerEvent.ConversationRead]: ChatReadStatePayload & { userId: string };
-  [ChatServerEvent.PresenceSnapshot]: { onlineUserIds: string[] };
-  [ChatServerEvent.PresenceUpdated]: { userId: string; online: boolean };
-}

@@ -3,17 +3,12 @@ import { withMutationToast } from "@/lib/mutation-notifications";
 import type { CurrentUser } from "@/hooks/use-current-user";
 import type { TeamRequest } from "../../_lib/types";
 
-type teamInvitations = TeamRequest;
 type JoinRequest = TeamRequest;
-
-
 
 // All backend paths in one place (API_URL is added for you)
 export const endpoints = {
   // GET: the logged in user
   me: "/auth/me",
-  CancelInvite: (teamId: string, invite: string) => `/team-invite/${teamId}/${invite}/cancel`,
-  TeamRequests: (teamId: string) => `/team-invite/${teamId}/teamRequests`,
   // GET: all join requests of this team (TeamJoinController.findAll)
   joinRequests: (teamId: string) => `/team/${teamId}/team-join`,
   // GET: current user's own join request status for this team
@@ -52,19 +47,11 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   const response = await request(endpoints.me)
   return response.json()
 }
-export async function getInvitations(teamId: string): Promise<teamInvitations[]> {
-  const response = await request(endpoints.TeamRequests(teamId))
-  return response.json()
-}
 // If your backend returns { requests: [...] } change this to: return data.requests
 export async function getJoinRequests(teamId: string): Promise<JoinRequest[]> {
   const response = await request(endpoints.joinRequests(teamId))
   return response.json()
 }
-export async function cancelInvitations(teamId: string, invited: string): Promise<void> {
-  await withMutationToast(request(endpoints.CancelInvite(teamId, invited), { method: "PATCH" }), "Invitation cancelled.")
-}
-
 export async function answerJoinRequest(
   teamId: string,
   requestId: string,

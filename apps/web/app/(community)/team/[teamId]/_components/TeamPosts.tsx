@@ -59,7 +59,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   const requestKey = `${teamId}:${page}:${reloadKey}`;
   const reload = () => setReloadKey((count) => count + 1);
 
-  // Team admins/owners and global moderators can edit or delete team posts.
+  // Team admins/owners and global moderators can delete team posts; only the author can edit.
   const canManage = viewerRole === "admin" || canModerateContent(user?.role);
 
   useEffect(() => {
@@ -94,12 +94,11 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   const error = actionError ?? (result?.key === requestKey ? result.error : null);
 
   function handleDelete(postId: string, authorId: string) {
-    if (!canManage) return;
     setPendingDelete({ postId, authorId });
   }
 
   async function confirmDelete() {
-    if (!canManage || !pendingDelete || deleting) return;
+    if (!pendingDelete || deleting) return;
     setDeleting(true);
     setActionError(null);
     try {
@@ -115,7 +114,6 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   }
 
   async function handleEdit(postId: string) {
-    if (!canManage) return;
     setActionError(null);
     try {
       setEditingPost(await getPost(postId));
@@ -145,6 +143,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
         );
         const avatarUrl = getAvatarUrl(authorProfile?.imageUrl);
         const team = post.team;
+        const isOwner = post.author.id === user?.id;
 
         return (
           <div key={post.id} className={loading ? "opacity-60 transition-opacity" : ""}>
@@ -161,10 +160,13 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
               commentCount={post.commentCount}
               liked={post.likedByMe}
               clampContent
+              isOwner={isOwner}
               canManage={canManage}
               onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
-              onEdit={canManage ? () => void handleEdit(post.id) : undefined}
-              onDelete={canManage ? () => handleDelete(post.id, post.author.id) : undefined}
+              onEdit={isOwner ? () => void handleEdit(post.id) : undefined}
+              onDelete={
+                isOwner || canManage ? () => handleDelete(post.id, post.author.id) : undefined
+              }
               onLike={() => router.push(`/dashboard/posts/${post.id}`)}
               onComment={() => router.push(`/dashboard/posts/${post.id}#comments`)}
               onViewProfile={

@@ -1,10 +1,4 @@
 
-export type PostCounts = {
-    likeCount: number;
-    commentCount: number;
-    likedByMe: boolean;
-};
-
 type PostWithCounts = {
     _count: {
         likes: number;

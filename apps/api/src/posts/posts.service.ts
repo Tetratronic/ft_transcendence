@@ -231,19 +231,15 @@ export class PostsService{
         return { imageUrl: `${POST_UPLOAD_URL_PREFIX}${userId}/${file.filename}`, size: file.size }
     }
 
-    async update(userId: string, postId: string, dto: UpdatePostDto, role: GlobalRole = GlobalRole.USER) {
+    async update(userId: string, postId: string, dto: UpdatePostDto) {
         const post = await this.prisma.post.findUnique({
             where: {id: postId},
             select: {id: true, authorId: true, imageUrl: true, teamId: true},
         });
         if (!post)
             throw new NotFoundException('post not found');
-        if (
-            post.authorId !== userId &&
-            !this.canModerate(role) &&
-            !(await this.canManageTeamPost(userId, post.teamId))
-        ) {
-            throw new ForbiddenException('You cannot edit someone else post');
+        if (post.authorId !== userId) {
+            throw new ForbiddenException('Only the author can edit a post');
         }
 
         const data: {

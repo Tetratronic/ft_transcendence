@@ -101,7 +101,7 @@ export function PostCard({ post, currentUserId, canManage = false, clampContent 
 
   const [menuOpen, setMenuOpen] = useState(false);
   const isOwner = Boolean(currentUserId && post.authorId === currentUserId);
-  const canEdit = (isOwner || canManage) && Boolean(onEdit);
+  const canEdit = isOwner && Boolean(onEdit);
   const canDelete = (isOwner || canManage) && Boolean(onDelete);
   const hasMenu = Boolean(onViewProfile || onOpen || canEdit || canDelete);
 

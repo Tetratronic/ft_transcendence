@@ -54,18 +54,6 @@ export type CreateUserInput = {
   emailVerified?: boolean;
 };
 
-export type UpdateUserInput = {
-  username?: string;
-  email?: string;
-  emailVerified?: boolean;
-  name?: string;
-  lastName?: string;
-  headline?: string;
-  country?: string;
-  bio?: string;
-  password?: string;
-};
-
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
@@ -121,10 +109,6 @@ export function createAdminUser(input: CreateUserInput) {
   return request<AdminUser>("/admin/users", json("POST", input));
 }
 
-export function updateAdminUser(id: string, input: UpdateUserInput) {
-  return request<AdminUser>(`/admin/users/${encodeURIComponent(id)}`, json("PATCH", input));
-}
-
 export function deleteAdminUser(id: string) {
   return request<{ id: string; username: string }>(
     `/admin/users/${encodeURIComponent(id)}`,
@@ -143,12 +127,5 @@ export function setAdminUserBan(id: string, banned: boolean, reason?: string) {
   return request<AdminUser>(
     `/admin/users/${encodeURIComponent(id)}/ban`,
     json("PATCH", { banned, ...(reason?.trim() && { reason: reason.trim() }) }),
-  );
-}
-
-export function revokeAdminUserSessions(id: string) {
-  return request<{ revoked: number }>(
-    `/admin/users/${encodeURIComponent(id)}/sessions/revoke`,
-    { method: "POST" },
   );
 }

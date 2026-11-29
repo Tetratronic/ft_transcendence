@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { AdminPageHeader, AdminSectionHeader } from "../admin-headers";
 import { CreateUserDialog } from "./create-user-dialog";
-import { ManageUserDialog } from "./manage-user-dialog";
 import { MemberFilters, type MemberFilterValues } from "./member-filters";
 import { MembersTable } from "./members-table";
 
@@ -34,7 +33,6 @@ export function UsersPage({ actor }: { actor: AdminSession }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [manageId, setManageId] = useState<string | null>(null);
 
   useEffect(() => {
     if (query.trim() === filters.search) return;
@@ -147,7 +145,6 @@ export function UsersPage({ actor }: { actor: AdminSession }) {
           members={members}
           loading={loading}
           error={error}
-          onManage={setManageId}
           onRetry={reload}
           onReset={() => {
             setQuery("");
@@ -176,17 +173,6 @@ export function UsersPage({ actor }: { actor: AdminSession }) {
           }}
         />
       )}
-
-      <ManageUserDialog
-        userId={manageId}
-        open={manageId !== null}
-        onOpenChange={(open) => {
-          if (!open) setManageId(null);
-        }}
-        actor={actor}
-        matrix={matrix}
-        onChanged={reload}
-      />
     </div>
   );
 }

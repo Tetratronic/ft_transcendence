@@ -101,6 +101,7 @@ export function ConversationList({
                 type="button"
                 disabled={isSending}
                 onClick={() => onSelect(conversation)}
+                aria-current={selectedId === conversation.conversationId ? "true" : undefined}
                 className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-current:bg-muted"
               >
                 <Avatar className="size-11">

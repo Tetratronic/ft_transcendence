@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { twoFactorCodeField } from "../lib/auth-form-schema.ts";
+import { twoFactorCodeField } from "../lib/auth-form-schema";
 
 test("sign-in and disable accept authenticator codes and saved recovery code formats", () => {
   for (const code of ["123456", "123 456", "ABcd-1234-EF56-7890", "abcd 1234 ef56 7890", "ABCD1234EF567890"]) {

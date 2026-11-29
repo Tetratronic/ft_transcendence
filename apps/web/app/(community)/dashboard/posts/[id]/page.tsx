@@ -127,6 +127,7 @@ export default function PostDetailPage() {
     ? {
         id: currentUser.id,
         username: currentUser.username,
+        role: currentUser.role,
         avatarUrl: currentUser.profile?.imageUrl
           ? `${API_URL}/avatar/${encodeURIComponent(currentUser.profile.imageUrl)}`
           : undefined,

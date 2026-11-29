@@ -22,9 +22,9 @@ export type PostCardProps = {
   commentCount: number;
   liked: boolean;
   clampContent?: boolean;
-  /** Personal posts: current viewer owns this post. Used when `canManage` is not passed. */
+  /** The current viewer is the post's author (may edit and delete their own post). */
   isOwner?: boolean;
-  /** Viewer may edit/delete this post (e.g. team OWNER/ADMIN). Overrides `isOwner`. */
+  /** The current viewer may moderate this post (delete, but not edit). */
   canManage?: boolean;
   onLike?: () => void;
   onComment?: () => void;
@@ -33,9 +33,9 @@ export type PostCardProps = {
   onOpen?: () => void;
   /** Opens the author's profile. Also powers the "View profile" menu item. */
   onViewProfile?: () => void;
-  /** Only rendered when `canManage` is true. */
+  /** Only rendered for the post's author. */
   onEdit?: () => void;
-  /** Only rendered when `canManage` is true. */
+  /** Rendered for the author or a moderator. */
   onDelete?: () => void;
 };
 
@@ -137,9 +137,9 @@ export function PostCard({
   const displayInitials = getShortInitials(team?.name ?? username);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const canManage = canManageProp ?? isOwner;
-  const canEdit = canManage && Boolean(onEdit);
-  const canDelete = canManage && Boolean(onDelete);
+  const canManage = canManageProp ?? false;
+  const canEdit = isOwner && Boolean(onEdit);
+  const canDelete = (isOwner || canManage) && Boolean(onDelete);
 
   const hasMenu = Boolean(onViewProfile || onOpen || canEdit || canDelete);
 
