@@ -68,14 +68,12 @@ describe('AuthController two-factor authentication flow', () => {
           id: 'u1',
           username: 'alice',
           twoFactorEnabled: true,
-          bannedAt: null,
         },
       } as unknown as Request & {
         user: {
           id: string;
           username: string;
           twoFactorEnabled?: boolean;
-          bannedAt?: Date | null;
         };
       },
       res,

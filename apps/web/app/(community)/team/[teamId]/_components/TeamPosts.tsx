@@ -19,7 +19,6 @@ import { PostCard } from "@/components/ui/teamPostCard";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { getAvatarUrl, getFullName } from "@/lib/display-helpers";
-import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getPost, relativeTime, type Post } from "@/lib/posts-api";
 import { teamApi } from "../../_lib/team-api";
 import type { TeamPostsPage, ViewerRole } from "../../_lib/types";
@@ -43,9 +42,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ postId: string; authorId: string } | null>(
-    null,
-  );
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   // Reset to page 1 automatically whenever teamId changes.
@@ -59,8 +56,9 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   const requestKey = `${teamId}:${page}:${reloadKey}`;
   const reload = () => setReloadKey((count) => count + 1);
 
-  // Team admins/owners and global moderators can edit or delete team posts.
-  const canManage = viewerRole === "admin" || canModerateContent(user?.role);
+  const canModerate = user?.role === "ADMIN" || user?.role === "MODERATOR";
+  const canEdit = viewerRole === "admin";
+  const canManage = canEdit || canModerate;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,9 +91,9 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   const data = result?.data ?? null;
   const error = actionError ?? (result?.key === requestKey ? result.error : null);
 
-  function handleDelete(postId: string, authorId: string) {
+  function handleDelete(postId: string) {
     if (!canManage) return;
-    setPendingDelete({ postId, authorId });
+    setPendingDelete(postId);
   }
 
   async function confirmDelete() {
@@ -103,7 +101,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
     setDeleting(true);
     setActionError(null);
     try {
-      await deletePost(pendingDelete.postId);
+      await deletePost(pendingDelete);
       setPendingDelete(null);
       reload();
     } catch (err) {
@@ -115,7 +113,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   }
 
   async function handleEdit(postId: string) {
-    if (!canManage) return;
+    if (!canEdit) return;
     setActionError(null);
     try {
       setEditingPost(await getPost(postId));
@@ -163,8 +161,8 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
               clampContent
               canManage={canManage}
               onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
-              onEdit={canManage ? () => void handleEdit(post.id) : undefined}
-              onDelete={canManage ? () => handleDelete(post.id, post.author.id) : undefined}
+              onEdit={canEdit ? () => void handleEdit(post.id) : undefined}
+              onDelete={canManage ? () => handleDelete(post.id) : undefined}
               onLike={() => router.push(`/dashboard/posts/${post.id}`)}
               onComment={() => router.push(`/dashboard/posts/${post.id}#comments`)}
               onViewProfile={
@@ -218,9 +216,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete post?</AlertDialogTitle>
             <AlertDialogDescription>
-              {pendingDelete?.authorId === user?.id
-                ? "Delete this post? This cannot be undone."
-                : "You are deleting another member's post as a moderator. This cannot be undone."}
+              Delete this post? This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

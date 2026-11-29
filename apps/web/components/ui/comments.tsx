@@ -13,9 +13,9 @@ import {
   type CreatedComment,
 } from "@/lib/posts-api";
 import { cn } from "@/lib/utils";
-import { canModerateContent, type GlobalRole } from "@/lib/moderation-permissions";
 import { ConfirmAction } from "@/components/moderation/confirm-action";
 import { linkify } from "@/lib/linkify";
+import type { GlobalRole } from "@/lib/auth";
 
 export type CommentUser = {
   id: string;
@@ -161,7 +161,7 @@ export function CommentSkeleton({ className }: { className?: string }) {
 type CommentCardProps = {
   comment: Comment;
   currentUserId?: string;
-  currentUserRole?: GlobalRole;
+  canModerate?: boolean;
   deleting?: boolean;
   onDelete: (commentId: string) => void;
   className?: string;
@@ -170,7 +170,7 @@ type CommentCardProps = {
 export function CommentCard({
   comment,
   currentUserId,
-  currentUserRole,
+  canModerate = false,
   deleting,
   onDelete,
   className,
@@ -202,7 +202,7 @@ export function CommentCard({
             {relativeTime(comment.createdAt)}
           </span>
 
-          {(isOwn || canModerateContent(currentUserRole)) && (
+          {(isOwn || canModerate) && (
             <button
               type="button"
               onClick={() => onDelete(comment.id)}
@@ -383,7 +383,7 @@ export function Comments({
               key={comment.id}
               comment={comment}
               currentUserId={currentUser?.id}
-              currentUserRole={currentUser?.role}
+              canModerate={currentUser?.role === "ADMIN" || currentUser?.role === "MODERATOR"}
               deleting={deletingId === comment.id}
               onDelete={setConfirmDeleteId}
             />

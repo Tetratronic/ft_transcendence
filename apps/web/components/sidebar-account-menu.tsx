@@ -9,7 +9,6 @@ import { useRealtime } from "@/components/realtime-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { API_URL } from "@/lib/api";
 import { logoutSession } from "@/lib/api-client";
-import { canAccessAdmin } from "@/lib/moderation-permissions";
 import { withMutationToast } from "@/lib/mutation-notifications";
 import { cn } from "@/lib/utils";
 
@@ -115,14 +114,14 @@ export function SidebarAccountMenu({
               <Settings aria-hidden="true" className="size-4" />
               Settings
             </Menu.Item>
-            {canAccessAdmin(user?.role) ? (
+            {user?.role === "ADMIN" || user?.role === "MODERATOR" ? (
               <Menu.Item
-                render={<Link href="/admin" prefetch={false} />}
+                render={<Link href="/dashboard/admin/users" prefetch={false} />}
                 onClick={onNavigate}
                 className={cn(MENU_ITEM_CLASS, "mt-1")}
               >
                 <ShieldCheck aria-hidden="true" className="size-4" />
-                Administration
+                User management
               </Menu.Item>
             ) : null}
             <Menu.Item

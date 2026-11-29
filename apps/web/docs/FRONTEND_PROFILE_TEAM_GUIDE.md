@@ -116,7 +116,6 @@ apps/web/
 │   ├── api.ts                      # API_URL & SERVER_API_URL from env vars
 │   ├── api-client.ts               # apiFetch() (cookies + auto 401 refresh) & extractApiMessage()
 │   ├── display-helpers.ts          # Shared avatar URLs, flag URLs, names, initials, safe links, dates
-│   ├── moderation-permissions.ts   # Global role checks (canManageTeams, canDeleteTeams, canModerateContent)
 │   ├── mutation-notifications.ts   # withMutationToast() wrapper around Sonner
 │   └── posts-api.ts                # Post CRUD, likes, categories, relativeTime()
 ├── hooks/
@@ -209,7 +208,7 @@ Centralizes small pure formatting functions so no component hardcodes URLs or re
 - **`useApiResource<T>(path)`**: A ready-made GET hook that handles loading state, error state, `AbortController` cleanup, stale-response protection, and a `reload()` function. Pass `null` as `path` to pause fetching until ready.
 
 ### `apps/web/hooks/use-current-user.ts`
-- **`useCurrentUser()`**: Reads the currently logged-in user (`{ id, username, role, profile }`) directly from `RealtimeProvider` (which was hydrated on the server by `app/(community)/layout.tsx`), avoiding extra `/auth/me` requests on every page.
+- **`useCurrentUser()`**: Reads the currently logged-in user (`{ id, username, profile }`) directly from `RealtimeProvider` (which was hydrated on the server by `app/(community)/layout.tsx`), avoiding extra `/auth/me` requests on every page.
 
 ---
 
@@ -277,7 +276,7 @@ Account deletion card on `/profile/settings`:
 ### `components/profile-posts.tsx` (Related Shared Component)
 Displays all posts written by a user on `/profile` and `/profile/[username]`:
 - Loads posts via `getPostsByAuthor(authorId, signal)`.
-- Supports optimistic liking/unliking (`likePost` / `unlikePost`), sharing (copies post link to clipboard), and—when `canManage` is true or the viewer is a moderator—editing (`<CreatePost>`) and deleting (`deletePost`).
+- Supports optimistic liking/unliking (`likePost` / `unlikePost`), sharing (copies post link to clipboard), and editing (`<CreatePost>`) and deleting (`deletePost`) for the post's author.
 
 ---
 
@@ -337,7 +336,7 @@ Shows all pending team invitations received by the logged-in user:
   - `<TeamActions>` (Settings for managers, Leave for members, Join Request for visitors)
   - `<Tabs>`: `Posts` form (members/admins), `Members` (everyone), `Requests` & `Invitations` (admins when the team is open)
   - `<TeamInfo>` (everyone)
-  - `<TeamPosts>` (members, admins, and moderators)
+  - `<TeamPosts>` (team members and admins)
 
 ### `team/[teamId]/_components/`
 - **`team-header.tsx`**: Displays team avatar, name, tagline, country flag, and specialization badges.
@@ -347,7 +346,7 @@ Shows all pending team invitations received by the logged-in user:
 - **`post-form.tsx`**: Loads categories to locate the `"team"` category ID, then lets members/admins publish posts to the team via `createPost` from `@/lib/posts-api`.
 - **`join-requests.tsx`**: Admin tab listing pending join requests with Accept/Reject buttons (`teamApi.answerJoinRequest`).
 - **`invite-request.tsx`**: Admin tab listing pending outgoing invitations with a Cancel button (`teamApi.cancelInvitation`).
-- **`TeamPosts.tsx`**: Paginated list of team posts (`teamApi.getTeamPosts`) rendered with `components/ui/teamPostCard.tsx`, supporting edit (`<CreatePost>`) and delete confirmation (`AlertDialog`) for team admins and global moderators.
+- **`TeamPosts.tsx`**: Paginated list of team posts (`teamApi.getTeamPosts`) rendered with `components/ui/teamPostCard.tsx`, supporting edit (`<CreatePost>`) and delete confirmation (`AlertDialog`) for team owners and admins.
 
 ### `team/[teamId]/settings/` (`/team/[teamId]/settings`)
 - **`_lib/useTeamSettings.ts`**: Loads the team and member list in parallel (`Promise.all`) and combines them with `useCurrentUser()` to determine `myRole`.
@@ -355,7 +354,7 @@ Shows all pending team invitations received by the logged-in user:
   - `<TeamForm>` (edit team details + upload/delete team photo)
   - `<InviteUsers>` & `<MembersList>` (team owners & admins)
   - `<MemberStatus>` (team owner only)
-  - `<DangerZone>` (team owner or global admin)
+  - `<DangerZone>` (team owner only)
   - `<LeaveTeam>` (team admin who is not the owner)
 - **`_components/InviteUsers.tsx`**: Debounced user search (`teamApi.searchUsers`), filtering out current members and tracking who was already invited.
 - **`_components/MembersList.tsx`**: Lists members with a role-gated Remove button (owners can remove anyone except themselves; admins can remove plain `USER` members).

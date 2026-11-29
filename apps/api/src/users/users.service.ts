@@ -7,8 +7,6 @@ const safeUserSelect = {
   email: true,
   username: true,
   role: true,
-  bannedAt: true,
-  banReason: true,
   twoFactorEnabled: true,
   createdAt: true,
   profile: { select: { id: true, name: true, lastName: true, imageUrl: true } },

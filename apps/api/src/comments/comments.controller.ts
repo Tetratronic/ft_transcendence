@@ -41,6 +41,6 @@ export class CommentsController {
         @Param('postId') postId: string,
         @Param('commentId') commentId: string,
     ) {
-        return this.commentsService.remove(req.user.sub, postId, commentId, req.user.role);
+        return this.commentsService.remove(req.user.sub, postId, commentId);
     }
 }
