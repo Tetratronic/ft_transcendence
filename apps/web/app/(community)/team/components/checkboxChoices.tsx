@@ -105,23 +105,25 @@ export default function SpecializationMultiSelect({
       <Label htmlFor={id}>{label}</Label>
 
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="w-full justify-between font-normal"
-          >
-            <span className={cn(value.length === 0 && "text-muted-foreground")}>
-              {value.length === 0 ? "Select specializations..." : `${value.length} selected`}
-            </span>
-            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
+      <PopoverTrigger
+      render={
+        <Button
+          id={id}
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="w-full justify-between font-normal"
+        />
+      }
+    >
+      <span className={cn(value.length === 0 && "text-muted-foreground")}>
+        {value.length === 0 ? "Select specializations..." : `${value.length} selected`}
+      </span>
+      <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+    </PopoverTrigger>
 
-        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
           <Command>
             <CommandInput placeholder="Search specializations..." />
             <CommandList className="max-h-72">

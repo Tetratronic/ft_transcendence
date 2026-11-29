@@ -56,3 +56,7 @@ export async function redirectIfAuthenticated(): Promise<void> {
   const user = await getServerSessionUser();
   if (user) redirect("/dashboard");
 }
+
+export async function hasSessionCookie(): Promise<boolean> {
+  return (await cookies()).get("has_session")?.value === "1";
+}

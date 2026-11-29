@@ -3,16 +3,25 @@ import { LikesService } from '../likes/likes.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { SocketGateway } from '../websocket/websocket.gateway';
 
+const select = { recipientId: true };
 const notice = {
   actorId: 'alice',
   recipientId: 'bob',
   text: 'sent you a friend request.',
   href: '/friends',
 };
+const broadcast = {
+  actorId: 'alice',
+  recipientId: ['bob', 'alice', 'carol', 'bob'],
+  text: 'published a post.',
+  href: '/posts/1',
+};
 
 function setup(commit = true) {
   const notification = {
-    createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    createManyAndReturn: jest.fn(({ data }: { data: Array<{ recipientId: string }> }) =>
+      Promise.resolve(data.map(({ recipientId }) => ({ recipientId }))),
+    ),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
   const like = {
@@ -40,47 +49,74 @@ function setup(commit = true) {
 
 it('saves the notification with the mutation and signals only the recipient after commit', async () => {
   const { service, notification, sockets } = setup();
-  notification.createMany.mockImplementation(() => {
+  notification.createManyAndReturn.mockImplementationOnce(() => {
     expect(sockets.notifyUser).not.toHaveBeenCalled();
-    return Promise.resolve({ count: 1 });
+    return Promise.resolve([{ recipientId: 'bob' }]);
   });
-  await expect(
-    service.withNotification(async () => ({ result: 'ok', notice })),
-  ).resolves.toBe('ok');
-  expect(notification.createMany).toHaveBeenCalledWith({ data: notice, skipDuplicates: true });
+  await expect(service.withNotification(async () => ({ result: 'ok', notice }))).resolves.toBe('ok');
+  expect(notification.createManyAndReturn).toHaveBeenCalledWith({
+    data: [notice],
+    skipDuplicates: true,
+    select,
+  });
   expect(sockets.notifyUser.mock.calls).toEqual([['bob', '/friends']]);
+});
+
+it('broadcasts deduplicated non-actor recipients in one insert and signals inserted rows after commit', async () => {
+  const { service, notification, sockets } = setup();
+  notification.createManyAndReturn.mockImplementationOnce(({ data }) => {
+    expect(sockets.notifyUser).not.toHaveBeenCalled();
+    return Promise.resolve(data.map(({ recipientId }) => ({ recipientId })));
+  });
+  await expect(service.withNotification(async () => ({ result: 'ok', notice: broadcast }))).resolves.toBe('ok');
+  expect(notification.createManyAndReturn.mock.calls).toEqual([
+    [{
+      data: [
+        { actorId: 'alice', recipientId: 'bob', text: 'published a post.', href: '/posts/1' },
+        { actorId: 'alice', recipientId: 'carol', text: 'published a post.', href: '/posts/1' },
+      ],
+      skipDuplicates: true,
+      select,
+    }],
+  ]);
+  expect(sockets.notifyUser.mock.calls).toEqual([['bob', '/posts/1'], ['carol', '/posts/1']]);
+
+  sockets.notifyUser.mockClear();
+  notification.createManyAndReturn.mockResolvedValueOnce([{ recipientId: 'carol' }]);
+  await service.withNotification(async () => ({ result: 'ok', notice: broadcast }));
+  expect(sockets.notifyUser.mock.calls).toEqual([['carol', '/posts/1']]);
 });
 
 it('uses the same notification key after an unlike and only signals on the first insertion', async () => {
   const { service, prisma, notification, sockets } = setup();
   const likes = new LikesService(prisma, service);
-  notification.createMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+  notification.createManyAndReturn.mockResolvedValueOnce([{ recipientId: 'bob' }]).mockResolvedValueOnce([]);
 
   await likes.like('alice', 'post-1');
   await likes.unlike('alice', 'post-1');
   await expect(likes.like('alice', 'post-1')).resolves.toEqual({ liked: true, likeCount: 1 });
 
   const insert = {
-    data: expect.objectContaining({ recipientId: 'bob', actorId: 'alice', likedPostId: 'post-1' }),
+    data: [expect.objectContaining({ recipientId: 'bob', actorId: 'alice', likedPostId: 'post-1' })],
     skipDuplicates: true,
+    select,
   };
-  expect(notification.createMany.mock.calls).toEqual([[insert], [insert]]);
+  expect(notification.createManyAndReturn.mock.calls).toEqual([[insert], [insert]]);
   expect(sockets.notifyUser.mock.calls).toEqual([['bob', '/dashboard/posts/post-1']]);
 });
 
-it('does not deliver rolled-back actions or self notifications', async () => {
-  const failed = setup(false);
-  await expect(
-    failed.service.withNotification(async () => ({ result: 1, notice })),
-  ).rejects.toThrow('rolled back');
-  expect(failed.sockets.notifyUser).not.toHaveBeenCalled();
-  const own = setup();
-  await own.service.withNotification(async () => ({
-    result: 1,
-    notice: { ...notice, recipientId: 'alice' },
-  }));
-  expect(own.notification.createMany).not.toHaveBeenCalled();
-  expect(own.sockets.notifyUser).not.toHaveBeenCalled();
+it('does not deliver rolled-back actions or empty and self notifications', async () => {
+  for (const item of [notice, broadcast]) {
+    const failed = setup(false);
+    await expect(failed.service.withNotification(async () => ({ result: 1, notice: item }))).rejects.toThrow('rolled back');
+    expect(failed.sockets.notifyUser).not.toHaveBeenCalled();
+  }
+  for (const candidate of [undefined, { ...notice, recipientId: 'alice' }, { ...notice, recipientId: ['alice'] }, { ...notice, recipientId: [] }]) {
+    const skipped = setup();
+    await skipped.service.withNotification(async () => ({ result: 1, notice: candidate }));
+    expect(skipped.notification.createManyAndReturn).not.toHaveBeenCalled();
+    expect(skipped.sockets.notifyUser).not.toHaveBeenCalled();
+  }
 });
 
 it('limits read updates to the signed-in recipient', async () => {

@@ -8,10 +8,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { authenticator } from 'otplib';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuthService } from './auth.service';
 
 const ISSUER = 'Ring Zero';
 const STEP_MS = 30_000;
@@ -32,6 +33,7 @@ const USER_SELECT = {
   passwordHash: true,
   twoFactorEnabled: true,
   twoFactorSecret: true,
+  twoFactorRecoveryCodeHashes: true,
   twoFactorLastUsedStep: true,
   twoFactorAttemptCount: true,
   twoFactorAttemptStart: true,
@@ -46,7 +48,7 @@ type Outcome<T> = { ok: true; data: T } | { ok: false; error: HttpException };
 export class TwoFactorService {
   private readonly key: Buffer;
 
-  constructor(private readonly prisma: PrismaService, config: ConfigService) {
+  constructor(private readonly prisma: PrismaService, config: ConfigService, private readonly auth: AuthService) {
     const raw = config.getOrThrow<string>('TWO_FACTOR_ENCRYPTION_KEY').trim();
     this.key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
     if (this.key.length !== 32) {
@@ -77,34 +79,56 @@ export class TwoFactorService {
     return { manualKey, qr };
   }
 
-  enable(userId: string, code: string): Promise<void> {
-    return this.withLockedUser(userId, async (tx, user, now) => {
-      if (user.twoFactorEnabled) return fail(new BadRequestException('Two-factor authentication is already enabled.'));
-      if (!user.twoFactorSecret) return fail(new BadRequestException('Start two-factor authentication setup before enabling it.'));
-      const step = await this.consumeTotp(tx, user, code, now, new BadRequestException('Invalid authenticator code.'));
-      if (!step.ok) return step;
+  enable(userId: string, code: string) {
+    return this.issueRecoveryCodes(userId, code, 'enable');
+  }
 
+  regenerateRecoveryCodes(userId: string, code: string) {
+    return this.issueRecoveryCodes(userId, code, 'regenerate');
+  }
+
+  private issueRecoveryCodes(userId: string, code: string, action: 'enable' | 'regenerate') {
+    return this.withLockedUser(userId, async (tx, user, now) => {
+      if (action === 'enable' && user.twoFactorEnabled) {
+        return fail(new BadRequestException('Two-factor authentication is already enabled.'));
+      }
+      if (action === 'regenerate' && !user.twoFactorEnabled) {
+        return fail(new BadRequestException('Two-factor authentication is not enabled.'));
+      }
+      if (!user.twoFactorSecret) return fail(new BadRequestException('Start two-factor authentication setup before enabling it.'));
+      const proof = await this.checkCode(tx, user, code, now, 'totp', new BadRequestException('Invalid authenticator code.'));
+      if (!proof.ok) return proof;
+
+      const recoveryCodes = Array.from({ length: 8 }, () =>
+        randomBytes(8).toString('hex').match(/.{4}/g)!.join('-'),
+      );
       await tx.user.update({
         where: { id: userId },
-        data: { twoFactorEnabled: true, twoFactorLastUsedStep: step.data, ...RESET_LIMITS },
+        data: {
+          ...proof.data,
+          twoFactorEnabled: true,
+          twoFactorRecoveryCodeHashes: recoveryCodes.map((value) => this.recoveryCodeHash(value)),
+          ...RESET_LIMITS,
+        },
       });
-      return ok(undefined);
+      return ok({ recoveryCodes });
     });
   }
 
-  verify(userId: string, code: string): Promise<string> {
+  verify(userId: string, code: string) {
     return this.withLockedUser(userId, async (tx, user, now) => {
       if (!user.twoFactorEnabled || !user.twoFactorSecret) {
         return fail(new UnauthorizedException('Two-factor authentication is not enabled.'));
       }
-      const step = await this.consumeTotp(tx, user, code, now, new UnauthorizedException('Invalid authenticator code.'));
-      if (!step.ok) return step;
+      const proof = await this.checkCode(tx, user, code, now, 'either', new UnauthorizedException('Invalid authenticator or recovery code.'));
+      if (!proof.ok) return proof;
 
+      const session = await this.auth.createSession(userId, user.username, tx);
       await tx.user.update({
         where: { id: userId },
-        data: { twoFactorLastUsedStep: step.data, ...RESET_LIMITS },
+        data: { ...proof.data, ...RESET_LIMITS },
       });
-      return ok(user.username);
+      return ok(session);
     });
   }
 
@@ -119,28 +143,50 @@ export class TwoFactorService {
       if (user.passwordHash && (!password || !(await bcrypt.compare(password, user.passwordHash)))) {
         return failAfterRecord(tx, user, now, new UnauthorizedException('Invalid password.'));
       }
-      const step = await this.consumeTotp(tx, user, code, now, new BadRequestException('Invalid authenticator code.'));
-      if (!step.ok) return step;
+      const proof = await this.checkCode(tx, user, code, now, 'either', new BadRequestException('Invalid authenticator or recovery code.'));
+      if (!proof.ok) return proof;
 
       await tx.user.update({
         where: { id: userId },
-        data: { twoFactorEnabled: false, twoFactorSecret: null, twoFactorLastUsedStep: null, ...RESET_LIMITS },
+        data: {
+          twoFactorEnabled: false,
+          twoFactorSecret: null,
+          twoFactorLastUsedStep: null,
+          twoFactorRecoveryCodeHashes: [],
+          ...RESET_LIMITS,
+        },
       });
       return ok(undefined);
     });
   }
 
-  private async consumeTotp(
+  private recoveryCodeHash(code: string): string {
+    return createHmac('sha256', this.key).update(code.replace(/[\s-]/g, '').toLowerCase()).digest('hex');
+  }
+
+  private async checkCode(
     tx: Prisma.TransactionClient,
     user: TwoFactorUser,
     code: string,
     now: number,
+    accepts: 'totp' | 'either',
     invalidError: HttpException,
-  ): Promise<Outcome<number>> {
+  ): Promise<Outcome<{ twoFactorLastUsedStep: number } | { twoFactorRecoveryCodeHashes: string[] }>> {
     const limitErr = checkThrottle(user, now);
     if (limitErr) return fail(limitErr);
     const step = matchTotpStep(decrypt(this.key, user.twoFactorSecret!), code, user.twoFactorLastUsedStep, now);
-    return step === null ? failAfterRecord(tx, user, now, invalidError) : ok(step);
+    if (step !== null) return ok({ twoFactorLastUsedStep: step });
+    if (accepts === 'either') {
+      const hashBuf = Buffer.from(this.recoveryCodeHash(code), 'hex');
+      const remaining = user.twoFactorRecoveryCodeHashes.filter((stored) => {
+        const storedBuf = Buffer.from(stored, 'hex');
+        return storedBuf.length !== hashBuf.length || !timingSafeEqual(storedBuf, hashBuf);
+      });
+      if (remaining.length < user.twoFactorRecoveryCodeHashes.length) {
+        return ok({ twoFactorRecoveryCodeHashes: remaining });
+      }
+    }
+    return failAfterRecord(tx, user, now, invalidError);
   }
 
   // Return Outcome instead of throwing inside $transaction so lockout updates commit.

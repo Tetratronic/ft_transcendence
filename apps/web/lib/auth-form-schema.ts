@@ -2,6 +2,14 @@ import * as z from "zod";
 
 export type AuthMode = "login" | "register";
 
+export const twoFactorCodeField = z
+  .string()
+  .transform((value) => value.replace(/\s/g, ""))
+  .pipe(z.string().regex(
+    /^(?:\d{6}|(?:[a-f\d]-*){15}[a-f\d])$/i,
+    "Enter a 6-digit authenticator code or a 16-character recovery code.",
+  ));
+
 const emailField = z
   .string()
   .trim()

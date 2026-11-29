@@ -21,18 +21,21 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import { DisableTwoFactorDto, TwoFactorCodeDto } from './dto/two-factor.dto';
+import { DisableTwoFactorDto, TwoFactorChallengeDto, TwoFactorCodeDto } from './dto/two-factor.dto';
 import { GitHubCallbackGuard, GitHubLoginGuard } from './github-auth.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import type { AccessTokenPayload } from './jwt.strategy';
+import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard';
 import { TwoFactorService } from './two-factor.service';
 
 const CHALLENGE_COOKIE = 'two_factor_challenge';
+const SESSION_HINT_COOKIE = 'has_session';
 const ACCESS_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 type AuthedRequest = Request & { user: AccessTokenPayload };
+type OptionalAuthedRequest = Request & { user?: AccessTokenPayload | null };
 type GitHubRequest = Request & {
   user: { id: string; username: string; twoFactorEnabled?: boolean };
 };
@@ -72,7 +75,7 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @Post('2fa/verify')
   async verifyTwoFactor(
-    @Body() dto: TwoFactorCodeDto,
+    @Body() dto: TwoFactorChallengeDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
@@ -84,8 +87,7 @@ export class AuthController {
       throw error;
     }
 
-    const username = await this.twoFactorService.verify(challenge.userId, dto.code);
-    const session = await this.authService.createSession(challenge.userId, username);
+    const session = await this.twoFactorService.verify(challenge.userId, dto.code);
     this.clearChallengeCookie(response);
     this.setSessionCookies(response, session);
     return { message: 'Login successful' };
@@ -112,8 +114,17 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @Post('2fa/enable')
   async enableTwoFactor(@Req() request: AuthedRequest, @Body() dto: TwoFactorCodeDto) {
-    await this.twoFactorService.enable(request.user.sub, dto.code);
-    return { message: 'Two-factor authentication enabled.' };
+    const { recoveryCodes } = await this.twoFactorService.enable(request.user.sub, dto.code);
+    return { message: 'Two-factor authentication enabled.', recoveryCodes };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('2fa/recovery-codes')
+  regenerateRecoveryCodes(@Req() request: AuthedRequest, @Body() dto: TwoFactorCodeDto) {
+    return this.twoFactorService.regenerateRecoveryCodes(request.user.sub, dto.code);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -153,11 +164,43 @@ export class AuthController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
   @Post('refresh')
   async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const session = await this.authService.refresh(request.cookies?.refresh_token);
     this.setSessionCookies(response, session);
     return { message: 'Session refreshed' };
+  }
+
+  @UseGuards(OptionalJwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Post('session')
+  async session(
+    @Req() request: OptionalAuthedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    if (request.user) {
+      return { authenticated: true };
+    }
+
+    const refreshToken = request.cookies?.refresh_token;
+    if (!refreshToken) {
+      if (request.cookies?.access_token || request.cookies?.[SESSION_HINT_COOKIE]) {
+        this.clearSessionCookies(response);
+      }
+      return { authenticated: false };
+    }
+
+    try {
+      const session = await this.authService.refresh(refreshToken);
+      this.setSessionCookies(response, session);
+      return { authenticated: true };
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) throw error;
+      this.clearSessionCookies(response);
+      return { authenticated: false };
+    }
   }
 
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -168,6 +211,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
   @Get('me')
   async me(@Req() request: AuthedRequest) {
     const user = await this.authService.getCurrentUser(request.user.sub);
@@ -230,11 +274,13 @@ export class AuthController {
   private setSessionCookies(response: Response, session: AuthSession) {
     response.cookie('access_token', session.accessToken, this.cookieOptions('/', ACCESS_TTL_MS));
     response.cookie('refresh_token', session.refreshToken, this.cookieOptions('/auth', REFRESH_TTL_MS));
+    response.cookie(SESSION_HINT_COOKIE, '1', this.cookieOptions('/', REFRESH_TTL_MS));
   }
 
   private clearSessionCookies(response: Response) {
     response.clearCookie('access_token', this.cookieOptions('/'));
     response.clearCookie('refresh_token', this.cookieOptions('/auth'));
+    response.clearCookie(SESSION_HINT_COOKIE, this.cookieOptions('/'));
   }
 
   private setChallengeCookie(response: Response, token: string) {

@@ -60,26 +60,28 @@ export default function CountrySelect({
       <Label htmlFor={id}>{label}</Label>
 
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="w-full justify-between font-normal"
-          >
-            {selectedCountry ? (
-              <span className="flex items-center gap-2">
-                <span>{codeToEmoji(selectedCountry.code)}</span>
-                <span>{selectedCountry.name}</span>
-              </span>
-            ) : (
-              <span className="text-muted-foreground">Select a country...</span>
-            )}
-            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
+       <PopoverTrigger
+      render={
+        <Button
+          id={id}
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="w-full justify-between font-normal"
+        />
+      }
+    >
+      {selectedCountry ? (
+        <span className="flex items-center gap-2">
+          <span>{codeToEmoji(selectedCountry.code)}</span>
+          <span>{selectedCountry.name}</span>
+        </span>
+      ) : (
+        <span className="text-muted-foreground">Select a country...</span>
+      )}
+      <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+    </PopoverTrigger>
 
         <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
           <Command>
