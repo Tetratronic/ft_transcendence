@@ -45,9 +45,9 @@ export function extractApiMessage(body: unknown, fallback: string): string {
 }
 
 /** Tabs share one cookie jar, so only one of them may rotate the refresh token at a time. */
-function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
+async function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
   if (typeof navigator === "undefined" || !navigator.locks) return task();
-  return navigator.locks.request(SESSION_LOCK, task);
+  return await navigator.locks.request(SESSION_LOCK, task);
 }
 
 function lastRefreshAt(): number {
