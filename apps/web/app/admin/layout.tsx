@@ -9,6 +9,7 @@ import { roleLabels } from "@/lib/admin-permissions";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { SessionKeepAlive } from "@/components/session-keep-alive";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export default async function AdminLayout({
 
   return (
     <div className="dark app-theme min-h-dvh bg-background text-foreground">
+      <SessionKeepAlive />
       <a
         href="#admin-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
