@@ -30,7 +30,6 @@ const USER_SELECT = {
   id: true,
   username: true,
   passwordHash: true,
-  bannedAt: true,
   twoFactorEnabled: true,
   twoFactorSecret: true,
   twoFactorLastUsedStep: true,
@@ -58,9 +57,9 @@ export class TwoFactorService {
   async getStatus(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { bannedAt: true, twoFactorEnabled: true, passwordHash: true },
+      select: { twoFactorEnabled: true, passwordHash: true },
     });
-    if (!user || user.bannedAt) throw new UnauthorizedException('This account is unavailable.');
+    if (!user) throw new UnauthorizedException();
     return { enabled: user.twoFactorEnabled, hasPassword: Boolean(user.passwordHash) };
   }
 
@@ -152,7 +151,7 @@ export class TwoFactorService {
     const outcome = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
       const user = await tx.user.findUnique({ where: { id: userId }, select: USER_SELECT });
-      if (!user || user.bannedAt) return fail(new UnauthorizedException('This account is unavailable.'));
+      if (!user) return fail(new UnauthorizedException());
       return fn(tx, user, Date.now());
     });
     if (!outcome.ok) throw outcome.error;

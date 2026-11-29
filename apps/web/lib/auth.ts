@@ -2,8 +2,9 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SERVER_API_URL } from "@/lib/api";
-import type { GlobalRole } from "@/lib/moderation-permissions";
 import type { AuthorProfile } from "@/lib/posts-api";
+
+export type GlobalRole = "USER" | "MODERATOR" | "ADMIN";
 
 export type SessionUser = {
   id: string;

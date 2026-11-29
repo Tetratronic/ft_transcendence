@@ -1,8 +1,8 @@
 import { NotificationsService } from '../notifications/notifications.service';
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
+import { GlobalRole } from '@prisma/client'
 import { CreateCommentDto } from './dto/create-comment.dto'
-import { GlobalRole } from '@prisma/client';
 
 type CommentWithAuthor = {
     id: string;
@@ -20,6 +20,14 @@ type CommentWithAuthor = {
 @Injectable()
 export class CommentsService {
     constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
+
+    private async canModerate(userId: string) {
+        const user = await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { role: true },
+        });
+        return user?.role === GlobalRole.ADMIN || user?.role === GlobalRole.MODERATOR;
+    }
 
     private async ensurePost(postId: string) {
         const post = await this.prisma.post.findUnique({
@@ -109,7 +117,7 @@ export class CommentsService {
         };
     }
 
-    async remove (userId: string, postId: string, commentId: string, role: GlobalRole = GlobalRole.USER) {
+    async remove (userId: string, postId: string, commentId: string) {
         const comment = await this.prisma.comment.findFirst({
             where: {
                 id: commentId,
@@ -122,8 +130,8 @@ export class CommentsService {
         });
         if (!comment)
             throw new NotFoundException('Comment not found');
-        if (comment.authorId !== userId && ![GlobalRole.MODERATOR, GlobalRole.ADMIN].some((allowed) => allowed === role))
-            throw new ForbiddenException('You can only delete your own comments');
+        if (comment.authorId !== userId && !(await this.canModerate(userId)))
+            throw new ForbiddenException('You cannot delete this comment');
         
         await this.prisma.comment.delete({
             where: {id: commentId},

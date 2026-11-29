@@ -183,7 +183,6 @@ export class AuthService {
     if (!user?.passwordHash || !(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (user.bannedAt) throw new UnauthorizedException('This account is unavailable.');
     if (!user.emailVerified) {
       throw new UnauthorizedException({
         statusCode: 401,
@@ -201,7 +200,6 @@ export class AuthService {
   }
 
   async createTwoFactorChallenge(userId: string, username: string): Promise<string> {
-    await this.assertNotBanned(userId);
     return this.jwtService.signAsync(
       { sub: userId, username, scope: '2fa' },
       { secret: this.accessSecret, expiresIn: '5m' },
@@ -252,7 +250,6 @@ export class AuthService {
         tokenHash: session.tokenHash,
         revokedAt: null,
         expiresAt: { gt: new Date() },
-        user: { bannedAt: null },
       },
       data: { revokedAt: new Date() },
     });
@@ -295,7 +292,6 @@ export class AuthService {
   }
 
   async createSession(userId: string, username: string): Promise<AuthSession> {
-    await this.assertNotBanned(userId);
     const sessionId = randomUUID();
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync({ sub: userId, username }, { secret: this.accessSecret, expiresIn: '15m' }),
@@ -349,11 +345,6 @@ export class AuthService {
 
   private get refreshSecret(): string {
     return this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
-  }
-
-  private async assertNotBanned(userId: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { bannedAt: true } });
-    if (!user || user.bannedAt) throw new UnauthorizedException('This account is unavailable.');
   }
 
   private async uniqueGitHubUsername(login: string, githubId: string): Promise<string> {

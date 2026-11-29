@@ -70,7 +70,7 @@ export class TeamController {
 	@UseGuards(JwtAuthGuard)
 	@Patch(':id')
 	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: AuthenticatedUser}) {
-		return await this.teamService.update(id, updateTeamDto, request.user.sub, request.user.role);
+		return await this.teamService.update(id, updateTeamDto, request.user.sub);
 	}
 	
 	@UseGuards(JwtAuthGuard)
@@ -86,7 +86,7 @@ export class TeamController {
 	@UseGuards(JwtAuthGuard)
 	@Delete(':id')
 	async remove(@Param('id') id: string, @Req() request: Request &{ user: AuthenticatedUser}) {
-		return await this.teamService.remove(id, request.user.sub, request.user.role);
+		return await this.teamService.remove(id, request.user.sub);
 	}
 	@UseGuards(JwtAuthGuard)
 	@Post(':id/leave')

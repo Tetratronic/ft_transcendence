@@ -12,7 +12,7 @@ import { linkify } from "@/lib/linkify";
 export type PostCardProps = {
   post: Post;
   currentUserId?: string | null;
-  canManage?: boolean;
+  canDelete?: boolean;
   clampContent?: boolean;
   onLike?: () => void;
   onComment?: () => void;
@@ -80,7 +80,7 @@ function MenuItem({ icon: Icon, label, onClick, danger }: {
   );
 }
 
-export function PostCard({ post, currentUserId, canManage = false, clampContent = true, onLike, onComment, onShare, onOpen, onViewProfile, onEdit, onDelete }: PostCardProps) {
+export function PostCard({ post, currentUserId, canDelete: canDeleteProp = false, clampContent = true, onLike, onComment, onShare, onOpen, onViewProfile, onEdit, onDelete }: PostCardProps) {
   const profile = post.author.profile;
   const avatar = post.team
     ? post.team.imageUrl
@@ -101,8 +101,8 @@ export function PostCard({ post, currentUserId, canManage = false, clampContent 
 
   const [menuOpen, setMenuOpen] = useState(false);
   const isOwner = Boolean(currentUserId && post.authorId === currentUserId);
-  const canEdit = (isOwner || canManage) && Boolean(onEdit);
-  const canDelete = (isOwner || canManage) && Boolean(onDelete);
+  const canEdit = isOwner && Boolean(onEdit);
+  const canDelete = (isOwner || canDeleteProp) && Boolean(onDelete);
   const hasMenu = Boolean(onViewProfile || onOpen || canEdit || canDelete);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {

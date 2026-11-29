@@ -7,7 +7,7 @@ import {
 import type { Response } from 'express';
 import { access, unlink } from 'fs/promises';
 import { join, basename, extname } from 'path';
-import { Role } from '@prisma/client';
+import { GlobalRole, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ALLOWED_AVATAR_EXTENSIONS } from './image-upload.decorator';
 
@@ -16,6 +16,14 @@ const UPLOAD_DIR = join(process.cwd(), '/uploads');
 @Injectable()
 export class AvatarService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async canManageAnyTeam(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    return user?.role === GlobalRole.ADMIN || user?.role === GlobalRole.MODERATOR;
+  }
 
   // returns true if the file existed and was deleted, false if it was missing
   private async removeFile(name: string): Promise<boolean> {
@@ -54,17 +62,19 @@ export class AvatarService {
       throw new NotFoundException('team not found');
     }
 
-    const actor = await this.prisma.teamMember.findFirst({
-      where: {
-        team_id: current.id,
-        User_id: actorId,
-        role: { in: [Role.OWNER, Role.ADMIN] },
-      },
-    });
+    if (!(await this.canManageAnyTeam(actorId))) {
+      const actor = await this.prisma.teamMember.findFirst({
+        where: {
+          team_id: current.id,
+          User_id: actorId,
+          role: { in: [Role.OWNER, Role.ADMIN] },
+        },
+      });
 
-    if (!actor) {
-      await this.removeFile(file.filename); // unauthorized, drop the upload
-      throw new ForbiddenException('Only team admins can do this');
+      if (!actor) {
+        await this.removeFile(file.filename); // unauthorized, drop the upload
+        throw new ForbiddenException('Only team admins can do this');
+      }
     }
 
     try {
@@ -168,14 +178,16 @@ export class AvatarService {
     });
     if (!current) throw new NotFoundException('Team not found');
 
-    const actor = await this.prisma.teamMember.findFirst({
-      where: {
-        team_id: current.id,
-        User_id: actorId,
-        role: { in: [Role.OWNER, Role.ADMIN] },
-      },
-    });
-    if (!actor) throw new ForbiddenException('Only team admins can do this');
+    if (!(await this.canManageAnyTeam(actorId))) {
+      const actor = await this.prisma.teamMember.findFirst({
+        where: {
+          team_id: current.id,
+          User_id: actorId,
+          role: { in: [Role.OWNER, Role.ADMIN] },
+        },
+      });
+      if (!actor) throw new ForbiddenException('Only team admins can do this');
+    }
 
     await this.prisma.teams.update({
       where: { id: current.id },

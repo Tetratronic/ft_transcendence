@@ -1,0 +1,4 @@
+CREATE TYPE "GlobalRole" AS ENUM ('USER', 'MODERATOR', 'ADMIN');
+
+ALTER TABLE "User"
+    ADD COLUMN "role" "GlobalRole" NOT NULL DEFAULT 'USER';
