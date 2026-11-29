@@ -9,7 +9,6 @@ import { UserResultCard } from "@/components/search/user-result-card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { canModerateContent } from "@/lib/moderation-permissions";
 import { deletePost, getCategories, likePost, unlikePost, type Category, type Post } from "@/lib/posts-api";
 import { searchPosts, searchTeams, searchUsers, type SearchPage, type SearchResponse,type SearchSort, type SearchSource, type TeamSearchResponse, type UserSearchResponse} from "@/lib/search-api";
 import TeamCard from "../team/components/TeamCard";
@@ -53,7 +52,7 @@ type AppliedSearch = {
 export default function SearchPage() {
   const router = useRouter();
   const { user: currentUser } = useCurrentUser();
-  const canManagePosts = canModerateContent(currentUser?.role);
+  const canManagePosts = currentUser?.role === "ADMIN" || currentUser?.role === "MODERATOR";
 
   const [tab, setTab] = useState<SearchTab>("posts");
   const [query, setQuery] = useState("");
@@ -233,10 +232,7 @@ export default function SearchPage() {
   }
 
   async function handleDelete(post: Post) {
-    const message = post.authorId === currentUser?.id
-      ? "Delete this post? This cannot be undone."
-      : "You are deleting another member's post as a moderator. This cannot be undone.";
-    if (!window.confirm(message)) return;
+    if (!window.confirm("Delete this post? This cannot be undone.")) return;
 
     setActionError(null);
 
@@ -277,8 +273,8 @@ export default function SearchPage() {
       : null;
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] w-full bg-post-bg text-post-text">
-      <div className="sticky top-16 z-20 border-b border-post-border bg-post-bg/95 md:bg-post-bg/85 px-4 py-3 md:backdrop-blur-sm">
+    <div className="min-h-[calc(100dvh-4rem)] w-full bg-gray-950 text-post-text">
+      <div className="sticky top-16 z-20 border-b border-post-border px-4 py-3 md:backdrop-blur-sm">
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-post-dim"
@@ -481,7 +477,7 @@ export default function SearchPage() {
                     key={post.id}
                     post={post}
                     currentUserId={currentUser?.id}
-                    canManage={canManagePosts}
+                    canDelete={canManagePosts}
                     onLike={() => void handleLike(post)}
                     onComment={() =>
                       router.push(`/dashboard/posts/${post.id}`)

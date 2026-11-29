@@ -12,7 +12,6 @@ function fixture() {
     id: 'alice',
     username: 'alice',
     passwordHash: 'present',
-    bannedAt: null,
     twoFactorEnabled: false,
     twoFactorSecret: null as string | null,
     twoFactorRecoveryCodeHashes: [] as string[],

@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { teamApi } from "../../../_lib/team-api";
 import type { Team } from "../../../_lib/types";
 
-/** Team owner or global admin only: permanently delete the team. */
 export default function DangerZone({ team }: { team: Team }) {
   const router = useRouter();
   const [confirmName, setConfirmName] = useState("");

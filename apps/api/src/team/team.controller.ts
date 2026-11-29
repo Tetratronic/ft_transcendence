@@ -11,11 +11,10 @@ import { AccessTokenPayload, AuthenticatedUser } from '../auth/jwt.strategy';
 
 
 @Controller('team')
-
+@UseGuards(JwtAuthGuard)
 export class TeamController {
 	constructor(private readonly teamService: TeamService) {}
 
-	@UseGuards(JwtAuthGuard)
 	@Post('create')
 	create(
 		@Body() createTeamDto: CreateTeamDto,
@@ -23,7 +22,6 @@ export class TeamController {
 	) {
 		return this.teamService.create(createTeamDto, request.user.sub);
 	}
-@UseGuards(JwtAuthGuard)
 	@Get('status')
 	async findTeam(@Query() query: TeamStatusQueryDto) {
 		return await this.teamService.findTeams(query.status);
@@ -34,14 +32,12 @@ export class TeamController {
 		return this.teamService.findAll();
 	}
 	
-	@UseGuards(JwtAuthGuard)
 	@Get('search')
 	async search(@Query('name') name: string) {
 		return await this.teamService.search(name);
 	}
 
 
-	@UseGuards(JwtAuthGuard)
 	@Patch(':teamId/:userId/owner')
 	async changeStatus(
 		@Param('teamId') teamId: string,
@@ -66,13 +62,11 @@ export class TeamController {
 	async findTeamMembers(@Param('id') id: string) {
 		return await this.teamService.findTeamMembers(id);
 	}	
-	@UseGuards(JwtAuthGuard)
 	@Patch(':id')
 	async update(@Param('id') id: string, @Body() updateTeamDto: UpdateTeamDto, @Req() request: Request &{ user: AuthenticatedUser}) {
-		return await this.teamService.update(id, updateTeamDto, request.user.sub, request.user.role);
+		return await this.teamService.update(id, updateTeamDto, request.user.sub);
 	}
 	
-	@UseGuards(JwtAuthGuard)
 	@Delete(':id/member/:userId')
 	async removeMember(
 		@Param('id') id: string,
@@ -82,12 +76,10 @@ export class TeamController {
 		return this.teamService.removeMember(userId, id, request.user.sub);
 	}
 	
-	@UseGuards(JwtAuthGuard)
 	@Delete(':id')
 	async remove(@Param('id') id: string, @Req() request: Request &{ user: AuthenticatedUser}) {
-		return await this.teamService.remove(id, request.user.sub, request.user.role);
+		return await this.teamService.remove(id, request.user.sub);
 	}
-	@UseGuards(JwtAuthGuard)
 	@Post(':id/leave')
 	async leaveTeam(
 		@Param('id') id: string,

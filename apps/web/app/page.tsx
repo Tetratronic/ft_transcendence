@@ -55,7 +55,7 @@ const FEATURES: Feature[] = [
     icon: ShieldCheck,
     title: "Secure by default",
     description:
-      "Email verification, GitHub OAuth, rotating httpOnly sessions and role-based access control.",
+      "Email verification, GitHub OAuth and rotating httpOnly sessions.",
     className: "md:col-span-2",
   },
 ];

@@ -1,7 +1,3 @@
-import type { GlobalRole } from "@/lib/moderation-permissions";
-
-export type { GlobalRole };
-
 export type TeamRole = "OWNER" | "ADMIN" | "USER";
 export type RequestStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELED";
 

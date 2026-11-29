@@ -80,6 +80,7 @@ jobs:
       - name: Validate Compose configuration and nginx startup script
         # Compose checks interpolation using placeholders, without starting services.
         env:
+          POSTGRES_PASSWORD: ci-postgres-placeholder
           GITHUB_CLIENT_ID: ci-placeholder
           GITHUB_CLIENT_SECRET: ci-placeholder
           JWT_ACCESS_SECRET: ci-access-placeholder

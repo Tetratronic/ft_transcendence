@@ -37,7 +37,7 @@ const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 type AuthedRequest = Request & { user: AccessTokenPayload };
 type OptionalAuthedRequest = Request & { user?: AccessTokenPayload | null };
 type GitHubRequest = Request & {
-  user: { id: string; username: string; twoFactorEnabled?: boolean; bannedAt?: Date | null };
+  user: { id: string; username: string; twoFactorEnabled?: boolean };
 };
 
 @Controller('auth')
@@ -229,10 +229,6 @@ export class AuthController {
     const webOrigin = this.configService.getOrThrow<string>('WEB_ORIGIN');
     response.setHeader('Cache-Control', 'no-store');
 
-    if (request.user.bannedAt) {
-      this.clearAllCookies(response);
-      return response.redirect(`${webOrigin}/login`);
-    }
     if (request.user.twoFactorEnabled) {
       const token = await this.authService.createTwoFactorChallenge(request.user.id, request.user.username);
       this.clearSessionCookies(response);

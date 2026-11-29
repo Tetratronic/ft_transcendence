@@ -125,7 +125,6 @@ export class SearchService {
         const skip = (page - 1) * take;
 
         const where: Prisma.UserWhereInput = {
-            bannedAt: null,
             ...(userId ? { id: { not: userId } } : {}),
             ...(q
                 ? {
