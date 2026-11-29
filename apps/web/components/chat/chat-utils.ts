@@ -1,9 +1,6 @@
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
 import type { ChatConversation } from "@/lib/chat-api";
 
-export type ConversationListState = "loading" | "error" | "ready";
-export type MessageState = "idle" | "loading" | "error" | "ready";
-
 export function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
