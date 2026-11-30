@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { AdminUserForm } from "@/components/admin-user-form";
 import { SearchPagination } from "@/components/search/search-pagination";
 import { deleteAdminUser, getAdminUsers, type AdminUser, type UsersPage } from "@/lib/admin-users-api";
+import { ADMIN_SEARCH_QUERY_MAX, adminSearchQuerySchema } from "@/lib/admin-user-form-schema";
 
 type AdminUserPanel =
   | { mode: "create" }
@@ -59,12 +60,19 @@ export function AdminUsersPage({
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const result = adminSearchQuerySchema.safeParse(query);
+    if (!result.success) {
+      setActionError(result.error.issues[0]?.message ?? "Invalid search.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setActionError(null);
     setResult(null);
     setPage(1);
-    setAppliedQuery(query.trim());
+    setAppliedQuery(result.data);
     setAttempt((value) => value + 1);
   }
 
@@ -132,6 +140,7 @@ export function AdminUsersPage({
             aria-label="Search users"
             placeholder="Search by username or email"
             autoComplete="off"
+            maxLength={ADMIN_SEARCH_QUERY_MAX}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className={`${INPUT_CLASS} h-10 rounded-full pl-9`}
