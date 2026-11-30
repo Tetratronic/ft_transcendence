@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Copy, KeyRound, Loader2, ShieldCheck, ShieldOff } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Copy, KeyRound, Loader2, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
-import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,30 +26,24 @@ type Panel =
   | ({ kind: "setup" } & SetupPayload)
   | { kind: "codes"; recoveryCodes: string[] };
 
-const WHITESPACE_REGEX = /\s+/g;
-const TOTP_CODE_REGEX = /^\d{6}$/;
-const recoveryCodesResponse = z.object({ recoveryCodes: z.array(z.string()).min(1) });
-
-async function fetchTwoFactorStatus(signal?: AbortSignal): Promise<TwoFactorStatus> {
-  const res = await apiFetch("/auth/2fa/status", { signal });
-  if (!res.ok) throw new Error("Could not load two-factor authentication status.");
-  return (await res.json()) as TwoFactorStatus;
+async function requestSettings<T>(path: string, options: RequestInit): Promise<T> {
+  const response = await apiFetch(`/auth/2fa/${path}`, options);
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    throw new Error(extractApiMessage(body, "Could not update two-factor settings."));
+  }
+  return response.json() as Promise<T>;
 }
 
 export function TwoFactorSettings() {
   const [status, setStatus] = useState<TwoFactorStatus | null>(null);
-  const [loading, setLoading] = useState(true);
   const [panel, setPanel] = useState<Panel>({ kind: "idle" });
-  const [code, setCode] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchTwoFactorStatus(controller.signal)
+    requestSettings<TwoFactorStatus>("status", { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) setStatus(data);
       })
@@ -58,34 +51,22 @@ export function TwoFactorSettings() {
         if (!controller.signal.aborted) {
           setError("Could not load two-factor authentication settings.");
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      controller.abort();
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-    };
+    return () => controller.abort();
   }, []);
 
   function openPanel(next: Panel) {
     setPanel(next);
-    setCopied(false);
-    setCode("");
-    setPassword("");
     setError(null);
   }
 
-  async function startSetup() {
+  async function runAction(action: () => Promise<void>) {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await apiFetch("/auth/2fa/setup", { method: "POST" });
-      const body: unknown = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(extractApiMessage(body, "Could not start two-factor authentication setup."));
-      openPanel({ ...(body as SetupPayload), kind: "setup" });
+      await action();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not start two-factor authentication setup.";
+      const message = err instanceof Error ? err.message : "Could not update two-factor settings.";
       setError(message);
       toast.error(message);
     } finally {
@@ -93,90 +74,69 @@ export function TwoFactorSettings() {
     }
   }
 
-  async function submitAuthenticatorCode(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const trimmed = code.replace(WHITESPACE_REGEX, "");
-    if (!TOTP_CODE_REGEX.test(trimmed)) {
+  function startSetup() {
+    return runAction(async () => {
+      const setup = await requestSettings<SetupPayload>("setup", { method: "POST" });
+      openPanel({ kind: "setup", ...setup });
+    });
+  }
+
+  function submitCode(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!status) return;
+    const fields = new FormData(event.currentTarget);
+    const code = String(fields.get("code") ?? "").replace(/\s/g, "");
+    const password = fields.get("password");
+    const disabling = panel.kind === "disable";
+    if (disabling && status.hasPassword && !password) {
+      setError("Enter your current password.");
+      return;
+    }
+    if (disabling) {
+      const result = twoFactorCodeField.safeParse(code);
+      if (!result.success) {
+        setError(result.error.issues[0].message);
+        return;
+      }
+    } else if (!/^\d{6}$/.test(code)) {
       setError("Enter the 6-digit code from your authenticator app.");
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const enabling = panel.kind === "setup";
-      const res = await apiFetch(enabling ? "/auth/2fa/enable" : "/auth/2fa/recovery-codes", {
+    return runAction(async () => {
+      const options = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: trimmed }),
-      });
-      const body: unknown = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(extractApiMessage(body, "Invalid authenticator code."));
-      setStatus((current) => current && { ...current, enabled: true });
-      const codes = recoveryCodesResponse.safeParse(body);
-      if (!codes.success) {
+        body: JSON.stringify(password ? { code, password } : { code }),
+      };
+      if (disabling) {
+        await requestSettings("disable", options);
+        setStatus({ ...status, enabled: false });
         openPanel({ kind: "idle" });
-        throw new Error("Could not display recovery codes. Generate new codes to save a set.");
+        toast.success("Two-factor authentication disabled.");
+      } else {
+        const enabling = panel.kind === "setup";
+        const { recoveryCodes } = await requestSettings<{ recoveryCodes: string[] }>(
+          enabling ? "enable" : "recovery-codes",
+          options,
+        );
+        setStatus({ ...status, enabled: true });
+        openPanel({ kind: "codes", recoveryCodes });
+        toast.success(enabling ? "Two-factor authentication enabled." : "New recovery codes generated.");
       }
-      openPanel({ kind: "codes", recoveryCodes: codes.data.recoveryCodes });
-      toast.success(enabling ? "Two-factor authentication enabled." : "New recovery codes generated.");
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not generate recovery codes.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function submitDisable(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const parsedCode = twoFactorCodeField.safeParse(code);
-    if (status?.hasPassword && password.length === 0) {
-      setError("Enter your current password.");
-      return;
-    }
-    if (!parsedCode.success) {
-      setError(parsedCode.error.issues[0].message);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const payload = status?.hasPassword ? { password, code: parsedCode.data } : { code: parsedCode.data };
-      const res = await apiFetch("/auth/2fa/disable", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const body: unknown = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(extractApiMessage(body, "Could not disable two-factor authentication."));
-      openPanel({ kind: "idle" });
-      setStatus((current) => current && { ...current, enabled: false });
-      toast.success("Two-factor authentication disabled.");
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not disable two-factor authentication.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setSubmitting(false);
-    }
+    });
   }
 
   async function copyToClipboard(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
       toast.success("Copied to clipboard.");
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Could not copy to clipboard.");
     }
   }
 
-  if (loading) return <Skeleton className="h-44 w-full" />;
+  if (!status && !error) return <Skeleton className="h-44 w-full" />;
 
   return (
     <Card>
@@ -221,7 +181,7 @@ export function TwoFactorSettings() {
         ) : null}
 
         {panel.kind === "setup" || panel.kind === "replace" ? (
-          <form onSubmit={submitAuthenticatorCode} noValidate className="space-y-5">
+          <form onSubmit={submitCode} noValidate className="space-y-5">
             {panel.kind === "setup" ? (
               <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
                 <div className="shrink-0 self-center rounded-lg bg-white p-2.5 sm:self-start">
@@ -246,8 +206,8 @@ export function TwoFactorSettings() {
                       size="sm"
                       onClick={() => copyToClipboard(panel.manualKey)}
                     >
-                      {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-                      {copied ? "Copied" : "Copy"}
+                      <Copy className="size-4" />
+                      Copy
                     </Button>
                   </div>
                 </div>
@@ -264,8 +224,7 @@ export function TwoFactorSettings() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="123456"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
+                name="code"
                 disabled={submitting}
               />
             </div>
@@ -292,8 +251,8 @@ export function TwoFactorSettings() {
             </pre>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => copyToClipboard(panel.recoveryCodes.join("\n"))}>
-                {copied ? <Check /> : <Copy />}
-                {copied ? "Copied" : "Copy codes"}
+                <Copy />
+                Copy codes
               </Button>
               <Button type="button" onClick={() => openPanel({ kind: "idle" })}>Done</Button>
             </div>
@@ -312,7 +271,7 @@ export function TwoFactorSettings() {
         ) : null}
 
         {status?.enabled && panel.kind === "disable" ? (
-          <form onSubmit={submitDisable} noValidate className="space-y-4">
+          <form onSubmit={submitCode} noValidate className="space-y-4">
             {status.hasPassword ? (
               <div className="space-y-1.5">
                 <Label htmlFor="two-factor-disable-password">Current password</Label>
@@ -320,8 +279,7 @@ export function TwoFactorSettings() {
                   id="two-factor-disable-password"
                   type="password"
                   autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  name="password"
                   disabled={submitting}
                 />
               </div>
@@ -333,8 +291,7 @@ export function TwoFactorSettings() {
                 autoCapitalize="none"
                 spellCheck={false}
                 autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
+                name="code"
                 disabled={submitting}
               />
             </div>

@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { GlobalRole, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { lockAuthUser } from '../auth/auth.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -27,7 +29,10 @@ const userSelect = {
 
 @Injectable()
 export class AdminUsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async list(actorId: string | undefined, q: string, page: number, limit: number) {
     const role = await this.getActorRole(actorId);
@@ -131,6 +136,7 @@ export class AdminUsersService {
     id: string,
     dto: UpdateUserDto,
   ) {
+    if (!actorId) throw new UnauthorizedException('Authentication required');
     const role = await this.getActorRole(actorId);
     if (role !== GlobalRole.ADMIN) {
       throw new ForbiddenException('Only admins can update users');
@@ -181,18 +187,43 @@ export class AdminUsersService {
     }
 
     try {
-      const user = await this.prisma.user.update({
-        where: { id },
-        data,
-        select: userSelect,
-      });
-      if (dto.password !== undefined) {
-        await this.prisma.refreshToken.updateMany({
-          where: { userId: id, revokedAt: null },
-          data: { revokedAt: new Date() },
+      return await this.notifications.withNotification(async (tx) => {
+        let previousRole: GlobalRole | undefined;
+        if (data.role !== undefined) {
+          await lockAuthUser(tx, id);
+          const current = await tx.user.findUnique({
+            where: { id },
+            select: { role: true },
+          });
+          if (!current) throw new NotFoundException('User not found');
+          previousRole = current.role;
+        }
+
+        const user = await tx.user.update({
+          where: { id },
+          data,
+          select: userSelect,
         });
-      }
-      return user;
+        if (dto.password !== undefined) {
+          await tx.refreshToken.updateMany({
+            where: { userId: id, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+        }
+        if (previousRole === undefined || previousRole === user.role) {
+          return { result: user };
+        }
+
+        return {
+          result: user,
+          notice: {
+            actorId,
+            recipientId: id,
+            text: `changed your account role to ${user.role}.`,
+            href: '/profile',
+          },
+        };
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

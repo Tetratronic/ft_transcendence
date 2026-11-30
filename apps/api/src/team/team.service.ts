@@ -239,18 +239,26 @@ async findTeamMembers(id: string) {
     });
   }
   async changeOwnerShipOfTheTeam(teamIdOrSlug: string, actorId: string, userId: string, status: Role) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.notifications.withNotification(async (tx) => {
       const team = await this.resolveTeam(teamIdOrSlug, tx);
       const teamId = team.id;
 
       await this.checkIsTheOwner(teamId, actorId, tx);
       if (userId === actorId) throw new BadRequestException('You cannot change your own role');
 
+      const result = { userId, role: status };
       const { count } = await tx.teamMember.updateMany({
-        where: { team_id: teamId, User_id: userId },
+        where: { team_id: teamId, User_id: userId, role: { not: status } },
         data: { role: status },
       });
-      if (!count) throw new NotFoundException('User is not part of the team');
+      if (!count) {
+        const member = await tx.teamMember.findUnique({
+          where: { User_id_team_id: { User_id: userId, team_id: teamId } },
+          select: { id: true },
+        });
+        if (!member) throw new NotFoundException('User is not part of the team');
+        return { result };
+      }
 
       if (status === Role.OWNER) {
         await tx.teams.update({ where: { id: teamId }, data: { Owner_id: userId } });
@@ -259,7 +267,17 @@ async findTeamMembers(id: string) {
           data: { role: Role.ADMIN },
         });
       }
-      return { userId, role: status };
+      return {
+        result,
+        notice: {
+          actorId,
+          recipientId: userId,
+          text: status === Role.OWNER
+            ? `transferred ownership of ${team.name} to you.`
+            : `changed your role to ${status === Role.ADMIN ? 'admin' : 'member'} in ${team.name}.`,
+          href: `/team/${teamId}`,
+        },
+      };
     });
   }
 
@@ -290,10 +308,20 @@ async findTeamMembers(id: string) {
       throw new ForbiddenException('Only the owner can remove an admin');
 
     try {
-      await this.prisma.teamMember.delete({
-        where: { User_id_team_id: { team_id: teamId, User_id: userId } },
+      return await this.notifications.withNotification(async (tx) => {
+        await tx.teamMember.delete({
+          where: { User_id_team_id: { team_id: teamId, User_id: userId } },
+        });
+        return {
+          result: { message: 'Member removed' },
+          notice: {
+            actorId,
+            recipientId: userId,
+            text: `removed you from ${team.name}.`,
+            href: `/team/${teamId}`,
+          },
+        };
       });
-      return { message: 'Member removed' };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
