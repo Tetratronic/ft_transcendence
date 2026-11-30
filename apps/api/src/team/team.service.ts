@@ -1,17 +1,18 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { unlink } from 'fs/promises';
-import { basename, join } from 'path';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { GlobalRole, Prisma, Role } from '@prisma/client';
+import { AvatarService } from '../avatar/avatar.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class TeamService {
-  constructor( private readonly prisma: PrismaService,
-    private readonly notifications: NotificationsService
-  ){}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly avatarService: AvatarService,
+  ) {}
 
   private async canManageAnyTeam(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -63,7 +64,6 @@ export class TeamService {
     return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
             bio: createTeamDto.bio,
-            imageUrl: createTeamDto.imageUrl,
             category: createTeamDto.category,
             country: createTeamDto.country,
             status: createTeamDto.status,
@@ -129,7 +129,6 @@ export class TeamService {
           data: {
             name: updateTeamDto.name,
             bio: updateTeamDto.bio,
-            imageUrl: updateTeamDto.imageUrl,
             category: updateTeamDto.category,
             country: updateTeamDto.country,
             status: updateTeamDto.status,
@@ -174,7 +173,7 @@ export class TeamService {
     const deleted = await this.prisma.teams.delete({where:{id: team.id}});
 
     if (team.imageUrl) {
-      await unlink(join(process.cwd(), 'uploads', basename(team.imageUrl))).catch(() => undefined);
+      await this.avatarService.removeUnreferencedAvatar(team.imageUrl).catch(() => undefined);
     }
 
     return deleted;

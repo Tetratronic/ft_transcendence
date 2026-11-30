@@ -29,7 +29,6 @@ export const TEAM_ENDPOINTS = {
   leave: (teamId: string) => `/team/${encodeURIComponent(teamId)}/leave`,
 
   // Avatars
-  uploadAvatar: "/avatar/upload",
   uploadTeamAvatar: (teamId: string) => `/avatar/${encodeURIComponent(teamId)}`,
   deleteAvatar: (teamId: string) => `/avatar/team/${encodeURIComponent(teamId)}`,
 
@@ -114,7 +113,7 @@ export const teamApi = {
 
   create(payload: unknown) {
     return withMutationToast(
-      requestJson(TEAM_ENDPOINTS.create, jsonInit("POST", payload)),
+      requestJson<Team>(TEAM_ENDPOINTS.create, jsonInit("POST", payload)),
       "Team created.",
     );
   },
@@ -141,21 +140,6 @@ export const teamApi = {
   },
 
   /* ---------- Team avatar ---------- */
-  uploadImage(file: File) {
-    const body = new FormData();
-    body.append("image", file);
-
-    const upload = requestJson<{ url?: string }>(TEAM_ENDPOINTS.uploadAvatar, {
-      method: "POST",
-      body,
-    }).then((image) => {
-      if (!image?.url) throw new Error("Could not upload the team image.");
-      return image.url;
-    });
-
-    return withMutationToast(upload, "Team image uploaded.");
-  },
-
   uploadTeamImage(teamId: string, file: File) {
     const body = new FormData();
     body.append("image", file);

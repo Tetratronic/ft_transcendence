@@ -16,12 +16,6 @@ export class AvatarController {
     return  this.avatarService.create(file, request.user.sub );
 }
 
-  @Post('upload')
-  @ImageUpload()
-  upload(@UploadedFile() file: Express.Multer.File){
-    return this.avatarService.uploadAvatar(file);
-  }
-
   @Post(':teamId')
   @ImageUpload('image')
   uploadTeam(
