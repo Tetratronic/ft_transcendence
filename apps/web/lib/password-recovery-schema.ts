@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { newPasswordField } from "./auth-form-schema";
 
 export const RESET_TOKEN_REGEX = /^[a-f0-9]{64}$/;
 
@@ -9,10 +10,7 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z
   .object({
     token: z.string().regex(RESET_TOKEN_REGEX, "Invalid password reset link."),
-    password: z
-      .string()
-      .min(12, "Use at least 12 characters.")
-      .max(128, "Use at most 128 characters."),
+    password: newPasswordField,
     confirmPassword: z.string(),
   })
   .refine((value) => value.password === value.confirmPassword, {

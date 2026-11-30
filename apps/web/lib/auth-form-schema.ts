@@ -15,6 +15,14 @@ const emailField = z
   .trim()
   .pipe(z.email("Enter a valid email address.").max(320));
 
+export const newPasswordField = z
+  .string()
+  .min(12, "Password must contain at least 12 characters.")
+  .refine(
+    (password) => new TextEncoder().encode(password).byteLength <= 72,
+    "Password must be at most 72 bytes in UTF-8.",
+  );
+
 const loginSchema = z.object({
   email: emailField,
   username: z.string(),
@@ -34,10 +42,7 @@ const registerSchema = z
       .min(3, "Username must contain at least 3 characters.")
       .max(32, "Username must contain at most 32 characters.")
       .regex(/^[a-zA-Z0-9_-]+$/, "Use letters, numbers, underscores, or hyphens."),
-    password: z
-      .string()
-      .min(12, "Password must contain at least 12 characters.")
-      .max(128, "Password must contain at most 128 characters."),
+    password: newPasswordField,
     confirmPassword: z.string().min(1, "Confirm your password."),
   })
   .superRefine((values, ctx) => {

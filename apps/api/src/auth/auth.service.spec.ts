@@ -19,7 +19,8 @@ function makeFixture() {
   const user = { id: 'user-1', username: 'alice' };
   const sessions = new Map<string, StoredRefreshToken>();
 
-  const prisma = {
+  const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: user.id }]),
     user: {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>
         where.id === user.id ? user : null,
@@ -63,6 +64,10 @@ function makeFixture() {
         },
       ),
     },
+  };
+  const prisma = {
+    ...tx,
+    $transaction: (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
   };
 
   const config = new ConfigService({
