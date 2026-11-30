@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatShortDate } from "@/lib/display-helpers";
+import { formatShortDate, getFullName } from "@/lib/display-helpers";
 import { teamApi } from "../../_lib/team-api";
+import {getInvitations , cancelInvitations} from "../_lib/team-api"
 import type { TeamRequest } from "../../_lib/types";
 
 /** Outgoing invitations sent by this team. Shown to team admins only. */
@@ -17,8 +18,7 @@ export default function TeamInvitations({ teamId }: { teamId: string }) {
   useEffect(() => {
     const controller = new AbortController();
 
-    teamApi
-      .getTeamInvitations(teamId, controller.signal)
+    getInvitations(teamId)
       .then((data) => {
         if (!controller.signal.aborted) {
           setInvitations(data.filter((item) => item.status === "PENDING"));
@@ -38,7 +38,7 @@ export default function TeamInvitations({ teamId }: { teamId: string }) {
   async function cancel(inviteId: string) {
     setError("");
     try {
-      await teamApi.cancelInvitation(teamId, inviteId);
+      cancelInvitations(teamId, inviteId);
       setInvitations((old) => old.filter((item) => item.id !== inviteId));
     } catch {
       setError("Could not cancel the invitation.");
@@ -55,21 +55,36 @@ export default function TeamInvitations({ teamId }: { teamId: string }) {
         <p className="p-4 text-muted-foreground">No pending invitations.</p>
       )}
 
-      {invitations.map((item) => (
-        <Card key={item.id} className="py-3">
-          <CardContent className="flex items-center gap-3">
-            <div className="flex-1">
-              <p className="font-mono text-sm">{item.sender?.userName ?? item.senderId}</p>
-              <p className="text-xs text-muted-foreground">
-                Sent on {formatShortDate(item.createdAt)}
-              </p>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => void cancel(item.id)}>
-              Cancel
-            </Button>
-          </CardContent>
-        </Card>
-      ))}
+      {invitations.map((item) => {
+        const displayName = getFullName(
+          item.invitee?.profile?.name,
+          item.invitee?.profile?.lastName,
+          item.invitee?.username ?? item.inviteeId ?? "Unknown user",
+        );
+
+        return (
+          <Card key={item.id} className="py-3">
+            <CardContent className="flex items-center gap-3">
+              <div className="flex-1">
+                <p className="text-sm font-medium">
+                  {displayName}
+                  {item.invitee?.username && displayName !== item.invitee.username && (
+                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                      @{item.invitee.username}
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Sent on {formatShortDate(item.createdAt)}
+                </p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => void cancel(item.id)}>
+                Cancel
+              </Button>
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }

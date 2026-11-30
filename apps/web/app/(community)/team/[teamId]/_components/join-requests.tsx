@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatShortDate } from "@/lib/display-helpers";
+import { formatShortDate, getFullName } from "@/lib/display-helpers";
 import { teamApi } from "../../_lib/team-api";
 import type { TeamRequest } from "../../_lib/types";
 
@@ -55,25 +55,40 @@ export default function JoinRequests({ teamId }: { teamId: string }) {
         <p className="p-4 text-muted-foreground">No pending requests.</p>
       )}
 
-      {requests.map((item) => (
-        <Card key={item.id} className="py-3">
-          <CardContent className="flex items-center gap-3">
-            <div className="flex-1">
-              <p className="font-mono text-sm">{item.sender?.userName ?? item.senderId}</p>
-              <p className="text-xs text-muted-foreground">
-                Sent on {formatShortDate(item.createdAt)}
-              </p>
-            </div>
+      {requests.map((item) => {
+        const displayName = getFullName(
+          item.sender?.profile?.name,
+          item.sender?.profile?.lastName,
+          item.sender?.username ?? item.senderId ?? "Unknown user",
+        );
 
-            <Button size="sm" onClick={() => void answer(item.id, true)}>
-              Accept
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => void answer(item.id, false)}>
-              Reject
-            </Button>
-          </CardContent>
-        </Card>
-      ))}
+        return (
+          <Card key={item.id} className="py-3">
+            <CardContent className="flex items-center gap-3">
+              <div className="flex-1">
+                <p className="text-sm font-medium">
+                  {displayName}
+                  {item.sender?.username && displayName !== item.sender.username && (
+                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                      @{item.sender.username}
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Sent on {formatShortDate(item.createdAt)}
+                </p>
+              </div>
+
+              <Button size="sm" onClick={() => void answer(item.id, true)}>
+                Accept
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => void answer(item.id, false)}>
+                Reject
+              </Button>
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }

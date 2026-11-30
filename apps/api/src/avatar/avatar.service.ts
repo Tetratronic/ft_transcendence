@@ -28,9 +28,22 @@ export class AvatarService {
     return user?.role === GlobalRole.ADMIN || user?.role === GlobalRole.MODERATOR;
   }
 
-  // returns true if the file existed and was deleted, false if it was missing
+  private isLocalAvatarFilename(name: string): boolean {
+    if (!name || name === '.' || name === '..') return false;
+    if (name.includes('/') || name.includes('\\')) return false;
+    const safeName = basename(name);
+    if (safeName !== name) return false;
+    return ALLOWED_AVATAR_EXTENSIONS.has(extname(safeName).toLowerCase());
+  }
+
+  // returns true if the file existed and was deleted, false if it was missing or skipped
   private async removeFile(name: string): Promise<boolean> {
-    const filePath = join(UPLOAD_DIR, basename(name)); // basename blocks ../ tricks
+    if (!this.isLocalAvatarFilename(name)) {
+      this.logger.warn(`Refused to delete non-local avatar path: ${name}`);
+      return false;
+    }
+
+    const filePath = join(UPLOAD_DIR, name);
 
     try {
       await access(filePath);          // throws if the file doesn't exist
@@ -48,7 +61,22 @@ export class AvatarService {
     }
   }
 
-  async timeAvatarUpload(
+  async removeUnreferencedAvatar(name: string | null | undefined): Promise<boolean> {
+    if (!name || !this.isLocalAvatarFilename(name)) return false;
+
+    const [profileRefs, teamRefs] = await Promise.all([
+      this.prisma.userProfile.count({ where: { imageUrl: name } }),
+      this.prisma.teams.count({ where: { imageUrl: name } }),
+    ]);
+
+    if (profileRefs > 0 || teamRefs > 0) {
+      return false;
+    }
+
+    return this.removeFile(name);
+  }
+
+  async teamAvatarUpload(
     file: Express.Multer.File,
     teamId: string,
     actorId: string,
@@ -92,7 +120,7 @@ export class AvatarService {
 
     // delete the old team image after the DB update succeeded
     if (current.imageUrl && current.imageUrl !== file.filename) {
-      await this.removeFile(current.imageUrl);
+      await this.removeUnreferencedAvatar(current.imageUrl);
     }
 
     return { imageUrl: file.filename };
@@ -117,18 +145,12 @@ export class AvatarService {
     }
 
     if (current?.imageUrl && current.imageUrl !== file.filename) {
-      await this.removeFile(current.imageUrl);
+      await this.removeUnreferencedAvatar(current.imageUrl);
     }
 
     return { imageUrl: file.filename };
   }
-  uploadAvatar(file: Express.Multer.File){
 
-    if (!file) throw new BadRequestException('No file submitted');
-    return { url: file.filename };
-  }
-
-  
   findOne(image: string, res: Response) {
     const safeName = basename(image);
     const ext = extname(safeName).toLowerCase();
@@ -168,7 +190,7 @@ export class AvatarService {
     });
 
     if (current.imageUrl) {
-      await this.removeFile(current.imageUrl);
+      await this.removeUnreferencedAvatar(current.imageUrl);
     }
 
     return { imageUrl: null };
@@ -198,7 +220,7 @@ export class AvatarService {
     });
 
     if (current.imageUrl) {
-      await this.removeFile(current.imageUrl);
+      await this.removeUnreferencedAvatar(current.imageUrl);
     }
 
     return { imageUrl: null };

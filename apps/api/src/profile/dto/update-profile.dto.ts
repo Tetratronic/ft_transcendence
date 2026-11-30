@@ -36,9 +36,6 @@ export class UpdateProfileDto {
   @IsOptional() @IsString() @MaxLength(100) @Transform(trim)
   country?: string
 
-  @IsOptional() @IsString() @MaxLength(100) @Transform(trim)
-  timezone?: string
-
   @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @MaxLength(40, { each: true })
   skills?: string[]
 

@@ -83,6 +83,8 @@ type Props = {
   onChange: (next: string[]) => void;
   label?: string;
   id?: string;
+  required?: boolean;
+  invalid?: boolean;
 };
 
 export default function SpecializationMultiSelect({
@@ -90,6 +92,8 @@ export default function SpecializationMultiSelect({
   onChange,
   label = "Specializations",
   id = "specializations",
+  required = false,
+  invalid = false,
 }: Props) {
   const [open, setOpen] = useState(false);
 
@@ -102,7 +106,10 @@ export default function SpecializationMultiSelect({
 
   return (
     <div className="w-full space-y-3">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>
+        {label}
+        {required && <span className="text-destructive"> *</span>}
+      </Label>
 
       <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -113,6 +120,7 @@ export default function SpecializationMultiSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-invalid={invalid}
           className="w-full justify-between font-normal"
         />
       }

@@ -1,4 +1,4 @@
-import { apiFetch, extractApiMessage } from "@/lib/api-client";
+import { ApiError, apiFetch, extractApiMessage } from "@/lib/api-client";
 import { withMutationToast } from "@/lib/mutation-notifications";
 import type {
   MyJoinRequest,
@@ -29,7 +29,7 @@ export const TEAM_ENDPOINTS = {
   leave: (teamId: string) => `/team/${encodeURIComponent(teamId)}/leave`,
 
   // Avatars
-  uploadAvatar: "/avatar/upload",
+  uploadTeamAvatar: (teamId: string) => `/avatar/${encodeURIComponent(teamId)}`,
   deleteAvatar: (teamId: string) => `/avatar/team/${encodeURIComponent(teamId)}`,
 
   // Invitations
@@ -47,6 +47,7 @@ export const TEAM_ENDPOINTS = {
   // Join requests
   joinRequests: (teamId: string) => `/team/${encodeURIComponent(teamId)}/team-join`,
   myJoinRequest: (teamId: string) => `/team/${encodeURIComponent(teamId)}/team-join/me`,
+  cancelJoinRequest: (teamId: string) => `/team/${encodeURIComponent(teamId)}/team-join/cancel`,
   acceptJoinRequest: (teamId: string, requestId: string) =>
     `/team/${encodeURIComponent(teamId)}/team-join/${encodeURIComponent(requestId)}/accept`,
   rejectJoinRequest: (teamId: string, requestId: string) =>
@@ -67,16 +68,20 @@ async function requestJson<T = unknown>(path: string, init?: RequestInit): Promi
   const body = text ? (JSON.parse(text) as unknown) : null;
 
   if (!response.ok) {
-    throw new Error(extractApiMessage(body, "Could not complete the team request."));
+    throw new ApiError(
+      extractApiMessage(body, "Could not complete the team request."),
+      response.status,
+    );
   }
   return body as T;
 }
 
 function jsonInit(method: "POST" | "PATCH" | "DELETE", body?: unknown): RequestInit {
+  if (body === undefined) return { method };
   return {
     method,
     headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: JSON.stringify(body),
   };
 }
 
@@ -108,7 +113,7 @@ export const teamApi = {
 
   create(payload: unknown) {
     return withMutationToast(
-      requestJson(TEAM_ENDPOINTS.create, jsonInit("POST", payload)),
+      requestJson<Team>(TEAM_ENDPOINTS.create, jsonInit("POST", payload)),
       "Team created.",
     );
   },
@@ -135,19 +140,19 @@ export const teamApi = {
   },
 
   /* ---------- Team avatar ---------- */
-  uploadImage(file: File) {
+  uploadTeamImage(teamId: string, file: File) {
     const body = new FormData();
     body.append("image", file);
 
-    const upload = requestJson<{ url?: string }>(TEAM_ENDPOINTS.uploadAvatar, {
+    const upload = requestJson<{ imageUrl?: string }>(TEAM_ENDPOINTS.uploadTeamAvatar(teamId), {
       method: "POST",
       body,
     }).then((image) => {
-      if (!image?.url) throw new Error("Could not upload the team image.");
-      return image.url;
+      if (!image?.imageUrl) throw new Error("Could not upload the team image.");
+      return image.imageUrl;
     });
 
-    return withMutationToast(upload, "Team image uploaded.");
+    return withMutationToast(upload, "Team image updated.");
   },
 
   deleteAvatar(teamId: string) {
@@ -192,16 +197,7 @@ export const teamApi = {
     );
   },
 
-  getTeamInvitations(teamId: string, signal?: AbortSignal) {
-    return requestJson<TeamRequest[]>(TEAM_ENDPOINTS.teamInvitations(teamId), { signal });
-  },
 
-  cancelInvitation(teamId: string, inviteId: string) {
-    return withMutationToast(
-      requestJson(TEAM_ENDPOINTS.cancelInvitation(teamId, inviteId), jsonInit("PATCH")),
-      "Invitation cancelled.",
-    );
-  },
 
   acceptInvitation(id: string) {
     return withMutationToast(
@@ -230,6 +226,13 @@ export const teamApi = {
     return withMutationToast(
       requestJson(TEAM_ENDPOINTS.joinRequests(teamId), jsonInit("POST")),
       "Join request sent.",
+    );
+  },
+
+  cancelJoinRequest(teamId: string) {
+    return withMutationToast(
+      requestJson(TEAM_ENDPOINTS.cancelJoinRequest(teamId), jsonInit("PATCH")),
+      "Join request cancelled.",
     );
   },
 

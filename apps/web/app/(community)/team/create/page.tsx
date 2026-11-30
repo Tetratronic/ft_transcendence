@@ -17,8 +17,16 @@ export default function CreateTeamPage() {
         submitLabel="Create Team"
         slugHint="Used in the team URL. Filled in from the name, but you can edit it."
         initialValues={EMPTY_TEAM_FORM}
-        onSubmit={async (payload) => {
-          await teamApi.create(payload);
+        onSubmit={async (payload, pendingImageFile) => {
+          const created = await teamApi.create(payload);
+          if (pendingImageFile && created?.id) {
+            try {
+              await teamApi.uploadTeamImage(created.id, pendingImageFile);
+            } catch {
+              router.push(`/team/${encodeURIComponent(created.slug || created.id)}/settings`);
+              return;
+            }
+          }
           router.push("/team");
         }}
         onCancel={() => router.back()}
