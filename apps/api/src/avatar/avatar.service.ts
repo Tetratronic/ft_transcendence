@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { access, unlink } from 'fs/promises';
+import { access, open, unlink } from 'fs/promises';
 import { join, basename, extname } from 'path';
 import { GlobalRole, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -76,12 +76,41 @@ export class AvatarService {
     return this.removeFile(name);
   }
 
+  private async assertValidImageFile(file: Express.Multer.File) {
+    const buf = Buffer.alloc(12);
+    const fh = await open(join(UPLOAD_DIR, file.filename), 'r');
+    let bytesRead = 0;
+    try {
+      ({ bytesRead } = await fh.read(buf, 0, 12, 0));
+    } finally {
+      await fh.close();
+    }
+
+    const valid =
+      bytesRead >= 12 &&
+      ((file.mimetype === 'image/jpeg' && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) ||
+        (file.mimetype === 'image/png' &&
+          buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) ||
+        (file.mimetype === 'image/gif' &&
+          (buf.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+            buf.subarray(0, 6).toString('ascii') === 'GIF89a')) ||
+        (file.mimetype === 'image/webp' &&
+          buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+          buf.subarray(8, 12).toString('ascii') === 'WEBP'));
+
+    if (!valid) {
+      await this.removeFile(file.filename);
+      throw new BadRequestException('File content is not a valid image');
+    }
+  }
+
   async teamAvatarUpload(
     file: Express.Multer.File,
     teamId: string,
     actorId: string,
   ) {
     if (!file) throw new BadRequestException('No file submitted');
+    await this.assertValidImageFile(file);
 
     const current = await this.prisma.teams.findFirst({
       where: { OR: [{ id: teamId }, { slug: teamId }] },
@@ -128,6 +157,7 @@ export class AvatarService {
 
   async create(file: Express.Multer.File, userId: string) {
     if (!file) throw new BadRequestException('No file submitted');
+    await this.assertValidImageFile(file);
 
     const current = await this.prisma.userProfile.findUnique({
       where: { id_user: userId },
