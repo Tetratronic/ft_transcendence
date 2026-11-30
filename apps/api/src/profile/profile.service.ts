@@ -17,7 +17,6 @@ const PUBLIC_PROFILE_SELECT = {
   lastName: true,
   headline: true,
   country: true,
-  timezone: true,
   skills: true,
   interests: true,
   tools: true,

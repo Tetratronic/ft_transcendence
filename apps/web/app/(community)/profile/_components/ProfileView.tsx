@@ -2,19 +2,19 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Clock, ExternalLink, Mail, MapPin } from "lucide-react";
+import { ExternalLink, Mail, MapPin } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  formatLocalTime,
   getAvatarUrl,
   getFullName,
   getInitials,
   getSafeHttpUrl,
 } from "@/lib/display-helpers";
+import { findCountry } from "@/app/(community)/team/components/countrySelection";
 import { LEVEL_LABELS, PROFILE_LINKS, TAG_FIELDS, type Profile } from "../_lib/profile-config";
 
 /** Loading placeholder shown while a profile is being fetched. */
@@ -99,7 +99,6 @@ export function ProfileView({
   const fullName = getFullName(profile.name, profile.lastName, fallbackName);
   const initials = getInitials(profile.name, profile.lastName);
   const avatarSrc = getAvatarUrl(profile.imageUrl);
-  const localTime = formatLocalTime(profile.timezone);
   const visibleLinks = PROFILE_LINKS.filter(({ key }) => Boolean(profile[key]));
   const hasExpertise =
     Boolean(profile.level) ||
@@ -131,14 +130,7 @@ export function ProfileView({
               {profile.country && (
                 <li className="flex items-center gap-1.5">
                   <MapPin className="size-4" />
-                  {profile.country}
-                </li>
-              )}
-              {profile.timezone && (
-                <li className="flex items-center gap-1.5">
-                  <Clock className="size-4" />
-                  {profile.timezone}
-                  {localTime && <span>({localTime})</span>}
+                  {findCountry(profile.country)?.name ?? profile.country}
                 </li>
               )}
               {showEmail && profile.email && (
