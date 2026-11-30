@@ -4,14 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LoaderCircle, MessageCircle, Trash2, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { API_URL } from "@/lib/api";
-import {
-  createComment,
-  deleteComment,
-  getComments,
-  relativeTime,
-  type Comment,
-  type CreatedComment,
-} from "@/lib/posts-api";
+import { COMMENT_CONTENT_MAX, commentContentSchema } from "@/lib/post-form-schema";
+import { createComment, deleteComment, getComments, relativeTime, type Comment, type CreatedComment } from "@/lib/posts-api";
 import { cn } from "@/lib/utils";
 import { ConfirmAction } from "@/components/moderation/confirm-action";
 import { linkify } from "@/lib/linkify";
@@ -59,16 +53,22 @@ export function CommentForm({
   const [error, setError] = useState<string | null>(null);
 
   const canSubmit =
-    Boolean(currentUser) && value.trim().length > 0 && !submitting;
+    Boolean(currentUser) && commentContentSchema.safeParse(value).success && !submitting;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit || !currentUser) return;
+    if (!currentUser || submitting) return;
+
+    const result = commentContentSchema.safeParse(value);
+    if (!result.success) {
+      setError(result.error.issues[0]?.message ?? "Write a reply before posting.");
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
     try {
-      const created = await createComment(postId, value.trim());
+      const created = await createComment(postId, result.data);
       onCreated(created);
       setValue("");
     } catch (err: unknown) {
@@ -109,7 +109,7 @@ export function CommentForm({
             placeholder={currentUser ? "Post your reply" : "Sign in to reply"}
             disabled={!currentUser || submitting}
             rows={1}
-            maxLength={500}
+            maxLength={COMMENT_CONTENT_MAX}
             className="min-h-10 flex-1 resize-none bg-transparent text-xl leading-7 text-white outline-none placeholder:text-gray-500 disabled:text-gray-500"
           />
 
