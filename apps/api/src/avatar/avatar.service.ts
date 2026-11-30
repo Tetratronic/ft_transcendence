@@ -48,7 +48,7 @@ export class AvatarService {
     }
   }
 
-  async timeAvatarUpload(
+  async teamAvatarUpload(
     file: Express.Multer.File,
     teamId: string,
     actorId: string,

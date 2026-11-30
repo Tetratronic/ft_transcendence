@@ -52,8 +52,5 @@ export class TeamInviteController {
     return this.teamInviteService.teamRequest(teamId, req.user.sub);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string, @Req() req: AuthReq) {
-    return this.teamInviteService.remove(id, req.user.sub);
-  }
+
 }

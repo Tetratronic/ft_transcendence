@@ -29,6 +29,7 @@ export default function TeamActions({
 
   const [joinStatus, setJoinStatus] = useState<{ teamId: string; sent: boolean } | null>(null);
   const [sending, setSending] = useState(false);
+  const [canceling, setCanceling] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -104,6 +105,32 @@ export default function TeamActions({
     }
   }
 
+  async function handleCancel() {
+    if (canceling || !requestSent) return;
+    setCanceling(true);
+    setMessage("");
+
+    try {
+      await teamApi.cancelJoinRequest(team.id);
+      setJoinStatus({ teamId: team.id, sent: false });
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Could not cancel the request. Try again.";
+      const lower = errorMessage.toLowerCase();
+
+      if (isApiStatus(err, 404) && lower.includes("team not found")) {
+        router.replace("/team");
+        return;
+      }
+      if (isApiStatus(err, 404) || isApiStatus(err, 409)) {
+        setJoinStatus({ teamId: team.id, sent: false });
+      }
+      setMessage(errorMessage);
+    } finally {
+      setCanceling(false);
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-3">
       {(canManage || role === "member") && (
@@ -116,11 +143,16 @@ export default function TeamActions({
         </Link>
       )}
 
-      {canRequestToJoin && (
-        <Button onClick={handleJoin} disabled={checkingRequest || sending || requestSent}>
-          {sending ? "Sending…" : requestSent ? "Request sent" : "Request to join"}
-        </Button>
-      )}
+      {canRequestToJoin &&
+        (requestSent ? (
+          <Button variant="outline" onClick={handleCancel} disabled={canceling}>
+            {canceling ? "Canceling…" : "Cancel request"}
+          </Button>
+        ) : (
+          <Button onClick={handleJoin} disabled={checkingRequest || sending}>
+            {sending ? "Sending…" : "Request to join"}
+          </Button>
+        ))}
 
       {!canManage && role === "visitor" && !team.status && (
         <p className="text-sm text-muted-foreground">

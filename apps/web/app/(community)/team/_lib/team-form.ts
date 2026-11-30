@@ -197,7 +197,7 @@ const teamFormSchema = z.object({
   bio: requiredText(TEAM_FORM_LIMITS.bioMin, TEAM_FORM_LIMITS.bioMax, "Bio"),
   tagline: optionalMaxText(TEAM_FORM_LIMITS.taglineMax, "Tagline"),
   requirement: optionalMaxText(TEAM_FORM_LIMITS.requirementMax, "Requirements"),
-  ranking: optionalMaxText(TEAM_FORM_LIMITS.rankingMax, "Ranking"),
+  ranking: optionalMaxText(TEAM_FORM_LIMITS.rankingMax, "Achievement"),
   country: z
     .string()
     .trim()

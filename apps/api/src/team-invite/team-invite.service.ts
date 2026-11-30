@@ -135,25 +135,31 @@ export class TeamInviteService {
     return { id, status: RequestType.CANCELED };
   }
 
-  async remove(id: string, actorId: string) {
-    const invite = await this.prisma.teamInvitation.findUnique({ where: { id } });
-    if (!invite) throw new NotFoundException('Invitation not found');
 
-    await this.assertCanManage(invite.teamId, actorId);
-
-    const removable: RequestType[] = [RequestType.REJECTED, RequestType.CANCELED];
-    if (!removable.includes(invite.status)) {
-      throw new ConflictException('Only rejected or canceled invitations can be deleted');
-    }
-    return this.prisma.teamInvitation.delete({ where: { id } });
-  }
 
   async teamRequest(teamIdOrSlug: string, actorId: string) {
     const team = await this.resolveTeam(teamIdOrSlug);
     const teamId = team.id;
 
     await this.assertCanManage(teamId, actorId);
-    return this.prisma.teamInvitation.findMany({ where: { teamId } });
+    return this.prisma.teamInvitation.findMany({
+      where: { teamId },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        expireDate: true,
+        inviteeId: true,
+        invitee: {
+          select: {
+            id: true,
+            username: true,
+            profile: { select: { name: true, lastName: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   async userGetHisRequest(userId: string) {

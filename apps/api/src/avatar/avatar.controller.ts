@@ -29,7 +29,7 @@ export class AvatarController {
     @Param('teamId') teamId: string,
     @Req() request: Request & { user: AccessTokenPayload },
   ) {
-    return this.avatarService.timeAvatarUpload(file, teamId, request.user.sub);
+    return this.avatarService.teamAvatarUpload(file, teamId, request.user.sub);
   }
   @Get(':image')
  findOne(@Param('image') image: string, @Res() res: Response) {
