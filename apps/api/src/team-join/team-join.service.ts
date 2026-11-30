@@ -68,21 +68,33 @@ export class TeamJoinService {
     };
 
     try {
-      const [renewed] = await this.prisma.teamJoin.updateManyAndReturn({
-        where: {
-          teamId,
-          senderId: userId,
-          OR: [{ status: { not: RequestType.PENDING } }, { expireDate: { lte: now } }],
-        },
-        data: { status: RequestType.PENDING, createdAt: now, expireDate },
-        select,
-      });
-
-      if (renewed) return renewed;
-
-      return await this.prisma.teamJoin.create({
-        data: { teamId, senderId: userId, expireDate },
-        select,
+      return await this.notifications.withNotification(async (tx) => {
+        const [renewed] = await tx.teamJoin.updateManyAndReturn({
+          where: {
+            teamId,
+            senderId: userId,
+            OR: [{ status: { not: RequestType.PENDING } }, { expireDate: { lte: now } }],
+          },
+          data: { status: RequestType.PENDING, createdAt: now, expireDate },
+          select,
+        });
+        const result = renewed ?? await tx.teamJoin.create({
+          data: { teamId, senderId: userId, expireDate },
+          select,
+        });
+        const managers = await tx.teamMember.findMany({
+          where: { team_id: teamId, role: { in: [Role.OWNER, Role.ADMIN] } },
+          select: { User_id: true },
+        });
+        return {
+          result,
+          notice: {
+            actorId: userId,
+            recipientId: managers.map((manager) => manager.User_id),
+            text: `requested to join ${team.name}.`,
+            href: `/team/${teamId}`,
+          },
+        };
       });
     } catch (e) {
       // already has an active PENDING request, or two simultaneous clicks hit @@unique([teamId, senderId])
