@@ -181,7 +181,7 @@ export default function SettingsPage() {
               <Field
                 id="bio"
                 label="Bio"
-                className="sm:col-span-2"
+                className="sm:col-span-2 max-h-3"
                 hint={`${form.bio.length} / ${PROFILE_LIMITS.bio}`}
                 error={errors.bio}
               >
