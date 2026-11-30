@@ -1,4 +1,5 @@
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsString, Matches, MinLength, Validate } from 'class-validator';
+import { PasswordByteLengthConstraint } from './password-byte-length.constraint';
 
 export class ResetPasswordDto {
   @IsString()
@@ -7,6 +8,6 @@ export class ResetPasswordDto {
 
   @IsString()
   @MinLength(12)
-  @MaxLength(128)
+  @Validate(PasswordByteLengthConstraint)
   password: string;
 }

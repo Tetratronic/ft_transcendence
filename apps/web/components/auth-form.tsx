@@ -120,6 +120,7 @@ export function AuthForm({
         "requiresTwoFactor" in body &&
         body.requiresTwoFactor === true
       ) {
+        window.history.replaceState(null, "", "/login?twoFactor=1");
         setTwoFactorRequired(true);
         return;
       }
@@ -142,8 +143,8 @@ export function AuthForm({
       >
         <TwoFactorChallengeForm
           onBack={() => {
+            window.history.replaceState(null, "", "/login");
             setTwoFactorRequired(false);
-            if (initialTwoFactor) router.replace("/login");
           }}
         />
       </AuthShell>

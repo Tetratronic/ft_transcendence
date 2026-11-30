@@ -113,8 +113,13 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @Post('2fa/enable')
-  async enableTwoFactor(@Req() request: AuthedRequest, @Body() dto: TwoFactorCodeDto) {
-    const { recoveryCodes } = await this.twoFactorService.enable(request.user.sub, dto.code);
+  async enableTwoFactor(
+    @Req() request: AuthedRequest,
+    @Body() dto: TwoFactorCodeDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { recoveryCodes, session } = await this.twoFactorService.enable(request.user.sub, dto.code);
+    this.setSessionCookies(response, session);
     return { message: 'Two-factor authentication enabled.', recoveryCodes };
   }
 
