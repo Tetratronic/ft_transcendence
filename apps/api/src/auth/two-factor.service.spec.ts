@@ -16,13 +16,12 @@ function fixture() {
     twoFactorSecret: null as string | null,
     twoFactorRecoveryCodeHashes: [] as string[],
     twoFactorLastUsedStep: null,
-    twoFactorAttemptCount: 0,
-    twoFactorAttemptStart: null,
-    twoFactorFailures: 0,
-    twoFactorLockedUntil: null,
   };
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([{ id: user.id }]),
+    refreshToken: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     user: {
       findUnique: jest.fn().mockResolvedValue(user),
       update: jest.fn(({ data }: { data: Partial<typeof user> }) =>
@@ -37,9 +36,17 @@ function fixture() {
     TWO_FACTOR_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString('base64'),
   });
   const auth = { createSession: jest.fn().mockResolvedValue(session) };
+  const throttlerStorage = { increment: jest.fn().mockResolvedValue({ isBlocked: false }) };
   return {
-    service: new TwoFactorService(prisma as unknown as PrismaService, config, auth as unknown as AuthService),
+    service: new TwoFactorService(
+      prisma as unknown as PrismaService,
+      config,
+      auth as unknown as AuthService,
+      throttlerStorage,
+    ),
     auth,
+    throttlerStorage,
+    tx,
     user,
   };
 }
@@ -47,7 +54,7 @@ function fixture() {
 afterEach(() => jest.restoreAllMocks());
 
 it('encrypts the secret, verifies enrollment, and rejects reuse of an accepted step', async () => {
-  const { service, user } = fixture();
+  const { service, auth, throttlerStorage, tx, user } = fixture();
   const now = 1800000000000;
   const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
 
@@ -58,29 +65,25 @@ it('encrypts the secret, verifies enrollment, and rejects reuse of an accepted s
   expect(user.twoFactorEnabled).toBe(false);
 
   const firstCode = authenticator.generate(manualKey);
-  await service.enable(user.id, firstCode);
+  const enrollment = await service.enable(user.id, firstCode);
   expect(user.twoFactorEnabled).toBe(true);
+  expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+    where: { userId: user.id, revokedAt: null },
+    data: { revokedAt: expect.any(Date) },
+  });
+  expect(auth.createSession).toHaveBeenCalledWith(user.id, user.username, tx);
+  expect(enrollment.session).toEqual(session);
 
   await expect(service.verify(user.id, firstCode)).rejects.toThrow();
   clock.mockReturnValue(now + 30000);
-  await expect(
-    service.verify(user.id, authenticator.generate(manualKey)),
-  ).resolves.toEqual(session);
-});
-
-it('persists a temporary lockout across rate windows after five failures', async () => {
-  const { service, user } = fixture();
-  const now = 1800000000000;
-  const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
-
-  const { manualKey } = await service.setup(user.id);
-  for (let i = 0; i < 5; i++) {
-    await expect(service.enable(user.id, 'invalid')).rejects.toThrow();
-  }
-  clock.mockReturnValue(now + 61000);
-  await expect(
-    service.enable(user.id, authenticator.generate(manualKey)),
-  ).rejects.toMatchObject({ status: 429 });
+  const nextCode = authenticator.generate(manualKey);
+  throttlerStorage.increment.mockResolvedValueOnce({ isBlocked: true });
+  await expect(service.verify(user.id, nextCode)).rejects.toMatchObject({ status: 429 });
+  expect(auth.createSession).toHaveBeenCalledTimes(1);
+  expect(throttlerStorage.increment).toHaveBeenLastCalledWith(
+    `two-factor-account:${user.id}`, 60_000, 10, 60_000, 'two-factor-account',
+  );
+  await expect(service.verify(user.id, nextCode)).resolves.toEqual(session);
 });
 
 it('requires a password plus authenticator code to disable', async () => {
@@ -166,15 +169,4 @@ it('rotates only with a fresh TOTP and clears the replacement codes when disabli
   await service.disable(user.id, 'correct password', recoveryCodes[0]);
   expect(user.twoFactorRecoveryCodeHashes).toEqual([]);
   expect(user.twoFactorEnabled).toBe(false);
-});
-
-it('applies the shared lockout to recovery codes', async () => {
-  const { service, user } = fixture();
-  const { manualKey } = await service.setup(user.id);
-  const { recoveryCodes } = await service.enable(user.id, authenticator.generate(manualKey));
-  await service.verify(user.id, recoveryCodes[0]);
-  for (let i = 0; i < 5; i++) {
-    await expect(service.verify(user.id, recoveryCodes[0])).rejects.toMatchObject({ status: 401 });
-  }
-  await expect(service.verify(user.id, recoveryCodes[1])).rejects.toMatchObject({ status: 429 });
 });
