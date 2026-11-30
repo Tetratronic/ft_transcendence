@@ -6,16 +6,17 @@
 -include .env
 
 POSTGRES_USER     ?= transcendence
-POSTGRES_PASSWORD ?= transcendence
 POSTGRES_DB       ?= transcendence
 POSTGRES_PORT     ?= 5432
 
-export DATABASE_URL        ?= postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?schema=public
-# These are development-only defaults; Compose requires real secrets.
+ifeq ($(strip $(DATABASE_URL)),)
+ifneq ($(strip $(POSTGRES_PASSWORD)),)
+DATABASE_URL := postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)?schema=public
+endif
+endif
+export DATABASE_URL
+export JWT_ACCESS_SECRET JWT_REFRESH_SECRET TWO_FACTOR_ENCRYPTION_KEY
 export NODE_ENV             := development
-export JWT_ACCESS_SECRET         := $(or $(JWT_ACCESS_SECRET),dev-access-secret)
-export JWT_REFRESH_SECRET        := $(or $(JWT_REFRESH_SECRET),dev-refresh-secret)
-export TWO_FACTOR_ENCRYPTION_KEY := $(or $(TWO_FACTOR_ENCRYPTION_KEY),AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=)
 export GITHUB_CLIENT_ID     := $(or $(GITHUB_CLIENT_ID),local)
 export GITHUB_CLIENT_SECRET := $(or $(GITHUB_CLIENT_SECRET),local)
 export GITHUB_CALLBACK_URL  := http://localhost:3001/auth/github/callback
@@ -29,7 +30,7 @@ export SMTP_FROM            ?= Ring Zero <noreply@example.com>
 export SMTP_REQUIRE_TLS     ?= false
 export SMTP_SECURE          ?= false
 
-.PHONY: help dev install db demo api web test build clean
+.PHONY: help dev install db demo api web test build clean check-auth-env check-db-env
 
 up:
 	docker compose up --build
@@ -37,22 +38,37 @@ up:
 help:
 	@printf '%s\n' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
 
-dev: install
+dev: check-auth-env check-db-env
+	$(MAKE) install
 	$(MAKE) db
 	$(MAKE) -j2 api web
+
+check-auth-env:
+	@for key in JWT_ACCESS_SECRET JWT_REFRESH_SECRET TWO_FACTOR_ENCRYPTION_KEY; do \
+	  if [ -z "$$(printenv "$$key")" ]; then \
+	    printf 'Set %s in .env before starting the API.\n' "$$key" >&2; \
+	    exit 1; \
+	  fi; \
+	done
+
+check-db-env:
+	@if [ -z "$$DATABASE_URL" ]; then \
+	  printf '%s\n' 'Set DATABASE_URL or POSTGRES_PASSWORD in .env for local database commands.' >&2; \
+	  exit 1; \
+	fi
 
 install:
 	pnpm install --no-frozen-lockfile
 
-db:
+db: check-db-env
 	pnpm --dir apps/api exec prisma generate
 	pnpm --dir apps/api exec prisma migrate deploy
 	pnpm --dir apps/api run db:seed
 
-demo:
+demo: check-db-env
 	SEED_DEMO_USERS=true pnpm --dir apps/api run db:seed
 
-api:
+api: check-auth-env check-db-env
 	pnpm --dir apps/api run start:dev
 
 web:
