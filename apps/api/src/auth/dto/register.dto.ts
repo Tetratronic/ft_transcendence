@@ -9,6 +9,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
+import { PasswordByteLengthConstraint } from './password-byte-length.constraint';
 
 @ValidatorConstraint({ name: 'matchesPassword', async: false })
 export class MatchesPasswordConstraint implements ValidatorConstraintInterface {
@@ -36,7 +37,7 @@ export class RegisterDto {
 
   @IsString()
   @MinLength(12)
-  @MaxLength(128)
+  @Validate(PasswordByteLengthConstraint)
   password: string;
 
   @IsString()
