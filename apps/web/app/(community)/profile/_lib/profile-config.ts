@@ -42,7 +42,6 @@ export type Profile = {
   headline: string | null;
   bio: string | null;
   country: string | null;
-  timezone: string | null;
   skills: string[];
   interests: string[];
   tools: string[];
@@ -58,7 +57,6 @@ export type ProfileForm = {
   headline: string;
   bio: string;
   country: string;
-  timezone: string;
   skills: string[];
   interests: string[];
   tools: string[];
@@ -115,7 +113,6 @@ export const PROFILE_LIMITS = {
   headline: 120,
   bio: 500,
   country: 100,
-  timezone: 100,
   link: 200,
   handle: 100,
   tags: 30,
@@ -137,7 +134,6 @@ export const EMPTY_PROFILE_FORM: ProfileForm = {
   headline: "",
   bio: "",
   country: "",
-  timezone: "",
   skills: [],
   interests: [],
   tools: [],
@@ -190,7 +186,6 @@ export function normalizeProfile(data: Record<string, unknown>): Profile {
     headline: cleanText(data.headline),
     bio: cleanText(data.bio),
     country: cleanText(data.country),
-    timezone: cleanText(data.timezone),
     skills: cleanStringList(data.skills),
     interests: cleanStringList(data.interests),
     tools: cleanStringList(data.tools),
@@ -218,7 +213,6 @@ export function profileToForm(data: Record<string, unknown>): ProfileForm {
     headline: profile.headline ?? "",
     bio: profile.bio ?? "",
     country: profile.country ?? "",
-    timezone: profile.timezone ?? "",
     skills: profile.skills,
     interests: profile.interests,
     tools: profile.tools,
@@ -294,7 +288,6 @@ const profileFormSchema = z.object({
   headline: maxText(PROFILE_LIMITS.headline),
   bio: maxText(PROFILE_LIMITS.bio),
   country: maxText(PROFILE_LIMITS.country),
-  timezone: maxText(PROFILE_LIMITS.timezone),
   skills: tagListSchema,
   interests: tagListSchema,
   tools: tagListSchema,

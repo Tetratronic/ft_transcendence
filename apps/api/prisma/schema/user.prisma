@@ -98,7 +98,6 @@ model userProfile {
   email      String?
   headline   String?
   country    String?
-  timezone   String?
   skills     String[]
   interests  String[]
   tools      String[]

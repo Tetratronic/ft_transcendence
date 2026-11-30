@@ -32,7 +32,7 @@ export default function RootLayout({
       lang="en"
       className={`${archivo.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body>
+      <body suppressHydrationWarning>
         {children}
         <Toaster theme="dark" position="top-right" richColors closeButton />
       </body>

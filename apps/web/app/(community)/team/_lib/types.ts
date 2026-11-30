@@ -50,13 +50,24 @@ export type SearchUser = {
   lastName: string | null;
 };
 
+export type RequestUser = {
+  id: string;
+  username: string;
+  profile?: {
+    name: string | null;
+    lastName: string | null;
+  } | null;
+};
+
 /** Incoming join request or outgoing team invitation displayed in team tabs. */
 export type TeamRequest = {
   id: string;
   status: RequestStatus;
   createdAt: string;
-  senderId: string;
-  sender?: { userName: string };
+  senderId?: string;
+  sender?: RequestUser;
+  inviteeId?: string;
+  invitee?: RequestUser;
 };
 
 /** Current user's own join request status for a specific team. */

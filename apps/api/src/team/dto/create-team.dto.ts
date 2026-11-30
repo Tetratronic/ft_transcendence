@@ -83,10 +83,6 @@ export class CreateTeamDto {
   ctftimeUrl?: string;
 
   @IsOptional()
-  @IsString()
-  imageUrl?: string;
-
-  @IsOptional()
   @IsBoolean()
   status?: boolean;
 }

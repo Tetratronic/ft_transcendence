@@ -3,13 +3,16 @@ import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
 import { GlobalRole, Prisma, Role } from '@prisma/client';
+import { AvatarService } from '../avatar/avatar.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class TeamService {
-  constructor( private readonly prisma: PrismaService,
-    private readonly notifications: NotificationsService
-  ){}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly avatarService: AvatarService,
+  ) {}
 
   private async canManageAnyTeam(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -25,7 +28,7 @@ export class TeamService {
   ) {
     const team = await db.teams.findFirst({
       where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
-      select: { id: true, Owner_id: true, name: true },
+      select: { id: true, Owner_id: true, name: true, imageUrl: true },
     });
     if (!team) throw new NotFoundException('team not found');
     return team;
@@ -61,7 +64,6 @@ export class TeamService {
     return await this.prisma.teams.create({
      data:{ name: createTeamDto.name,
             bio: createTeamDto.bio,
-            imageUrl: createTeamDto.imageUrl,
             category: createTeamDto.category,
             country: createTeamDto.country,
             status: createTeamDto.status,
@@ -127,7 +129,6 @@ export class TeamService {
           data: {
             name: updateTeamDto.name,
             bio: updateTeamDto.bio,
-            imageUrl: updateTeamDto.imageUrl,
             category: updateTeamDto.category,
             country: updateTeamDto.country,
             status: updateTeamDto.status,
@@ -169,22 +170,13 @@ export class TeamService {
     if (team.Owner_id !== actorId && !(await this.canManageAnyTeam(actorId)))
       throw new ForbiddenException('You cannot delete this team')
 
-    return this.notifications.withNotification(async (tx) => {
-      const members = await tx.teamMember.findMany({
-        where: { team_id: team.id },
-        select: { User_id: true },
-      });
-      const result = await tx.teams.delete({ where: { id: team.id } });
-      return {
-        result,
-        notice: {
-          actorId,
-          recipientId: members.map((member) => member.User_id),
-          text: `deleted team ${result.name}.`,
-          href: '/team',
-        },
-      };
-    });
+    const deleted = await this.prisma.teams.delete({where:{id: team.id}});
+
+    if (team.imageUrl) {
+      await this.avatarService.removeUnreferencedAvatar(team.imageUrl).catch(() => undefined);
+    }
+
+    return deleted;
   }
 
 async findTeamMembers(id: string) {

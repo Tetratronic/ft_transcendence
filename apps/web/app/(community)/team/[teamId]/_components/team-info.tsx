@@ -16,7 +16,7 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-/** Team details card: bio, ranking, member count, status, creation date, requirements, and links. */
+/** Team details card: bio, achievement, member count, status, creation date, requirements, and links. */
 export default function TeamInfo({
   team,
   memberCount,
@@ -40,7 +40,7 @@ export default function TeamInfo({
 
         <Separator />
 
-        <InfoRow label="Ranking" value={`#${team.ranking ?? "-"}`} />
+        <InfoRow label="Achievement" value={team.ranking ?? "-"} />
         <InfoRow label="Members" value={String(memberCount)} />
         <InfoRow
           label="Status"

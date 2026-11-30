@@ -55,6 +55,11 @@ export default function TeamSettingsPage({
             await teamApi.update(teamId, payload);
             await reload();
           }}
+          onUploadImage={async (file) => {
+            const imageUrl = await teamApi.uploadTeamImage(team.id, file);
+            await reload();
+            return imageUrl;
+          }}
           onDeleteImage={async () => {
             await teamApi.deleteAvatar(team.id);
             await reload();

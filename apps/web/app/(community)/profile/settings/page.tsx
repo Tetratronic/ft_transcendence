@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { Loader2, Trash2, Upload } from "lucide-react";
 
 import { TwoFactorSettings } from "@/components/two-factor-settings";
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { getAvatarUrl, getInitials } from "@/lib/display-helpers";
+import CountrySelect from "@/app/(community)/team/components/countrySelection";
 import {
   LEVELS,
   PROFILE_IMAGE_RULES,
@@ -22,12 +23,6 @@ import {
 import DangerZone from "./DangerZone";
 import { Field, TagInput, TextField } from "./form-parts";
 import { useProfileForm } from "./use-profile-form";
-
-/** Returns the browser's built-in list of IANA timezones (e.g. "Africa/Casablanca"). */
-function getBrowserTimezones(): string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
-  return intl.supportedValuesOf?.("timeZone") ?? [];
-}
 
 export default function SettingsPage() {
   const {
@@ -49,12 +44,6 @@ export default function SettingsPage() {
   } = useProfileForm();
 
   const fileInput = useRef<HTMLInputElement>(null);
-  const timezones = useMemo(() => getBrowserTimezones(), []);
-
-  function detectTimezone() {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz) set("timezone", tz);
-  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -192,7 +181,7 @@ export default function SettingsPage() {
               <Field
                 id="bio"
                 label="Bio"
-                className="sm:col-span-2"
+                className="sm:col-span-2 max-h-3"
                 hint={`${form.bio.length} / ${PROFILE_LIMITS.bio}`}
                 error={errors.bio}
               >
@@ -207,35 +196,17 @@ export default function SettingsPage() {
                 />
               </Field>
 
-              <TextField
-                id="country"
-                label="Country"
-                autoComplete="country-name"
-                placeholder="Morocco"
-                value={form.country}
-                onChange={(v) => set("country", v)}
-                error={errors.country}
-              />
-
-              <Field id="timezone" label="Timezone" error={errors.timezone}>
-                <div className="flex gap-2">
-                  <Select value={form.timezone} onValueChange={(v) => set("timezone", v ?? "")}>
-                    <SelectTrigger id="timezone" className="w-full" aria-invalid={Boolean(errors.timezone)}>
-                      <SelectValue placeholder="Select a timezone" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {timezones.map((tz) => (
-                        <SelectItem key={tz} value={tz}>
-                          {tz}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button type="button" variant="outline" onClick={detectTimezone}>
-                    Detect
-                  </Button>
-                </div>
-              </Field>
+              <div className="space-y-2 sm:col-span-2">
+                <CountrySelect
+                  country={form.country}
+                  onChange={(code) => set("country", code)}
+                />
+                {errors.country && (
+                  <p id="country-error" role="alert" className="text-xs text-destructive">
+                    {errors.country}
+                  </p>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>

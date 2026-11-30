@@ -4,15 +4,9 @@ import { ProfileService } from './profile.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
-import { updateAvatar } from './dto/update-avatar.dto';
 
 
-// GET    /profile/me               → get your own profile (full detail)
-// GET    /profile/:id              → get another user's public profile
-// GET    /profile/search?name=x    → search profiles
-// PATCH  /profile/me               → update your own profile
-// PATCH  /profile/me/avatar        → upload/update avatar image
-// DELETE /profile/me               → delete your own account
+
 
 @Controller('profile')
 
@@ -29,14 +23,7 @@ export class ProfileController {
   async search(@Query('name') name: string) {
     return await this.profileService.search(name);
   }
-  @UseGuards(JwtAuthGuard)
-  @Patch('me/avatar')
-  async updateAvatar(
-    @Body() imageUrl: updateAvatar,
-    @Req() request: Request & { user: AccessTokenPayload },
-  ) {
-    return await this.profileService.updateUrl(imageUrl, request.user.sub);
-  }
+
 
   @UseGuards(JwtAuthGuard)
   @Get('me')
