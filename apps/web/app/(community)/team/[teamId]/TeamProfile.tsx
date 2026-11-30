@@ -51,6 +51,7 @@ export default function TeamProfile({
   const canManage = role === "admin" || canModerate;
   const canPost = role === "admin" || role === "member";
   const canSeeRequests = role === "admin" && team.status;
+  const canSeeInvitations = role === "admin";
 
   return (
     <div className="mx-auto w-[90%] max-w-5xl space-y-4 py-10">
@@ -73,7 +74,7 @@ export default function TeamProfile({
               {canPost && <TabsTrigger value="posts">Posts</TabsTrigger>}
               <TabsTrigger value="members">Members</TabsTrigger>
               {canSeeRequests && <TabsTrigger value="requests">Requests</TabsTrigger>}
-              {canSeeRequests && <TabsTrigger value="invitations">Invitations</TabsTrigger>}
+              {canSeeInvitations && <TabsTrigger value="invitations">Invitations</TabsTrigger>}
             </TabsList>
 
             {canPost && (
@@ -92,7 +93,7 @@ export default function TeamProfile({
               </TabsContent>
             )}
 
-            {canSeeRequests && (
+            {canSeeInvitations && (
               <TabsContent value="invitations">
                 <TeamInvitations teamId={team.id}  />
               </TabsContent>
@@ -102,7 +103,7 @@ export default function TeamProfile({
       </div>
       <TeamInfo team={team || null} memberCount={members.length} />
       {(canPost || canManage || canModerate) && (
-        <TeamPosts teamId={team.id} viewerRole={role} />
+        <TeamPosts teamId={team.id} viewerRole={role} refreshKey={postsVersion} />
       )}
 
       {composerOpen && (
