@@ -270,6 +270,8 @@ export default function TeamForm({
             <SpecializationMultiSelect
               value={values.category}
               onChange={(next) => setField("category", next)}
+              required
+              invalid={Boolean(errors.category)}
             />
             {errors.category && <p className="text-sm text-destructive">{errors.category}</p>}
           </div>
