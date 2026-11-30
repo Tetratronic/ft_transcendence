@@ -25,10 +25,6 @@ model User {
   twoFactorSecret            String?
   twoFactorRecoveryCodeHashes String[]  @default([])
   twoFactorLastUsedStep      Int?
-  twoFactorAttemptCount      Int        @default(0)
-  twoFactorAttemptStart      DateTime?
-  twoFactorFailures          Int        @default(0)
-  twoFactorLockedUntil       DateTime?
   emailVerified              Boolean    @default(false)
   emailVerificationTokenHash String?    @unique
   emailVerificationExpiresAt DateTime?
