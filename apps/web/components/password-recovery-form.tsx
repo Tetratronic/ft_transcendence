@@ -147,7 +147,7 @@ export function PasswordRecoveryForm({
                         aria-describedby={`recovery-password-help${fieldState.invalid ? " recovery-password-error" : ""}`}
                       />
                       <FieldDescription id="recovery-password-help">
-                        Use 12 to 128 characters.
+                        Use at least 12 characters and at most 72 bytes in UTF-8.
                       </FieldDescription>
                       {fieldState.invalid ? (
                         <FieldError id="recovery-password-error" errors={[fieldState.error]} />

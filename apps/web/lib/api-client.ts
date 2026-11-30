@@ -95,13 +95,17 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   });
   // Clone before fetch consumes the body, only when a 401 retry is possible.
   const retry = !isAuthAction && !loggingOut ? request.clone() : null;
-  const response = await fetch(request);
+  // Enrollment replaces the session cookies, so serialize it with refreshes in other tabs.
+  const send = path === "/auth/2fa/enable"
+    ? (request: Request) => withSessionLock(() => fetch(request))
+    : fetch;
+  const response = await send(request);
   if (response.status !== 401 || !retry || loggingOut) return response;
 
   request.signal.throwIfAborted();
   if (!(await refreshSession(version)) || loggingOut) return response;
   request.signal.throwIfAborted();
-  return fetch(retry);
+  return send(retry);
 }
 
 /** Check or silently refresh the current session without triggering 401 errors. */
