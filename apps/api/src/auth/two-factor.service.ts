@@ -1,54 +1,44 @@
 import {
   BadRequestException,
-  HttpException,
-  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectThrottlerStorage, ThrottlerException, type ThrottlerStorage } from '@nestjs/throttler';
 import type { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { authenticator } from 'otplib';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthService } from './auth.service';
+import { AuthService, lockAuthUser } from './auth.service';
 
 const ISSUER = 'Ring Zero';
 const STEP_MS = 30_000;
-const RATE_WINDOW_MS = 60_000;
-const LOCKOUT_MS = 15 * 60_000;
-const MAX_ATTEMPTS = 5;
-
-const RESET_LIMITS = {
-  twoFactorAttemptCount: 0,
-  twoFactorAttemptStart: null,
-  twoFactorFailures: 0,
-  twoFactorLockedUntil: null,
-} as const;
-
+const ACCOUNT_ATTEMPT_LIMIT = 10;
+const ACCOUNT_ATTEMPT_WINDOW_MS = 60_000;
+const ACCOUNT_THROTTLE = 'two-factor-account';
 const USER_SELECT = {
-  id: true,
   username: true,
   passwordHash: true,
   twoFactorEnabled: true,
   twoFactorSecret: true,
   twoFactorRecoveryCodeHashes: true,
   twoFactorLastUsedStep: true,
-  twoFactorAttemptCount: true,
-  twoFactorAttemptStart: true,
-  twoFactorFailures: true,
-  twoFactorLockedUntil: true,
 } satisfies Prisma.UserSelect;
 
 type TwoFactorUser = Prisma.UserGetPayload<{ select: typeof USER_SELECT }>;
-type Outcome<T> = { ok: true; data: T } | { ok: false; error: HttpException };
 
 @Injectable()
 export class TwoFactorService {
   private readonly key: Buffer;
 
-  constructor(private readonly prisma: PrismaService, config: ConfigService, private readonly auth: AuthService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    config: ConfigService,
+    private readonly auth: AuthService,
+    @InjectThrottlerStorage() private readonly throttlerStorage: ThrottlerStorage,
+  ) {
     const raw = config.getOrThrow<string>('TWO_FACTOR_ENCRYPTION_KEY').trim();
     this.key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
     if (this.key.length !== 32) {
@@ -67,84 +57,92 @@ export class TwoFactorService {
 
   async setup(userId: string): Promise<{ manualKey: string; qr: string }> {
     const { manualKey, username } = await this.withLockedUser(userId, async (tx, user) => {
-      if (user.twoFactorEnabled) return fail(new BadRequestException('Two-factor authentication is already enabled.'));
+      if (user.twoFactorEnabled) throw new BadRequestException('Two-factor authentication is already enabled.');
       const secret = authenticator.generateSecret();
       await tx.user.update({
         where: { id: userId },
-        data: { twoFactorSecret: encrypt(this.key, secret), twoFactorEnabled: false, twoFactorLastUsedStep: null },
+        data: { twoFactorSecret: encrypt(this.key, secret) },
       });
-      return ok({ manualKey: secret, username: user.username });
+      return { manualKey: secret, username: user.username };
     });
     const qr = await QRCode.toDataURL(authenticator.keyuri(username, ISSUER, manualKey));
     return { manualKey, qr };
   }
 
   enable(userId: string, code: string) {
-    return this.issueRecoveryCodes(userId, code, 'enable');
-  }
-
-  regenerateRecoveryCodes(userId: string, code: string) {
-    return this.issueRecoveryCodes(userId, code, 'regenerate');
-  }
-
-  private issueRecoveryCodes(userId: string, code: string, action: 'enable' | 'regenerate') {
-    return this.withLockedUser(userId, async (tx, user, now) => {
-      if (action === 'enable' && user.twoFactorEnabled) {
-        return fail(new BadRequestException('Two-factor authentication is already enabled.'));
+    return this.withLockedUser(userId, async (tx, user) => {
+      if (user.twoFactorEnabled) {
+        throw new BadRequestException('Two-factor authentication is already enabled.');
       }
-      if (action === 'regenerate' && !user.twoFactorEnabled) {
-        return fail(new BadRequestException('Two-factor authentication is not enabled.'));
-      }
-      if (!user.twoFactorSecret) return fail(new BadRequestException('Start two-factor authentication setup before enabling it.'));
-      const proof = await this.checkCode(tx, user, code, now, 'totp', new BadRequestException('Invalid authenticator code.'));
-      if (!proof.ok) return proof;
-
-      const recoveryCodes = Array.from({ length: 8 }, () =>
-        randomBytes(8).toString('hex').match(/.{4}/g)!.join('-'),
-      );
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          ...proof.data,
-          twoFactorEnabled: true,
-          twoFactorRecoveryCodeHashes: recoveryCodes.map((value) => this.recoveryCodeHash(value)),
-          ...RESET_LIMITS,
-        },
+      const recoveryCodes = await this.issueRecoveryCodes(tx, userId, user, code);
+      await tx.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
       });
-      return ok({ recoveryCodes });
+      const session = await this.auth.createSession(userId, user.username, tx);
+      return { recoveryCodes, session };
     });
   }
 
-  verify(userId: string, code: string) {
-    return this.withLockedUser(userId, async (tx, user, now) => {
-      if (!user.twoFactorEnabled || !user.twoFactorSecret) {
-        return fail(new UnauthorizedException('Two-factor authentication is not enabled.'));
+  regenerateRecoveryCodes(userId: string, code: string) {
+    return this.withLockedUser(userId, async (tx, user) => {
+      if (!user.twoFactorEnabled) {
+        throw new BadRequestException('Two-factor authentication is not enabled.');
       }
-      const proof = await this.checkCode(tx, user, code, now, 'either', new UnauthorizedException('Invalid authenticator or recovery code.'));
-      if (!proof.ok) return proof;
+      const recoveryCodes = await this.issueRecoveryCodes(tx, userId, user, code);
+      return { recoveryCodes };
+    });
+  }
+
+  private async issueRecoveryCodes(tx: Prisma.TransactionClient, userId: string, user: TwoFactorUser, code: string) {
+    if (!user.twoFactorSecret) throw new BadRequestException('Start two-factor authentication setup before enabling it.');
+    const step = this.matchTotpStep(user, code);
+    if (step === null) throw new BadRequestException('Invalid authenticator code.');
+
+    const recoveryCodes = Array.from({ length: 8 }, () =>
+      randomBytes(8).toString('hex').match(/.{4}/g)!.join('-'),
+    );
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        twoFactorLastUsedStep: step,
+        twoFactorEnabled: true,
+        twoFactorRecoveryCodeHashes: recoveryCodes.map((value) => this.recoveryCodeHash(value)),
+      },
+    });
+    return recoveryCodes;
+  }
+
+  async verify(userId: string, code: string) {
+    const { isBlocked } = await this.throttlerStorage.increment(
+      `${ACCOUNT_THROTTLE}:${userId}`,
+      ACCOUNT_ATTEMPT_WINDOW_MS,
+      ACCOUNT_ATTEMPT_LIMIT,
+      ACCOUNT_ATTEMPT_WINDOW_MS,
+      ACCOUNT_THROTTLE,
+    );
+    if (isBlocked) {
+      throw new ThrottlerException('Too many two-factor attempts. Try again in a minute.');
+    }
+
+    return this.withLockedUser(userId, async (tx, user) => {
+      if (!user.twoFactorEnabled) throw new UnauthorizedException('Two-factor authentication is not enabled.');
+      const update = this.codeUpdate(user, code);
+      if (!update) throw new UnauthorizedException('Invalid authenticator or recovery code.');
 
       const session = await this.auth.createSession(userId, user.username, tx);
-      await tx.user.update({
-        where: { id: userId },
-        data: { ...proof.data, ...RESET_LIMITS },
-      });
-      return ok(session);
+      await tx.user.update({ where: { id: userId }, data: update });
+      return session;
     });
   }
 
   disable(userId: string, password: string | undefined, code: string): Promise<void> {
-    return this.withLockedUser(userId, async (tx, user, now) => {
-      if (!user.twoFactorEnabled || !user.twoFactorSecret) {
-        return fail(new BadRequestException('Two-factor authentication is not enabled.'));
-      }
-      const limitErr = checkThrottle(user, now);
-      if (limitErr) return fail(limitErr);
-
+    return this.withLockedUser(userId, async (tx, user) => {
+      if (!user.twoFactorEnabled) throw new BadRequestException('Two-factor authentication is not enabled.');
       if (user.passwordHash && (!password || !(await bcrypt.compare(password, user.passwordHash)))) {
-        return failAfterRecord(tx, user, now, new UnauthorizedException('Invalid password.'));
+        throw new UnauthorizedException('Invalid password.');
       }
-      const proof = await this.checkCode(tx, user, code, now, 'either', new BadRequestException('Invalid authenticator or recovery code.'));
-      if (!proof.ok) return proof;
+      if (!this.codeUpdate(user, code)) throw new BadRequestException('Invalid authenticator or recovery code.');
 
       await tx.user.update({
         where: { id: userId },
@@ -153,10 +151,8 @@ export class TwoFactorService {
           twoFactorSecret: null,
           twoFactorLastUsedStep: null,
           twoFactorRecoveryCodeHashes: [],
-          ...RESET_LIMITS,
         },
       });
-      return ok(undefined);
     });
   }
 
@@ -164,49 +160,34 @@ export class TwoFactorService {
     return createHmac('sha256', this.key).update(code.replace(/[\s-]/g, '').toLowerCase()).digest('hex');
   }
 
-  private async checkCode(
-    tx: Prisma.TransactionClient,
-    user: TwoFactorUser,
-    code: string,
-    now: number,
-    accepts: 'totp' | 'either',
-    invalidError: HttpException,
-  ): Promise<Outcome<{ twoFactorLastUsedStep: number } | { twoFactorRecoveryCodeHashes: string[] }>> {
-    const limitErr = checkThrottle(user, now);
-    if (limitErr) return fail(limitErr);
-    const step = matchTotpStep(decrypt(this.key, user.twoFactorSecret!), code, user.twoFactorLastUsedStep, now);
-    if (step !== null) return ok({ twoFactorLastUsedStep: step });
-    if (accepts === 'either') {
-      const hashBuf = Buffer.from(this.recoveryCodeHash(code), 'hex');
-      const remaining = user.twoFactorRecoveryCodeHashes.filter((stored) => {
-        const storedBuf = Buffer.from(stored, 'hex');
-        return storedBuf.length !== hashBuf.length || !timingSafeEqual(storedBuf, hashBuf);
-      });
-      if (remaining.length < user.twoFactorRecoveryCodeHashes.length) {
-        return ok({ twoFactorRecoveryCodeHashes: remaining });
-      }
-    }
-    return failAfterRecord(tx, user, now, invalidError);
+  private matchTotpStep(user: TwoFactorUser, rawCode: string): number | null {
+    const code = rawCode.replace(/\s/g, '');
+    if (!user.twoFactorSecret || !/^\d{6}$/.test(code)) return null;
+    const epoch = Date.now();
+    const delta = authenticator.clone({ epoch, window: 1 }).checkDelta(code, decrypt(this.key, user.twoFactorSecret));
+    if (delta === null) return null;
+    const step = Math.floor(epoch / STEP_MS) + delta;
+    return user.twoFactorLastUsedStep === null || step > user.twoFactorLastUsedStep ? step : null;
   }
 
-  // Return Outcome instead of throwing inside $transaction so lockout updates commit.
-  private async withLockedUser<T>(
-    userId: string,
-    fn: (tx: Prisma.TransactionClient, user: TwoFactorUser, now: number) => Promise<Outcome<T>>,
-  ): Promise<T> {
-    const outcome = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+  private codeUpdate(user: TwoFactorUser, code: string) {
+    const step = this.matchTotpStep(user, code);
+    if (step !== null) return { twoFactorLastUsedStep: step };
+    const hash = this.recoveryCodeHash(code);
+    if (!user.twoFactorRecoveryCodeHashes.includes(hash)) return null;
+    return { twoFactorRecoveryCodeHashes: user.twoFactorRecoveryCodeHashes.filter((saved) => saved !== hash) };
+  }
+
+  // Serialize code use and refresh rotation against changes to 2FA.
+  private withLockedUser<T>(userId: string, fn: (tx: Prisma.TransactionClient, user: TwoFactorUser) => Promise<T>) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockAuthUser(tx, userId);
       const user = await tx.user.findUnique({ where: { id: userId }, select: USER_SELECT });
-      if (!user) return fail(new UnauthorizedException());
-      return fn(tx, user, Date.now());
+      if (!user) throw new UnauthorizedException();
+      return fn(tx, user);
     });
-    if (!outcome.ok) throw outcome.error;
-    return outcome.data;
   }
 }
-
-const ok = <T>(data: T): Outcome<T> => ({ ok: true, data });
-const fail = (error: HttpException): Outcome<never> => ({ ok: false, error });
 
 function encrypt(key: Buffer, text: string): string {
   const iv = randomBytes(12);
@@ -221,52 +202,4 @@ function decrypt(key: Buffer, encoded: string): string {
   const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
   decipher.setAuthTag(Buffer.from(tag, 'base64'));
   return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
-}
-
-function checkThrottle(user: TwoFactorUser, now: number): HttpException | null {
-  if (user.twoFactorLockedUntil && user.twoFactorLockedUntil.getTime() > now) {
-    return new HttpException('Too many failed attempts. Wait up to 15 minutes and try again.', HttpStatus.TOO_MANY_REQUESTS);
-  }
-  if (user.twoFactorAttemptStart && now - user.twoFactorAttemptStart.getTime() < RATE_WINDOW_MS && user.twoFactorAttemptCount >= MAX_ATTEMPTS) {
-    return new HttpException('Too many attempts. Wait 1 minute and try again.', HttpStatus.TOO_MANY_REQUESTS);
-  }
-  return null;
-}
-
-async function failAfterRecord(
-  tx: Prisma.TransactionClient,
-  user: TwoFactorUser,
-  now: number,
-  error: HttpException,
-): Promise<Outcome<never>> {
-  const lockExpired = Boolean(user.twoFactorLockedUntil && user.twoFactorLockedUntil.getTime() <= now);
-  const inWindow = Boolean(user.twoFactorAttemptStart && now - user.twoFactorAttemptStart.getTime() < RATE_WINDOW_MS);
-  const failures = (lockExpired ? 0 : user.twoFactorFailures) + 1;
-  const lockedUntil = failures >= MAX_ATTEMPTS ? new Date(now + LOCKOUT_MS) : null;
-
-  await tx.user.update({
-    where: { id: user.id },
-    data: {
-      twoFactorAttemptCount: inWindow ? user.twoFactorAttemptCount + 1 : 1,
-      twoFactorAttemptStart: inWindow ? user.twoFactorAttemptStart : new Date(now),
-      twoFactorFailures: lockedUntil ? 0 : failures,
-      twoFactorLockedUntil: lockedUntil,
-    },
-  });
-  return fail(error);
-}
-
-function matchTotpStep(secret: string, rawCode: string, lastUsedStep: number | null, now: number): number | null {
-  const code = rawCode.replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(code)) return null;
-  const current = Math.floor(now / STEP_MS);
-
-  for (const delta of [-1, 0, 1]) {
-    const step = current + delta;
-    const expected = authenticator.clone({ epoch: step * STEP_MS }).generate(secret);
-    if (expected.length === code.length && timingSafeEqual(Buffer.from(code), Buffer.from(expected))) {
-      return lastUsedStep !== null && step <= lastUsedStep ? null : step;
-    }
-  }
-  return null;
 }

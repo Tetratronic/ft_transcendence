@@ -31,6 +31,10 @@ const matchesTokenHash = (token: string, expectedHash: string): boolean => {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 };
 
+export function lockAuthUser(tx: Prisma.TransactionClient, userId: string) {
+  return tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+}
+
 interface RefreshTokenPayload {
   sub: string;
   sessionId: string;
@@ -241,31 +245,34 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const session = await this.prisma.refreshToken.findUnique({
-      where: { id: payload.sessionId },
-      include: { user: true },
-    });
-    const isValid =
-      session &&
-      !session.revokedAt &&
-      session.expiresAt > new Date() &&
-      session.userId === payload.sub &&
-      matchesTokenHash(refreshToken, session.tokenHash);
-    if (!isValid) throw new UnauthorizedException('Invalid refresh token');
+    return this.prisma.$transaction(async (tx) => {
+      await lockAuthUser(tx, payload.sub);
+      const session = await tx.refreshToken.findUnique({
+        where: { id: payload.sessionId },
+        include: { user: true },
+      });
+      const isValid =
+        session &&
+        !session.revokedAt &&
+        session.expiresAt > new Date() &&
+        session.userId === payload.sub &&
+        matchesTokenHash(refreshToken, session.tokenHash);
+      if (!isValid) throw new UnauthorizedException('Invalid refresh token');
 
-    // Compare-and-set so concurrent refreshes cannot both rotate the same token.
-    const consumed = await this.prisma.refreshToken.updateMany({
-      where: {
-        id: session.id,
-        userId: payload.sub,
-        tokenHash: session.tokenHash,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      data: { revokedAt: new Date() },
+      // Logout can revoke this token while refresh holds the user lock.
+      const consumed = await tx.refreshToken.updateMany({
+        where: {
+          id: session.id,
+          userId: payload.sub,
+          tokenHash: session.tokenHash,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { revokedAt: new Date() },
+      });
+      if (consumed.count !== 1) throw new UnauthorizedException('Invalid refresh token');
+      return this.createSession(session.user.id, session.user.username, tx);
     });
-    if (consumed.count !== 1) throw new UnauthorizedException('Invalid refresh token');
-    return this.createSession(session.user.id, session.user.username);
   }
 
   async logout(refreshToken: string | undefined): Promise<void> {

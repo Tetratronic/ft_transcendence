@@ -2,11 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
-import { API_URL } from "@/lib/api";
-import { extractApiMessage } from "@/lib/api-client";
+import { apiFetch, extractApiMessage } from "@/lib/api-client";
 import { twoFactorCodeField } from "@/lib/auth-form-schema";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,12 +20,10 @@ const challengeSchema = z.object({ code: twoFactorCodeField });
 
 type ChallengeValues = z.input<typeof challengeSchema>;
 
-const CHALLENGE_RESOLVER = zodResolver(challengeSchema);
-
 export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
   const router = useRouter();
   const form = useForm<ChallengeValues>({
-    resolver: CHALLENGE_RESOLVER,
+    resolver: zodResolver(challengeSchema),
     defaultValues: { code: "" },
   });
   const { isSubmitting, errors } = form.formState;
@@ -34,20 +31,15 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
   async function onSubmit(values: ChallengeValues) {
     form.clearErrors("root");
     try {
-      const response = await fetch(`${API_URL}/auth/2fa/verify`, {
+      const response = await apiFetch("/auth/2fa/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        cache: "no-store",
         body: JSON.stringify({ code: values.code }),
       });
 
       if (!response.ok) {
         const body: unknown = await response.json().catch(() => null);
-        const message = extractApiMessage(
-          body,
-          "Invalid code. Try again.",
-        );
+        const message = extractApiMessage(body, "Invalid code. Try again.");
         toast.error(message);
         form.setError("root.server", { message });
         return;
@@ -57,8 +49,7 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      const message =
-        "The authentication service is unavailable. Try again.";
+      const message = "The authentication service is unavailable. Try again.";
       toast.error(message);
       form.setError("root.server", { message });
     }
@@ -73,31 +64,25 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
       className="space-y-4"
     >
       <FieldGroup>
-        <Controller
-          name="code"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="auth-2fa-code" className="text-base">
-                Authenticator or recovery code
-              </FieldLabel>
-              <Input
-                {...field}
-                id="auth-2fa-code"
-                autoCapitalize="none"
-                spellCheck={false}
-                autoComplete="one-time-code"
-                autoFocus
-                disabled={isSubmitting}
-                aria-invalid={fieldState.invalid}
-                aria-describedby={fieldState.invalid ? "auth-2fa-error" : undefined}
-              />
-              {fieldState.invalid ? (
-                <FieldError id="auth-2fa-error" errors={[fieldState.error]} />
-              ) : null}
-            </Field>
-          )}
-        />
+        <Field data-invalid={Boolean(errors.code)}>
+          <FieldLabel htmlFor="auth-2fa-code" className="text-base">
+            Authenticator or recovery code
+          </FieldLabel>
+          <Input
+            {...form.register("code")}
+            id="auth-2fa-code"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoComplete="one-time-code"
+            autoFocus
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.code)}
+            aria-describedby={errors.code ? "auth-2fa-error" : undefined}
+          />
+          {errors.code ? (
+            <FieldError id="auth-2fa-error" errors={[errors.code]} />
+          ) : null}
+        </Field>
         {errors.root?.server?.message ? (
           <p role="alert" className="text-sm text-destructive">
             {errors.root.server.message}
