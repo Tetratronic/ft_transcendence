@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { unlink } from 'fs/promises';
+import { basename, join } from 'path';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
@@ -25,7 +27,7 @@ export class TeamService {
   ) {
     const team = await db.teams.findFirst({
       where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
-      select: { id: true, Owner_id: true, name: true },
+      select: { id: true, Owner_id: true, name: true, imageUrl: true },
     });
     if (!team) throw new NotFoundException('team not found');
     return team;
@@ -169,7 +171,13 @@ export class TeamService {
     if (team.Owner_id !== actorId && !(await this.canManageAnyTeam(actorId)))
       throw new ForbiddenException('You cannot delete this team')
 
-    return await this.prisma.teams.delete({where:{id: team.id}});
+    const deleted = await this.prisma.teams.delete({where:{id: team.id}});
+
+    if (team.imageUrl) {
+      await unlink(join(process.cwd(), 'uploads', basename(team.imageUrl))).catch(() => undefined);
+    }
+
+    return deleted;
   }
 
 async findTeamMembers(id: string) {

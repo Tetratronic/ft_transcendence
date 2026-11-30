@@ -51,9 +51,15 @@ export default function TeamSettingsPage({
           title="Edit team"
           submitLabel="Save changes"
           initialValues={teamToFormValues(team)}
-          onSubmit={async (payload) => {
+          onSubmit={async ({ imageUrl: _ignoredImage, ...payload }) => {
+            void _ignoredImage;
             await teamApi.update(teamId, payload);
             await reload();
+          }}
+          onUploadImage={async (file) => {
+            const imageUrl = await teamApi.uploadTeamImage(team.id, file);
+            await reload();
+            return imageUrl;
           }}
           onDeleteImage={async () => {
             await teamApi.deleteAvatar(team.id);

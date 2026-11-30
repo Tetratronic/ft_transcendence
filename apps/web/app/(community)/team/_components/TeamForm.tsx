@@ -75,6 +75,7 @@ type TeamFormProps = {
   initialValues: TeamFormValues;
   slugHint?: string;
   onSubmit: (payload: ReturnType<typeof buildTeamPayload>) => Promise<void>;
+  onUploadImage?: (file: File) => Promise<string>;
   onDeleteImage?: () => Promise<void>;
   onCancel?: () => void;
 };
@@ -87,6 +88,7 @@ export default function TeamForm({
   initialValues,
   slugHint = "Used in the team URL.",
   onSubmit,
+  onUploadImage,
   onDeleteImage,
   onCancel,
 }: TeamFormProps) {
@@ -142,7 +144,9 @@ export default function TeamForm({
 
     setImageStatus("uploading");
     try {
-      const imageUrl = await teamApi.uploadImage(file);
+      const imageUrl = onUploadImage
+        ? await onUploadImage(file)
+        : await teamApi.uploadImage(file);
       setField("imageUrl", imageUrl);
       setImageStatus("done");
     } catch {
@@ -254,8 +258,8 @@ export default function TeamForm({
           </Field>
 
           <div className="grid gap-6 sm:grid-cols-2">
-            <Field label="CTF ranking" htmlFor="ranking" error={errors.ranking}>
-              <Input {...bindText("ranking")} placeholder="e.g. Top 50 on CTFtime" />
+            <Field label="Achievement" htmlFor="ranking" error={errors.ranking}>
+              <Input {...bindText("ranking")} placeholder="e.g. 1st place at DEFCON CTF" />
             </Field>
 
             <div className="space-y-2">
@@ -287,10 +291,13 @@ export default function TeamForm({
             <Label>Team photo</Label>
             <div className="flex items-center gap-4">
               <Avatar className="size-20">
-                <AvatarImage
-                  src={avatarSrc}
-                  alt={values.name ? `${values.name} photo` : "Team photo"}
-                />
+                {avatarSrc && (
+                  <AvatarImage
+                    key={avatarSrc}
+                    src={avatarSrc}
+                    alt={values.name ? `${values.name} photo` : "Team photo"}
+                  />
+                )}
                 <AvatarFallback>{getShortInitials(values.name, "TM")}</AvatarFallback>
               </Avatar>
 
@@ -336,7 +343,7 @@ export default function TeamForm({
               </div>
             </div>
 
-            {imageStatus === "done" && (
+            {imageStatus === "done" && !onUploadImage && (
               <p className="text-sm text-green-600">Photo uploaded. Save changes to apply it.</p>
             )}
             {imageError && <p className="text-sm text-destructive">{imageError}</p>}

@@ -82,24 +82,7 @@ export class ProfileService {
     take: 10,
   })
   } 
-  async updateUrl(Url: updateAvatar, userID: string) {
-    const user = await this.prisma.user.findUnique({
-      where: {
-        id: userID
-      },
-      include:{profile:{}}
-    });
-    if( !user){
-      throw new Error('User not found');
-    }
-    else{
-      const profile = await this.prisma.userProfile.update({
-        where: {id: user.profile?.id},
-        data: {imageUrl: Url.imageUrl}
-      })
-      return profile;
-    }
-  }
+
   async findMyProfile(userId: string) {
  
    const user = await this.prisma.user.findUnique({

@@ -67,19 +67,6 @@ export function formatShortDate(isoDate?: string | null): string {
   return isoDate ? isoDate.slice(0, 10) : "";
 }
 
-/** Formats the current local time for a given IANA timezone (e.g. "Africa/Casablanca"). */
-export function formatLocalTime(timezone?: string | null): string | null {
-  if (!timezone) return null;
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      timeStyle: "short",
-      timeZone: timezone,
-    }).format(new Date());
-  } catch {
-    return null;
-  }
-}
-
 /** Safely decodes a Next.js dynamic route parameter (which may be encoded or an array). */
 export function safeDecodeParam(value: string | string[] | undefined): string {
   const raw = Array.isArray(value) ? value[0] : (value ?? "");

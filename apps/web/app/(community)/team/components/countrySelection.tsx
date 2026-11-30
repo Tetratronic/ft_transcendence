@@ -27,6 +27,17 @@ export const COUNTRIES = Object.entries(countries.getNames("en"))
   .map(([code, name]) => ({ code, name }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
+/** Finds a country by its 2-letter ISO code (e.g. "MA") or English name (e.g. "Morocco"). */
+export function findCountry(value?: string | null) {
+  const normalized = value?.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return COUNTRIES.find(
+    (item) =>
+      item.code.toLowerCase() === normalized ||
+      item.name.toLowerCase() === normalized,
+  );
+}
+
 /** Turns a 2-letter ISO country code like "MA" into its flag emoji. */
 function codeToEmoji(code: string): string {
   return code
@@ -48,7 +59,7 @@ export default function CountrySelect({
   id = "country",
 }: Props) {
   const [open, setOpen] = useState(false);
-  const selectedCountry = COUNTRIES.find((item) => item.code === country);
+  const selectedCountry = findCountry(country);
 
   function handleSelect(code: string) {
     onChange(code);
@@ -99,7 +110,10 @@ export default function CountrySelect({
                     <span>{codeToEmoji(item.code)}</span>
                     <span className="flex-1">{item.name}</span>
                     <Check
-                      className={cn("size-4", country === item.code ? "opacity-100" : "opacity-0")}
+                      className={cn(
+                        "size-4",
+                        selectedCountry?.code === item.code ? "opacity-100" : "opacity-0",
+                      )}
                     />
                   </CommandItem>
                 ))}
