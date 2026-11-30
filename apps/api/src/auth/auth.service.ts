@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { OAuthProvider, type Prisma } from '@prisma/client';
+import { OAuthProvider, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { MailService } from '../mail/mail.service';
@@ -82,6 +82,11 @@ export class AuthService {
         emailVerified: false,
         profile: { create: { name: username, email } },
       },
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Username or email is already in use');
+      }
+      throw error;
     });
 
     // Account creation succeeded; a mail failure should not fail registration.
