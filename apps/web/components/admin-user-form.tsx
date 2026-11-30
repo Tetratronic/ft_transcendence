@@ -1,11 +1,23 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import type { ZodError } from "zod";
 import { createAdminUser, getAdminUser, updateAdminUser, type AdminUser, type GlobalRole } from "@/lib/admin-users-api";
+import { createAdminUserSchema, editAdminUserSchema, parseAdminRole } from "@/lib/admin-user-form-schema";
 
 const ROLES: GlobalRole[] = ["USER", "MODERATOR", "ADMIN"];
 const INPUT_CLASS =
   "mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white outline-none placeholder:text-gray-500 focus:border-red-500 disabled:text-gray-400";
+const ERROR_CLASS = "mt-1 text-xs text-red-500";
+
+function collectFieldErrors(error: ZodError): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? "");
+    if (key && !errors[key]) errors[key] = issue.message;
+  }
+  return errors;
+}
 
 type AdminUserFormProps = {
   canManage: boolean;
@@ -29,8 +41,18 @@ export function AdminUserForm(props: AdminUserFormProps) {
   const [loading, setLoading] = useState(mode !== "create");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  function clearFieldError(field: string) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (mode === "create" || !userId) return;
@@ -65,23 +87,46 @@ export function AdminUserForm(props: AdminUserFormProps) {
     event.preventDefault();
     if (!canManage || mode === "view" || submitting) return;
 
+    const createResult =
+      mode === "create"
+        ? createAdminUserSchema.safeParse({ email, username, password, role })
+        : null;
+    const editResult =
+      mode === "create"
+        ? null
+        : editAdminUserSchema.safeParse({
+            username,
+            role,
+            ...(email.trim() ? { email } : {}),
+            ...(password ? { password } : {}),
+          });
+
+    if (createResult && !createResult.success) {
+      setFieldErrors(collectFieldErrors(createResult.error));
+      return;
+    }
+    if (editResult && !editResult.success) {
+      setFieldErrors(collectFieldErrors(editResult.error));
+      return;
+    }
+
+    setFieldErrors({});
     setSubmitting(true);
     setError(null);
     try {
-      if (mode === "create") {
+      if (createResult?.success) {
         await createAdminUser({
-          email: email.trim(),
-          username: username.trim(),
-          password,
-          role,
+          email: createResult.data.email,
+          username: createResult.data.username,
+          password: createResult.data.password,
+          role: createResult.data.role,
         });
-      } else {
-        if (!userId) return;
+      } else if (editResult?.success && userId) {
         await updateAdminUser(userId, {
-          ...(email.trim() ? { email: email.trim() } : {}),
-          username: username.trim(),
-          role,
-          ...(password ? { password } : {}),
+          ...(editResult.data.email ? { email: editResult.data.email } : {}),
+          username: editResult.data.username,
+          role: editResult.data.role,
+          ...(editResult.data.password ? { password: editResult.data.password } : {}),
         });
       }
       onSaved();
@@ -135,36 +180,49 @@ export function AdminUserForm(props: AdminUserFormProps) {
           </button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="mt-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-4">
           <fieldset disabled={mode === "view" || submitting} className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-semibold text-gray-300">
               Username
               <input
                 type="text"
                 autoComplete="username"
-                required
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  clearFieldError("username");
+                }}
                 className={INPUT_CLASS}
               />
+              {fieldErrors.username ? (
+                <span role="alert" className={ERROR_CLASS}>
+                  {fieldErrors.username}
+                </span>
+              ) : null}
             </label>
             <label className="text-sm font-semibold text-gray-300">
               Email
               <input
                 type="email"
                 autoComplete="email"
-                required={mode === "create"}
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  clearFieldError("email");
+                }}
                 className={INPUT_CLASS}
               />
+              {fieldErrors.email ? (
+                <span role="alert" className={ERROR_CLASS}>
+                  {fieldErrors.email}
+                </span>
+              ) : null}
             </label>
             <label className="text-sm font-semibold text-gray-300">
               Password
               <input
                 type="password"
                 autoComplete="new-password"
-                required={mode === "create"}
                 placeholder={
                   mode === "view"
                     ? "Not shown"
@@ -173,16 +231,24 @@ export function AdminUserForm(props: AdminUserFormProps) {
                       : "Password"
                 }
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  clearFieldError("password");
+                }}
                 className={INPUT_CLASS}
               />
+              {fieldErrors.password ? (
+                <span role="alert" className={ERROR_CLASS}>
+                  {fieldErrors.password}
+                </span>
+              ) : null}
             </label>
             {mode !== "view" && canChangeRole ? (
               <label className="text-sm font-semibold text-gray-300">
                 Role
                 <select
                   value={role}
-                  onChange={(event) => setRole(event.target.value as GlobalRole)}
+                  onChange={(event) => setRole(parseAdminRole(event.target.value))}
                   className={INPUT_CLASS}
                 >
                   {ROLES.map((item) => (
@@ -191,6 +257,11 @@ export function AdminUserForm(props: AdminUserFormProps) {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.role ? (
+                  <span role="alert" className={ERROR_CLASS}>
+                    {fieldErrors.role}
+                  </span>
+                ) : null}
               </label>
             ) : (
               <label className="text-sm font-semibold text-gray-300">

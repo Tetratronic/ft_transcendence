@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Globe, ImagePlus, LoaderCircle, X } from "lucide-react";
 import { API_URL } from "@/lib/api";
+import {
+  POST_CONTENT_MAX,
+  postCategoryIdSchema,
+  postContentSchema,
+  validatePostImage,
+} from "@/lib/post-form-schema";
 import { createPost, getCategories, updatePost, uploadPostImage, type Category, type Post } from "@/lib/posts-api";
 
 export type CreatePostProps = {
@@ -40,7 +46,11 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const canSubmit = content.trim() !== "" && categoryId !== "" && !submitting && !uploading;
+  const canSubmit =
+    postContentSchema.safeParse(content).success &&
+    (teamContext || postCategoryIdSchema.safeParse(categoryId).success) &&
+    !submitting &&
+    !uploading;
 
   // Close the popup (use the parent's function if there is one, otherwise go back)
   function close() {
@@ -106,6 +116,12 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
     e.target.value = "";
     if (!file) return;
 
+    const imageError = validatePostImage(file);
+    if (imageError) {
+      setError(imageError);
+      return;
+    }
+
     setUploading(true);
     setError("");
     try {
@@ -122,19 +138,25 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
     e.preventDefault();
     if (!canSubmit) return;
 
+    const contentResult = postContentSchema.safeParse(content);
+    if (!contentResult.success) {
+      setError(contentResult.error.issues[0]?.message ?? "Write something before posting.");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
     try {
       if (post) {
         const updated = await updatePost(post.id, {
-          content: content.trim(),
+          content: contentResult.data,
           imageUrl,
           ...(teamContext ? {} : { categoryId }),
         });
         onUpdated?.(updated);
       } else {
         const created = await createPost({
-          content: content.trim(),
+          content: contentResult.data,
           imageUrl: imageUrl ?? undefined,
           ...(teamContext ? { teamId } : { categoryId }),
         });
@@ -174,8 +196,7 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="What's happening?"
-              maxLength={50000}
-              required
+              maxLength={POST_CONTENT_MAX}
               disabled={submitting}
               className="mt-2 min-h-32 w-full resize-none bg-transparent text-xl outline-none placeholder:text-gray-500"
             />
