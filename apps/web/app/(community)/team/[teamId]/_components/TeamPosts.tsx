@@ -28,12 +28,13 @@ const PAGE_SIZE = 10;
 type TeamPostsProps = {
   teamId: string;
   viewerRole: ViewerRole;
+  refreshKey?: number;
 };
 
-export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
+export default function TeamPosts({ teamId, viewerRole, refreshKey = 0 }: TeamPostsProps) {
   const router = useRouter();
   const { user } = useCurrentUser();
-  const [pageState, setPageState] = useState({ teamId, page: 1 });
+  const [pageState, setPageState] = useState({ teamId, refreshKey, page: 1 });
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<{
     key: string;
@@ -45,15 +46,17 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Reset to page 1 automatically whenever teamId changes.
-  const page = pageState.teamId === teamId ? pageState.page : 1;
+  // Reset to page 1 automatically whenever teamId or refreshKey changes.
+  const page =
+    pageState.teamId === teamId && pageState.refreshKey === refreshKey ? pageState.page : 1;
   const setPage = (updater: (current: number) => number) =>
     setPageState((prev) => ({
       teamId,
-      page: updater(prev.teamId === teamId ? prev.page : 1),
+      refreshKey,
+      page: updater(prev.teamId === teamId && prev.refreshKey === refreshKey ? prev.page : 1),
     }));
 
-  const requestKey = `${teamId}:${page}:${reloadKey}`;
+  const requestKey = `${teamId}:${page}:${reloadKey}:${refreshKey}`;
   const reload = () => setReloadKey((count) => count + 1);
 
   const canModerate = user?.role === "ADMIN" || user?.role === "MODERATOR";
@@ -70,7 +73,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
 
         // If the last post on this page was deleted, step back one page.
         if (json.items.length === 0 && page > 1) {
-          setPageState({ teamId, page: page - 1 });
+          setPageState({ teamId, refreshKey, page: page - 1 });
           return;
         }
         setResult({ key: requestKey, data: json, error: null });
@@ -85,7 +88,7 @@ export default function TeamPosts({ teamId, viewerRole }: TeamPostsProps) {
       });
 
     return () => controller.abort();
-  }, [teamId, page, requestKey]);
+  }, [teamId, page, refreshKey, requestKey]);
 
   const loading = result?.key !== requestKey;
   const data = result?.data ?? null;
