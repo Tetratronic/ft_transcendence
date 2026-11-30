@@ -140,7 +140,6 @@ export function buildTeamPayload(values: TeamFormValues) {
     github: optionalText(values.github),
     discord: optionalText(values.discord),
     ctftimeUrl: optionalText(values.ctftimeUrl),
-    imageUrl: optionalText(values.imageUrl),
     status: values.status,
   };
 }

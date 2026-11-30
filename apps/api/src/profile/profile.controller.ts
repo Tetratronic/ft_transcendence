@@ -4,7 +4,6 @@ import { ProfileService } from './profile.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
-import { updateAvatar } from './dto/update-avatar.dto';
 
 
 

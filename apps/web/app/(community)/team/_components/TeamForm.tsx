@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Trash2, Upload } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,7 +22,6 @@ import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import SpecializationMultiSelect from "../components/checkboxChoices";
 import CountrySelect from "../components/countrySelection";
 import SelectOption from "../components/selectOptions";
-import { teamApi } from "../_lib/team-api";
 import {
   buildTeamPayload,
   slugify,
@@ -74,7 +73,10 @@ type TeamFormProps = {
   submitLabel: string;
   initialValues: TeamFormValues;
   slugHint?: string;
-  onSubmit: (payload: ReturnType<typeof buildTeamPayload>) => Promise<void>;
+  onSubmit: (
+    payload: ReturnType<typeof buildTeamPayload>,
+    pendingImageFile: File | null,
+  ) => Promise<void>;
   onUploadImage?: (file: File) => Promise<string>;
   onDeleteImage?: () => Promise<void>;
   onCancel?: () => void;
@@ -99,7 +101,15 @@ export default function TeamForm({
   const [imageStatus, setImageStatus] = useState<ImageStatus>("idle");
   const [deletingImage, setDeletingImage] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    };
+  }, [pendingPreviewUrl]);
 
   // Stop auto-updating the slug once an existing slug exists or the user edits it.
   const [slugEdited, setSlugEdited] = useState(Boolean(initialValues.slug));
@@ -142,11 +152,16 @@ export default function TeamForm({
       return;
     }
 
+    if (!onUploadImage) {
+      setPendingImageFile(file);
+      setPendingPreviewUrl(URL.createObjectURL(file));
+      setImageStatus("done");
+      return;
+    }
+
     setImageStatus("uploading");
     try {
-      const imageUrl = onUploadImage
-        ? await onUploadImage(file)
-        : await teamApi.uploadImage(file);
+      const imageUrl = await onUploadImage(file);
       setField("imageUrl", imageUrl);
       setImageStatus("done");
     } catch {
@@ -162,8 +177,17 @@ export default function TeamForm({
   }
 
   async function handleDeleteImage() {
-    if (!values.imageUrl || deletingImage) return;
+    if ((!values.imageUrl && !pendingImageFile) || deletingImage) return;
     setImageError(null);
+
+    if (!onUploadImage) {
+      setPendingImageFile(null);
+      setPendingPreviewUrl(null);
+      setField("imageUrl", "");
+      setImageStatus("idle");
+      return;
+    }
+
     setDeletingImage(true);
     try {
       if (onDeleteImage) await onDeleteImage();
@@ -186,7 +210,7 @@ export default function TeamForm({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(buildTeamPayload(values));
+      await onSubmit(buildTeamPayload(values), pendingImageFile);
     } catch (err) {
       setServerError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -194,7 +218,8 @@ export default function TeamForm({
     }
   }
 
-  const avatarSrc = getAvatarUrl(values.imageUrl);
+  const avatarSrc = pendingPreviewUrl ?? getAvatarUrl(values.imageUrl);
+  const hasPhoto = Boolean(pendingPreviewUrl || values.imageUrl);
   const photoBusy = imageStatus === "uploading" || deletingImage;
 
   return (
@@ -320,11 +345,11 @@ export default function TeamForm({
                     {imageStatus === "uploading" ? <Loader2 className="animate-spin" /> : <Upload />}
                     {imageStatus === "uploading"
                       ? "Uploading…"
-                      : values.imageUrl
+                      : hasPhoto
                         ? "Replace photo"
                         : "Upload photo"}
                   </Button>
-                  {values.imageUrl && (
+                  {hasPhoto && (
                     <Button
                       type="button"
                       variant="destructive"
@@ -343,8 +368,8 @@ export default function TeamForm({
               </div>
             </div>
 
-            {imageStatus === "done" && !onUploadImage && (
-              <p className="text-sm text-green-600">Photo uploaded. Save changes to apply it.</p>
+            {pendingImageFile && !onUploadImage && (
+              <p className="text-sm text-green-600">Photo selected. It will upload when you submit.</p>
             )}
             {imageError && <p className="text-sm text-destructive">{imageError}</p>}
           </div>

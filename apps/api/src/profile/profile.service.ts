@@ -5,8 +5,6 @@ import {
 } from '@nestjs/common';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PrismaService } from '../prisma/prisma.service';
-
-import { updateAvatar } from './dto/update-avatar.dto';
 import { Prisma } from '@prisma/client';
 
 const PUBLIC_PROFILE_SELECT = {
