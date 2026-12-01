@@ -119,7 +119,7 @@ export function getFeed(input: { page?: number; category?: string | null; signal
 }
 
 export function getPost(id: string, signal?: AbortSignal): Promise<Post> {
-  return request<Post>(`/posts/${id}`, { signal });
+  return request<Post>(`/posts/${encodeURIComponent(id)}`, { signal });
 }
 
 export function getCategories(signal?: AbortSignal): Promise<Category[]> {
@@ -144,41 +144,41 @@ export function uploadPostImage(file: File) {
 
 export function deletePost(id: string): Promise<{ id: string }> {
   return withMutationToast(
-    request<{ id: string }>(`/posts/${id}`, { method: "DELETE" }),
+    request<{ id: string }>(`/posts/${encodeURIComponent(id)}`, { method: "DELETE" }),
     "Post deleted.",
   );
 }
 
 export function likePost(postId: string): Promise<LikeResult> {
-  return request<LikeResult>(`/posts/${postId}/likes`, { method: "POST" });
+  return request<LikeResult>(`/posts/${encodeURIComponent(postId)}/likes`, { method: "POST" });
 }
 
 export function unlikePost(postId: string): Promise<LikeResult> {
-  return request<LikeResult>(`/posts/${postId}/likes`, { method: "DELETE" });
+  return request<LikeResult>(`/posts/${encodeURIComponent(postId)}/likes`, { method: "DELETE" });
 }
 
 export function getComments(postId: string, page = 1, signal?: AbortSignal) {
   const params = new URLSearchParams({ page: String(page), limit: "10" });
-  return request<CommentsResponse>(`/posts/${postId}/comments?${params.toString()}`, { signal });
+  return request<CommentsResponse>(`/posts/${encodeURIComponent(postId)}/comments?${params.toString()}`, { signal });
 }
 
 export function createComment(postId: string, content: string): Promise<CreatedComment> {
   return withMutationToast(
-    request<CreatedComment>(`/posts/${postId}/comments`, json("POST", { content })),
+    request<CreatedComment>(`/posts/${encodeURIComponent(postId)}/comments`, json("POST", { content })),
     "Comment added.",
   );
 }
 
 export function deleteComment(postId: string, commentId: string): Promise<DeletedComment> {
   return withMutationToast(
-    request<DeletedComment>(`/posts/${postId}/comments/${commentId}`, { method: "DELETE" }),
+    request<DeletedComment>(`/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`, { method: "DELETE" }),
     "Comment deleted.",
   );
 }
 
 export function updatePost(id: string, input: UpdatePostInput): Promise<Post> {
   return withMutationToast(
-    request<Post>(`/posts/${id}`, json("PATCH", input)),
+    request<Post>(`/posts/${encodeURIComponent(id)}`, json("PATCH", input)),
     "Post updated.",
   );
 }

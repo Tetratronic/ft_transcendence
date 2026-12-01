@@ -3,6 +3,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { CreatePostDto } from "./dto/create-post.dto";
 import { POST_UPLOAD_URL_PREFIX } from "./posts.constants"
 import { deleteImageFile, resolvePostUploadPath } from './image_files'
+import { matchesImageMagicBytes } from './image-magic'
 import {attachCounts} from '../feed/post.counts'
 import { BadRequestException } from '@nestjs/common';
 import { GlobalRole } from '@prisma/client';
@@ -227,7 +228,20 @@ export class PostsService{
         return deleted
     }
 
-    saveImageUrl(file: Express.Multer.File, userId: string) {
+    async saveImageUrl(file: Express.Multer.File, userId: string) {
+        const header = Buffer.alloc(12);
+        const handle = await fs.open(file.path, 'r');
+        try {
+            await handle.read(header, 0, 12, 0);
+        } finally {
+            await handle.close();
+        }
+
+        if (!matchesImageMagicBytes(file.mimetype, header)) {
+            await fs.unlink(file.path).catch(() => undefined);
+            throw new BadRequestException('File content is not a valid image');
+        }
+
         return { imageUrl: `${POST_UPLOAD_URL_PREFIX}${userId}/${file.filename}`, size: file.size }
     }
 

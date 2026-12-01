@@ -9,6 +9,7 @@ import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
 import { ApiError, deletePost, getPost, likePost, unlikePost, type Post } from "@/lib/posts-api";
+import { postIdSchema } from "@/lib/post-form-schema";
 
 export default function PostDetailPage() {
   const router = useRouter();
@@ -28,7 +29,8 @@ export default function PostDetailPage() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    if (!id) {
+    const parsed = postIdSchema.safeParse(id ?? "");
+    if (!parsed.success) {
       setLoading(false);
       setNotFound(true);
       return;
@@ -40,7 +42,7 @@ export default function PostDetailPage() {
     setNotFound(false);
     setPost(null);
 
-    getPost(id, controller.signal)
+    getPost(parsed.data, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setPost(data);
       })
