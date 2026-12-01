@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Search } from "lucide-react";
-
 import { SearchPagination } from "@/components/search/search-pagination";
 import { UserResultCard } from "@/components/search/user-result-card";
 import { CreatePost } from "@/components/ui/create-post";
@@ -12,6 +11,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { deletePost, getCategories, likePost, unlikePost, type Category, type Post } from "@/lib/posts-api";
 import { searchPosts, searchTeams, searchUsers, type SearchPage, type SearchResponse,type SearchSort, type SearchSource, type TeamSearchResponse, type UserSearchResponse} from "@/lib/search-api";
 import TeamCard from "../team/components/TeamCard";
+import { parseSearchSort, parseSearchSource, SEARCH_QUERY_MAX, searchFiltersSchema, type SearchFilters, type SearchTab } from "./_lib/search-filters";
 
 const SORTS: { label: string; value: SearchSort }[] = [
   { label: "Newest", value: "newest" },
@@ -26,8 +26,6 @@ const SOURCES: { label: string; value: SearchSource }[] = [
   { label: "Team posts", value: "team" },
 ];
 
-type SearchTab = "posts" | "people" | "teams";
-
 const TABS: { label: string; value: SearchTab }[] = [
   { label: "Posts", value: "posts" },
   { label: "People", value: "people" },
@@ -38,15 +36,6 @@ const TAB_LABELS: Record<SearchTab, { one: string; many: string }> = {
   posts: { one: "post", many: "posts" },
   people: { one: "person", many: "people" },
   teams: { one: "team", many: "teams" },
-};
-
-type AppliedSearch = {
-  tab: SearchTab;
-  q: string;
-  category: string;
-  source: SearchSource;
-  sort: SearchSort;
-  hasImage: boolean;
 };
 
 export default function SearchPage() {
@@ -73,18 +62,17 @@ export default function SearchPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
 
-  const [applied, setApplied] = useState<AppliedSearch | null>(null);
+  const [applied, setApplied] = useState<SearchFilters | null>(null);
 
   function applyFilters() {
-    const q = query.trim();
-
-    if (tab !== "posts" && q === "") {
-      setError("Type something to search.");
+    const result = searchFiltersSchema.safeParse({ tab, q: query, category, source, sort, hasImage });
+    if (!result.success) {
+      setError(result.error.issues[0]?.message ?? "Invalid search.");
       return;
     }
 
     setPage(1);
-    setApplied({ tab, q, category, source, sort, hasImage });
+    setApplied(result.data);
   }
 
   useEffect(() => {
@@ -287,6 +275,7 @@ export default function SearchPage() {
             aria-label="Search posts, people or teams"
             placeholder="Search posts, people or teams"
             autoComplete="off"
+            maxLength={SEARCH_QUERY_MAX}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -332,7 +321,6 @@ export default function SearchPage() {
           <button
             type="button"
             onClick={applyFilters}
-            disabled={query.trim() === ""}
             className="mt-2 h-9 rounded-full bg-post-blue px-4 text-sm font-bold text-post-white disabled:opacity-50"
           >
             Search
@@ -360,7 +348,7 @@ export default function SearchPage() {
             <select
               value={source}
               onChange={(event) => {
-                setSource(event.target.value as SearchSource);
+                setSource(parseSearchSource(event.target.value));
               }}
               aria-label="Source"
               className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
@@ -375,7 +363,7 @@ export default function SearchPage() {
             <select
               value={sort}
               onChange={(event) => {
-                setSort(event.target.value as SearchSort);
+                setSort(parseSearchSort(event.target.value));
               }}
               aria-label="Sort by"
               className="h-9 rounded-full border border-post-border bg-post-card px-3 text-sm font-semibold text-post-text outline-none focus:border-post-blue"
