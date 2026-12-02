@@ -10,7 +10,7 @@ export const twoFactorCodeField = z
     "Enter a 6-digit authenticator code or a 16-character recovery code.",
   ));
 
-const emailField = z
+export const emailField = z
   .string()
   .trim()
   .pipe(z.email("Enter a valid email address.").max(320));

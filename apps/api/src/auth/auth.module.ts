@@ -8,9 +8,10 @@ import { JwtStrategy } from './jwt.strategy';
 import { TwoFactorService } from './two-factor.service';
 import { UsersModule } from '../users/users.module';
 import { MailModule } from '../mail/mail.module';
+import { WebsocketModule } from '../websocket/websocket.module';
 
 @Module({
-  imports: [JwtModule.register({}), UsersModule, MailModule],
+  imports: [JwtModule.register({}), UsersModule, MailModule, WebsocketModule],
   controllers: [AuthController],
   providers: [
     AuthService,
