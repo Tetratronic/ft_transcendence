@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { authenticator } from 'otplib';
 import { PrismaService } from '../prisma/prisma.service';
+import type { SocketGateway } from '../websocket/websocket.gateway';
 import type { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
 
@@ -37,15 +38,18 @@ function fixture() {
   });
   const auth = { createSession: jest.fn().mockResolvedValue(session) };
   const throttlerStorage = { increment: jest.fn().mockResolvedValue({ isBlocked: false }) };
+  const sockets = { disconnectUser: jest.fn() };
   return {
     service: new TwoFactorService(
       prisma as unknown as PrismaService,
       config,
       auth as unknown as AuthService,
       throttlerStorage,
+      sockets as unknown as SocketGateway,
     ),
     auth,
     throttlerStorage,
+    sockets,
     tx,
     user,
   };

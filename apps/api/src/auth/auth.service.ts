@@ -13,6 +13,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
+import { SocketGateway } from '../websocket/websocket.gateway';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
@@ -65,6 +66,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly mailService: MailService,
+    private readonly sockets: SocketGateway,
   ) {}
 
   async register(dto: RegisterDto): Promise<{ message: string }> {
@@ -150,6 +152,12 @@ export class AuthService {
     };
     const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
     if (!user?.email || !user.passwordHash) return result;
+    if (
+      user.passwordResetExpiresAt &&
+      user.passwordResetExpiresAt.getTime() > Date.now() + VERIFICATION_LIFETIME_MS - VERIFICATION_COOLDOWN_MS
+    ) {
+      return result;
+    }
 
     const token = randomBytes(32).toString('hex');
     const url = new URL('/reset-password', this.configService.getOrThrow<string>('FRONTEND_URL'));
@@ -161,7 +169,11 @@ export class AuthService {
         passwordResetExpiresAt: new Date(Date.now() + VERIFICATION_LIFETIME_MS),
       },
     });
-    await this.mailService.sendPasswordReset(user.email, url.toString());
+    try {
+      await this.mailService.sendPasswordReset(user.email, url.toString());
+    } catch {
+      this.logger.error('Password reset email delivery failed');
+    }
     return result;
   }
 
@@ -190,6 +202,7 @@ export class AuthService {
         data: { revokedAt: new Date() },
       });
     });
+    this.sockets.disconnectUser(user.id);
     return { message: 'Password reset. Sign in with your new password.' };
   }
 
@@ -283,6 +296,7 @@ export class AuthService {
         where: { id: payload.sessionId, userId: payload.sub, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      this.sockets.disconnectUser(payload.sub);
     } catch {
       // Cookie clearing still completes when the token is expired or malformed.
     }

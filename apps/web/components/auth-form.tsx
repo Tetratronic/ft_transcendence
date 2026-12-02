@@ -12,7 +12,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { ResendVerificationForm } from "@/components/resend-verification-form";
 import { TwoFactorChallengeForm } from "@/components/two-factor-challenge-form";
 import { API_URL } from "@/lib/api";
-import { extractApiMessage } from "@/lib/api-client";
+import { extractApiMessage, markRefreshed } from "@/lib/api-client";
 import {
   createAuthSchema,
   type AuthMode,
@@ -124,6 +124,7 @@ export function AuthForm({
         setTwoFactorRequired(true);
         return;
       }
+      markRefreshed();
       toast.success("Signed in.");
       router.replace("/dashboard");
       router.refresh();
