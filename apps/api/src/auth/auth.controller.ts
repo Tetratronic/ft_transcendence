@@ -211,7 +211,7 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('logout')
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
-    await this.authService.logout(request.cookies?.refresh_token);
+    await this.authService.logout(request.cookies?.refresh_token, request.cookies?.access_token);
     this.clearAllCookies(response);
   }
 

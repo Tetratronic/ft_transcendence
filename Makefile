@@ -5,6 +5,9 @@
 
 -include .env
 
+COMPOSE_FLAGS := $(if $(filter mailpit,$(strip $(SMTP_HOST))),--profile dev,)
+
+ifeq ($(filter up,$(MAKECMDGOALS)),)
 POSTGRES_USER     ?= transcendence
 POSTGRES_DB       ?= transcendence
 POSTGRES_PORT     ?= 5432
@@ -29,14 +32,15 @@ export SMTP_PORT            ?= 1025
 export SMTP_FROM            ?= Ring Zero <noreply@example.com>
 export SMTP_REQUIRE_TLS     ?= false
 export SMTP_SECURE          ?= false
+endif
 
-.PHONY: help dev install db demo api web test build clean check-auth-env check-db-env
+.PHONY: help up dev install db demo api web test build clean check-auth-env check-db-env
 
 up:
-	docker compose up --build
+	docker compose $(COMPOSE_FLAGS) up --build
 
 help:
-	@printf '%s\n' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
+	@printf '%s\n' 'make up    - build and start the Docker Compose stack (enables mailpit when SMTP_HOST=mailpit)' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
 
 dev: check-auth-env check-db-env
 	$(MAKE) install
