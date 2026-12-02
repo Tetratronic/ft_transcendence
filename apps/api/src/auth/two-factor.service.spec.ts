@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
-import * as bcrypt from 'bcrypt';
 import { authenticator } from 'otplib';
 import { PrismaService } from '../prisma/prisma.service';
 import type { SocketGateway } from '../websocket/websocket.gateway';
 import type { AuthService } from './auth.service';
+import { hashPassword } from './password-hashing';
 import { TwoFactorService } from './two-factor.service';
 
 const session = { accessToken: 'access', refreshToken: 'refresh' };
@@ -94,7 +94,7 @@ it('requires a password plus authenticator code to disable', async () => {
   const { service, user } = fixture();
   const now = 1800000000000;
   const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
-  user.passwordHash = await bcrypt.hash('correct password', 4);
+  user.passwordHash = await hashPassword('correct password');
 
   const { manualKey } = await service.setup(user.id);
   await service.enable(user.id, authenticator.generate(manualKey));
@@ -157,7 +157,7 @@ it('rotates only with a fresh TOTP and clears the replacement codes when disabli
   const { service, user } = fixture();
   const now = 1800000000000;
   const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
-  user.passwordHash = await bcrypt.hash('correct password', 4);
+  user.passwordHash = await hashPassword('correct password');
   const { manualKey } = await service.setup(user.id);
   const totp = authenticator.generate(manualKey);
   await expect(service.regenerateRecoveryCodes(user.id, totp)).rejects.toMatchObject({ status: 400 });

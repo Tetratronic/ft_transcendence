@@ -8,7 +8,6 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OAuthProvider, Prisma } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,6 +17,7 @@ import type { ForgotPasswordDto } from './dto/forgot-password.dto';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
+import { hashPassword, verifyPassword } from './password-hashing';
 
 const VERIFICATION_LIFETIME_MS = 60 * 60 * 1000;
 const VERIFICATION_COOLDOWN_MS = 60_000;
@@ -79,7 +79,7 @@ export class AuthService {
     if (existing?.email === email) throw new ConflictException('An account with this email already exists');
     if (existing?.username === username) throw new ConflictException('This username is already in use');
 
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const passwordHash = await hashPassword(dto.password);
     const user = await this.prisma.user.create({
       data: {
         email,
@@ -185,7 +185,7 @@ export class AuthService {
     });
     if (!user) throw new BadRequestException('Invalid or expired password reset link');
 
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const passwordHash = await hashPassword(dto.password);
     await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.updateMany({
         where: {
@@ -208,7 +208,7 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<LoginResult> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
-    if (!user?.passwordHash || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+    if (!user?.passwordHash || !(await verifyPassword(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }
     if (!user.emailVerified) {

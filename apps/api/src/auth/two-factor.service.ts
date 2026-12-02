@@ -6,13 +6,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectThrottlerStorage, ThrottlerException, type ThrottlerStorage } from '@nestjs/throttler';
 import type { Prisma } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { authenticator } from 'otplib';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { SocketGateway } from '../websocket/websocket.gateway';
 import { AuthService, lockAuthUser } from './auth.service';
+import { verifyPassword } from './password-hashing';
 
 const ISSUER = 'Ring Zero';
 const STEP_MS = 30_000;
@@ -143,7 +143,7 @@ export class TwoFactorService {
   async disable(userId: string, password: string | undefined, code: string): Promise<void> {
     await this.withLockedUser(userId, async (tx, user) => {
       if (!user.twoFactorEnabled) throw new BadRequestException('Two-factor authentication is not enabled.');
-      if (user.passwordHash && (!password || !(await bcrypt.compare(password, user.passwordHash)))) {
+      if (user.passwordHash && (!password || !(await verifyPassword(password, user.passwordHash)))) {
         throw new UnauthorizedException('Invalid password.');
       }
       if (!this.codeUpdate(user, code)) throw new BadRequestException('Invalid authenticator or recovery code.');

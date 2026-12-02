@@ -7,8 +7,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { GlobalRole, Prisma } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
 import { lockAuthUser } from '../auth/auth.service';
+import { hashPassword } from '../auth/password-hashing';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -107,7 +107,7 @@ export class AdminUsersService {
       throw new ConflictException('This username is already in use');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const passwordHash = await hashPassword(dto.password);
     try {
       return await this.prisma.user.create({
         data: {
@@ -179,7 +179,7 @@ export class AdminUsersService {
     if (dto.username !== undefined) data.username = dto.username.trim();
     if (dto.role !== undefined) data.role = dto.role;
     if (dto.password !== undefined) {
-      data.passwordHash = await bcrypt.hash(dto.password, 12);
+      data.passwordHash = await hashPassword(dto.password);
     }
 
     if (Object.keys(data).length === 0) {

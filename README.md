@@ -202,7 +202,7 @@ Browser ──HTTPS (TLS 1.2/1.3 :8443)──► NGINX Reverse Proxy
 
 - **NestJS 12.6 (Express Platform) & TypeScript 5**: Modular dependency-injected architecture organized into 18 domain modules.
 - **Prisma ORM 6.19**: Type-safe database client, multi-file domain schema (`apps/api/prisma/schema/*.prisma`), interactive transactions, and versioned SQL migrations.
-- **Passport.js (`passport-jwt`, `passport-github2`), `bcrypt`, `otplib`, & Node `crypto`**: Cookie-based JWT access/refresh authentication, GitHub OAuth 2.0, `bcrypt` password hashing (12 salt rounds), SHA-256 refresh token hashing, and AES-256-GCM encrypted TOTP 2FA with QR codes (`qrcode`).
+- **Passport.js (`passport-jwt`, `passport-github2`), `argon2`, `otplib`, & Node `crypto`**: Cookie-based JWT access/refresh authentication, GitHub OAuth 2.0, Argon2id password hashing, SHA-256 refresh token hashing, and AES-256-GCM encrypted TOTP 2FA with QR codes (`qrcode`).
 - **Socket.IO (`@nestjs/websockets`)**: Authenticated real-time gateways for direct chat, presence, and live notifications.
 - **Validation & Hardening**: Global `ValidationPipe` (`class-validator` / `class-transformer`), `Zod` WebSocket payload schemas, `helmet` HTTP security headers, `@nestjs/throttler` rate limiting, `multer` file upload filtering, `nodemailer` SMTP delivery, and `@nestjs/swagger` API docs in development.
 
@@ -290,7 +290,7 @@ erDiagram
 
 | Feature | Description | Team Member(s) |
 | :--- | :--- | :--- |
-| **Email & Password Authentication** | Secure signup, login, logout, email verification, resend-verification, and forgot/reset password flows via SMTP, backed by `bcrypt` password hashes and rotating `httpOnly` JWT/refresh cookies. | `abenkaro` |
+| **Email & Password Authentication** | Secure signup, login, logout, email verification, resend-verification, and forgot/reset password flows via SMTP, backed by Argon2id password hashes and rotating `httpOnly` JWT/refresh cookies. | `abenkaro` |
 | **GitHub OAuth 2.0** | Sign-in with GitHub, automatic profile creation and account linking, and a 2FA challenge when enabled. | `abenkaro` |
 | **Two-Factor Authentication (2FA)** | Optional TOTP 2FA setup with QR code & manual secret, AES-256-GCM encryption at rest, route rate limiting, 8 single-use recovery codes with regeneration, and login challenge verification. | `abenkaro` |
 | **User Profiles & Settings** | Personal (`/profile`), public (`/profile/[username]`), and settings (`/profile/settings`) views featuring hacker level, skills/interests/tools tags, 9 social/CTF platform links, country flag, live local time by IANA timezone, and account deletion. | `zel-yama` |
@@ -350,7 +350,7 @@ We claim **6 Major modules (12 pts)** and **6 Minor modules (6 pts)** for a tota
 
 #### 4. User Management — Standard User Management and Authentication (Major — 2 pts)
 - **Justification**: Every user needs a secure identity, customizable profile, avatar, and friend network with real-time presence visibility.
-- **Implementation**: `AuthModule` handles registration, `bcrypt` hashing, email verification, password reset, and `httpOnly` cookie sessions with automatic 401 refresh in `apiFetch()`. `ProfileModule` and `AvatarModule` provide profile editing (`/profile/settings`) and validated avatar uploads (`POST /avatar`, `DELETE /avatar/me`) with initials/default fallbacks, while `FriendsModule` + `SocketGateway` surface live online badges.
+- **Implementation**: `AuthModule` handles registration, Argon2id hashing, email verification, password reset, and `httpOnly` cookie sessions with automatic 401 refresh in `apiFetch()`. `ProfileModule` and `AvatarModule` provide profile editing (`/profile/settings`) and validated avatar uploads (`POST /avatar`, `DELETE /avatar/me`) with initials/default fallbacks, while `FriendsModule` + `SocketGateway` surface live online badges.
 - **Team Members**: `abenkaro`, `zel-yama`, `mhoussas`.
 
 #### 5. User Management — Advanced Permissions System (Major — 2 pts)

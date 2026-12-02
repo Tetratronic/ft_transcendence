@@ -7,6 +7,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { UsersService } from '../users/users.service';
 import type { SocketGateway } from '../websocket/websocket.gateway';
 import { AuthService } from './auth.service';
+import { hashPassword } from './password-hashing';
 
 interface StoredRefreshToken {
   id: string;
@@ -87,8 +88,27 @@ function makeFixture() {
     sockets as unknown as SocketGateway,
   );
 
-  return { service, sessions, jwtService, sockets };
+  return { service, sessions, jwtService, sockets, prisma };
 }
+
+describe('AuthService password login', () => {
+  it('accepts the correct password for an Argon2id hash', async () => {
+    const { service, prisma } = makeFixture();
+    const password = 'correct password';
+    const passwordHash = await hashPassword(password);
+    const user = { id: 'user-1', username: 'alice', emailVerified: true, passwordHash };
+
+    expect(passwordHash).toMatch(/^\$argon2id\$/);
+    prisma.user.findUnique.mockResolvedValueOnce(user);
+    await expect(service.login({ email: 'alice@example.com', password: 'wrong password' }))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+
+    prisma.user.findUnique.mockResolvedValueOnce(user);
+    await expect(service.login({ email: 'alice@example.com', password })).resolves.toMatchObject({
+      requiresTwoFactor: false,
+    });
+  });
+});
 
 describe('AuthService refresh token SHA-256 hashing', () => {
   it('hashes refresh tokens with SHA-256 and rotates valid sessions', async () => {
@@ -124,8 +144,8 @@ describe('AuthService refresh token SHA-256 hashing', () => {
       UnauthorizedException,
     );
 
-    // A legacy bcrypt-shaped hash (60 bytes) is safely rejected without throwing RangeError.
-    stored.tokenHash = '$2b$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
+    // A stored hash of the wrong length is rejected without throwing RangeError.
+    stored.tokenHash = 'a'.repeat(60);
     await expect(service.refresh(first.refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );

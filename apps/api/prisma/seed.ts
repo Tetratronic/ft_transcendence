@@ -1,5 +1,5 @@
 import { GlobalRole, PrismaClient, HackerLevel } from "@prisma/client";
-import * as bcrypt from "bcrypt";
+import { hashPassword } from "../src/auth/password-hashing";
 import { getSeedOptions } from "../src/prisma/seed-options";
 
 const prisma = new PrismaClient();
@@ -87,7 +87,7 @@ async function seedCategories() {
 
 async function seedUsers() {
   for (const user of USERS) {
-    const passwordHash = await bcrypt.hash(user.password, 12);
+    const passwordHash = await hashPassword(user.password);
 
     const profileData = {
       name: user.name,
