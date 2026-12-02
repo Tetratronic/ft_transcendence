@@ -51,11 +51,19 @@ async function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
 }
 
 function lastRefreshAt(): number {
-  return Number(window.localStorage.getItem(LAST_REFRESH_KEY)) || 0;
+  try {
+    return Number(window.localStorage.getItem(LAST_REFRESH_KEY)) || 0;
+  } catch {
+    return 0;
+  }
 }
 
-function markRefreshed(): void {
-  window.localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
+export function markRefreshed(): void {
+  try {
+    window.localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage errors in private/restricted browser contexts.
+  }
 }
 
 function refreshSession(requestVersion: number): Promise<boolean> {
