@@ -11,6 +11,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:
 import { authenticator } from 'otplib';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
+import { SocketGateway } from '../websocket/websocket.gateway';
 import { AuthService, lockAuthUser } from './auth.service';
 
 const ISSUER = 'Ring Zero';
@@ -38,6 +39,7 @@ export class TwoFactorService {
     config: ConfigService,
     private readonly auth: AuthService,
     @InjectThrottlerStorage() private readonly throttlerStorage: ThrottlerStorage,
+    private readonly sockets: SocketGateway,
   ) {
     const raw = config.getOrThrow<string>('TWO_FACTOR_ENCRYPTION_KEY').trim();
     this.key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
@@ -69,8 +71,8 @@ export class TwoFactorService {
     return { manualKey, qr };
   }
 
-  enable(userId: string, code: string) {
-    return this.withLockedUser(userId, async (tx, user) => {
+  async enable(userId: string, code: string) {
+    const result = await this.withLockedUser(userId, async (tx, user) => {
       if (user.twoFactorEnabled) {
         throw new BadRequestException('Two-factor authentication is already enabled.');
       }
@@ -82,6 +84,8 @@ export class TwoFactorService {
       const session = await this.auth.createSession(userId, user.username, tx);
       return { recoveryCodes, session };
     });
+    this.sockets.disconnectUser(userId);
+    return result;
   }
 
   regenerateRecoveryCodes(userId: string, code: string) {
@@ -136,8 +140,8 @@ export class TwoFactorService {
     });
   }
 
-  disable(userId: string, password: string | undefined, code: string): Promise<void> {
-    return this.withLockedUser(userId, async (tx, user) => {
+  async disable(userId: string, password: string | undefined, code: string): Promise<void> {
+    await this.withLockedUser(userId, async (tx, user) => {
       if (!user.twoFactorEnabled) throw new BadRequestException('Two-factor authentication is not enabled.');
       if (user.passwordHash && (!password || !(await bcrypt.compare(password, user.passwordHash)))) {
         throw new UnauthorizedException('Invalid password.');
@@ -154,6 +158,7 @@ export class TwoFactorService {
         },
       });
     });
+    this.sockets.disconnectUser(userId);
   }
 
   private recoveryCodeHash(code: string): string {

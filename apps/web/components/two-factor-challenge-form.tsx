@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
-import { apiFetch, extractApiMessage } from "@/lib/api-client";
+import { apiFetch, extractApiMessage, markRefreshed } from "@/lib/api-client";
 import { twoFactorCodeField } from "@/lib/auth-form-schema";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +45,7 @@ export function TwoFactorChallengeForm({ onBack }: { onBack: () => void }) {
         return;
       }
 
+      markRefreshed();
       toast.success("Signed in.");
       router.replace("/dashboard");
       router.refresh();

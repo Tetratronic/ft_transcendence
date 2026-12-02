@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import type { MailService } from '../mail/mail.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { UsersService } from '../users/users.service';
+import type { SocketGateway } from '../websocket/websocket.gateway';
 import { AuthService } from './auth.service';
 
 interface StoredRefreshToken {
@@ -76,15 +77,17 @@ function makeFixture() {
   });
 
   const jwtService = new JwtService();
+  const sockets = { disconnectUser: jest.fn() };
   const service = new AuthService(
     prisma as unknown as PrismaService,
     {} as UsersService,
     jwtService,
     config,
     {} as MailService,
+    sockets as unknown as SocketGateway,
   );
 
-  return { service, sessions, jwtService };
+  return { service, sessions, jwtService, sockets };
 }
 
 describe('AuthService refresh token SHA-256 hashing', () => {

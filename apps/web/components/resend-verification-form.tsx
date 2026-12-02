@@ -3,6 +3,8 @@
 import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
 import { API_URL } from "@/lib/api";
+import { extractApiMessage } from "@/lib/api-client";
+import { emailField } from "@/lib/auth-form-schema";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -33,6 +35,13 @@ export function ResendVerificationForm({
     if (pending || cooldown > 0) return;
     const address =
       email ?? String(new FormData(event.currentTarget).get("email") ?? "");
+    const parsed = emailField.safeParse(address);
+    if (!parsed.success) {
+      setMessage(null);
+      setError(parsed.error.issues[0]?.message ?? "Enter a valid email address.");
+      return;
+    }
+
     setPending(true);
     setError(null);
     setMessage(null);
@@ -41,13 +50,20 @@ export function ResendVerificationForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ email: address.trim().toLowerCase() }),
+        body: JSON.stringify({ email: parsed.data.toLowerCase() }),
       });
+      const body: unknown = await response.json().catch(() => null);
       if (response.status === 429) {
         setCooldown(60);
-        throw new Error("Too many requests. Wait 1 minute and try again.");
+        throw new Error(
+          extractApiMessage(body, "Too many requests. Wait 1 minute and try again."),
+        );
       }
-      if (!response.ok) throw new Error("Could not send a verification link. Try again.");
+      if (!response.ok) {
+        throw new Error(
+          extractApiMessage(body, "Could not send a verification link. Try again."),
+        );
+      }
       setCooldown(60);
       toast.success("Verification email requested.");
       setMessage(
@@ -65,7 +81,7 @@ export function ResendVerificationForm({
   }
 
   return (
-    <form onSubmit={onSubmit} aria-busy={pending} className="w-full">
+    <form noValidate onSubmit={onSubmit} aria-busy={pending} className="w-full">
       <FieldGroup>
         {email ? (
           <p className="text-sm text-muted-foreground">
