@@ -21,6 +21,8 @@ const PAGE_TITLES: ReadonlyArray<readonly [prefix: string, title: string]> = [
   ["/profile/settings", "Settings"],
   ["/profile", "Profile"],
   ["/search", "Search"],
+  ["/dashboard/admin", "Admin"],
+  ["/dashboard/posts", "Post"],
   ["/dashboard", "Home"],
 ];
 
