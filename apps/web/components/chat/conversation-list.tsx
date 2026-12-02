@@ -99,7 +99,7 @@ export function ConversationList({
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-sm font-medium">{name}</span>
-                    {participant && (
+                    {participant && conversation.canSendMessage && (
                       <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
                         <span
                           aria-hidden="true"
@@ -108,6 +108,11 @@ export function ConversationList({
                           }`}
                         />
                         {participant.isOnline ? "Online" : "Offline"}
+                      </span>
+                    )}
+                    {!conversation.canSendMessage && (
+                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                        Read-only
                       </span>
                     )}
                   </span>

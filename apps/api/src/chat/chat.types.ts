@@ -49,6 +49,8 @@ export interface ChatMessagePreview {
   sender: Pick<ChatUserSummary, 'id' | 'username'>;
 }
 
+export type ChatDisabledReason = 'NOT_FRIENDS' | 'BLOCKED' | 'UNAVAILABLE';
+
 export interface ChatConversationSummary {
   conversationId: string;
   type: ConversationType;
@@ -57,6 +59,8 @@ export interface ChatConversationSummary {
   updatedAt: Date;
   unreadCount: number;
   lastMessage: ChatMessagePreview | null;
+  canSendMessage: boolean;
+  disabledReason: ChatDisabledReason | null;
   participant: (ChatUserSummary & { isOnline: boolean }) | null;
 }
 

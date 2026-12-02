@@ -75,7 +75,7 @@ export function ChatShell() {
     }) => {
       setConversations((prev) =>
         prev.map((conversation) =>
-          conversation.participant?.id === userId
+          conversation.canSendMessage && conversation.participant?.id === userId
             ? { ...conversation, participant: { ...conversation.participant, isOnline } }
             : conversation,
         ),
@@ -150,6 +150,8 @@ export function ChatShell() {
             key={activeConversationId}
             conversationId={activeConversationId}
             participant={activeConversation?.participant ?? null}
+            canSendMessage={activeConversation?.canSendMessage ?? false}
+            disabledReason={activeConversation?.disabledReason ?? null}
             currentUserId={user?.id ?? null}
             onBack={() => setActiveConversationId(null)}
             onActivity={refreshConversations}
