@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <>
       <header>
         <h1>Privacy Policy</h1>
-        <p>Last updated <time dateTime="2026-11-20">November 20, 2026</time></p>
+        <p>Last updated <time dateTime="2026-12-02">December 2, 2026</time></p>
       </header>
       <section>
         <h2>Your account</h2>
@@ -20,7 +20,9 @@ export default function PrivacyPage() {
           username, and a hash of your password. We use your email to verify
           your account and send password reset links through our email provider.
           If you sign in with GitHub, we use your GitHub account ID and username
-          to create or recognize your Ring Zero account.
+          to create or recognize your Ring Zero account. If you enable
+          two-factor authentication, we store an encrypted authenticator secret
+          and hashes of your single-use recovery codes.
         </p>
       </section>
       <section>
@@ -41,9 +43,12 @@ export default function PrivacyPage() {
         <h2>Cookies and sign-in</h2>
         <p>
           Ring Zero uses cookies to recognize your session. The access cookie
-          lasts 15 minutes, and a second cookie can renew your session for up
-          to 30 days. Signing out clears both from your browser. GitHub sign-in
-          uses a temporary cookie to verify the sign-in request.
+          lasts 15 minutes, a refresh cookie can renew your session for up to
+          30 days, and a session-hint cookie helps detect active sessions across
+          reloads. Signing out clears them from your browser. When two-factor
+          authentication is enabled, a 5-minute challenge cookie is used during
+          sign-in verification. GitHub sign-in uses a temporary cookie to verify
+          the sign-in request.
         </p>
       </section>
       <section>

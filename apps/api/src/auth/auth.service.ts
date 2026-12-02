@@ -152,23 +152,28 @@ export class AuthService {
     };
     const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
     if (!user?.email || !user.passwordHash) return result;
-    if (
-      user.passwordResetExpiresAt &&
-      user.passwordResetExpiresAt.getTime() > Date.now() + VERIFICATION_LIFETIME_MS - VERIFICATION_COOLDOWN_MS
-    ) {
-      return result;
-    }
 
     const token = randomBytes(32).toString('hex');
-    const url = new URL('/reset-password', this.configService.getOrThrow<string>('FRONTEND_URL'));
-    url.searchParams.set('token', token);
-    await this.prisma.user.update({
-      where: { id: user.id },
+    const now = Date.now();
+    // Claim the cooldown in the same update that rotates the reset token.
+    const updated = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        passwordHash: { not: null },
+        OR: [
+          { passwordResetExpiresAt: null },
+          { passwordResetExpiresAt: { lte: new Date(now + VERIFICATION_LIFETIME_MS - VERIFICATION_COOLDOWN_MS) } },
+        ],
+      },
       data: {
         passwordResetTokenHash: hashToken(token),
-        passwordResetExpiresAt: new Date(Date.now() + VERIFICATION_LIFETIME_MS),
+        passwordResetExpiresAt: new Date(now + VERIFICATION_LIFETIME_MS),
       },
     });
+    if (updated.count !== 1) return result;
+
+    const url = new URL('/reset-password', this.configService.getOrThrow<string>('FRONTEND_URL'));
+    url.searchParams.set('token', token);
     try {
       await this.mailService.sendPasswordReset(user.email, url.toString());
     } catch {
@@ -288,17 +293,37 @@ export class AuthService {
     });
   }
 
-  async logout(refreshToken: string | undefined): Promise<void> {
-    if (!refreshToken) return;
-    try {
-      const payload = await this.jwtService.verifyAsync<RefreshTokenPayload>(refreshToken, { secret: this.refreshSecret });
-      await this.prisma.refreshToken.updateMany({
-        where: { id: payload.sessionId, userId: payload.sub, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      this.sockets.disconnectUser(payload.sub);
-    } catch {
-      // Cookie clearing still completes when the token is expired or malformed.
+  async logout(refreshToken: string | undefined, accessToken?: string): Promise<void> {
+    let disconnectedUserId: string | null = null;
+    if (refreshToken) {
+      try {
+        const payload = await this.jwtService.verifyAsync<RefreshTokenPayload>(refreshToken, { secret: this.refreshSecret });
+        await this.prisma.refreshToken.updateMany({
+          where: { id: payload.sessionId, userId: payload.sub, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        disconnectedUserId = payload.sub;
+      } catch {
+        // Cookie clearing still completes when the token is expired or malformed.
+      }
+    }
+
+    if (!disconnectedUserId && accessToken) {
+      try {
+        const payload = await this.jwtService.verifyAsync<{ sub?: unknown; scope?: unknown }>(
+          accessToken,
+          { secret: this.accessSecret },
+        );
+        if (typeof payload.sub === 'string' && payload.sub.length > 0 && payload.scope === undefined) {
+          disconnectedUserId = payload.sub;
+        }
+      } catch {
+        // Ignore expired or invalid access tokens during logout.
+      }
+    }
+
+    if (disconnectedUserId) {
+      this.sockets.disconnectUser(disconnectedUserId);
     }
   }
 
