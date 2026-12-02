@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class ChatListQueryDto {
   @IsOptional()
@@ -7,9 +7,10 @@ export class ChatListQueryDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limit?: number;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   cursor?: string;
 }

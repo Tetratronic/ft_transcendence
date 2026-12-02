@@ -1,8 +1,5 @@
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
-import type { ChatConversation } from "@/lib/chat-api";
-
-export type ConversationListState = "loading" | "error" | "ready";
-export type MessageState = "idle" | "loading" | "error" | "ready";
+import type { ChatConversation, ChatDisabledReason } from "@/lib/chat-api";
 
 export function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -51,4 +48,26 @@ export function formatDate(value: string) {
 
 export function friendDisplayName(friend: Friendship["friend"]) {
   return friend.profile?.name?.trim() || friend.username;
+}
+
+export function getDisabledMessage(reason: ChatDisabledReason | null | undefined): string {
+  switch (reason) {
+    case "BLOCKED":
+      return "You can’t send messages in this conversation because one user has blocked the other.";
+    case "NOT_FRIENDS":
+      return "You are no longer friends with this user. Add them as a friend again to send messages.";
+    default:
+      return "You can no longer send messages in this conversation.";
+  }
+}
+
+export function getDisabledStatusLabel(reason: ChatDisabledReason | null | undefined): string {
+  switch (reason) {
+    case "BLOCKED":
+      return "Blocked";
+    case "NOT_FRIENDS":
+      return "Not friends";
+    default:
+      return "Read-only";
+  }
 }

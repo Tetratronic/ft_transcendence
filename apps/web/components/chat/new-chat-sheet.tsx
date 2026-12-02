@@ -33,14 +33,12 @@ export function NewChatSheet({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setFriendsState("loading");
-    setFriendsError(null);
-    setCreateError(null);
 
     void getFriends()
       .then((result) => {
         if (!active) return;
         setFriends(result.filter((friendship) => friendship.status === "ACCEPTED"));
+        setFriendsError(null);
         setFriendsState("ready");
       })
       .catch((error: unknown) => {
@@ -53,6 +51,14 @@ export function NewChatSheet({
       active = false;
     };
   }, [open]);
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      setCreateError(null);
+      setFriendSearch("");
+    }
+    onOpenChange(nextOpen);
+  }
 
   const filteredFriends = useMemo(() => {
     const query = friendSearch.trim().toLocaleLowerCase();
@@ -78,7 +84,7 @@ export function NewChatSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent side="right" className="dark app-theme w-96! max-w-[calc(100vw-1rem)] gap-0 p-0">
         <SheetHeader className="border-b border-border/60">
           <SheetTitle>Start a conversation</SheetTitle>

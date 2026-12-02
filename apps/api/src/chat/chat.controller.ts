@@ -2,12 +2,12 @@ import { Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@
 import { Request as ExpressRequest } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
+import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ReadMessagesDto } from './dto/read-messages.dto';
 import { SendMessageDto } from './dto/send-message.dto';
-import { ChatGateway } from './chat.gateway';
 
 interface AuthenticatedRequest extends ExpressRequest {
   user: AccessTokenPayload;
@@ -22,7 +22,7 @@ export class ChatController {
   ) {}
 
   @Get('conversations')
-  async listConversations(
+  listConversations(
     @Request() req: AuthenticatedRequest,
     @Query() query: ChatListQueryDto,
   ) {
@@ -30,7 +30,7 @@ export class ChatController {
   }
 
   @Post('conversations')
-  async createConversation(
+  createConversation(
     @Request() req: AuthenticatedRequest,
     @Body() dto: CreateConversationDto,
   ) {
@@ -38,7 +38,7 @@ export class ChatController {
   }
 
   @Get('conversations/:conversationId/messages')
-  async getConversationMessages(
+  getConversationMessages(
     @Request() req: AuthenticatedRequest,
     @Param('conversationId') conversationId: string,
     @Query() query: ChatListQueryDto,
@@ -52,37 +52,25 @@ export class ChatController {
     @Param('conversationId') conversationId: string,
     @Body() dto: SendMessageDto,
   ) {
-    const result = await this.chatService.sendMessageWithDelivery(
+    const message = await this.chatService.sendMessage(
       req.user.sub,
       conversationId,
-      dto,
+      dto.content,
     );
-    if (result.created) {
-      this.chatGateway.publishMessage(conversationId, result.message);
-    }
-    return result.message;
+    this.chatGateway.publishMessage(conversationId, message);
+    return message;
   }
 
   @Post('conversations/:conversationId/read')
-  async markConversationAsRead(
+  markConversationAsRead(
     @Request() req: AuthenticatedRequest,
     @Param('conversationId') conversationId: string,
     @Body() dto: ReadMessagesDto,
   ) {
-    const readState = await this.chatService.markConversationAsRead(
+    return this.chatService.markConversationAsRead(
       req.user.sub,
       conversationId,
       dto.lastReadMessageId,
     );
-    this.chatGateway.publishReadState(conversationId, {
-      userId: req.user.sub,
-      ...readState,
-    });
-    return readState;
-  }
-
-  @Get('unread-count')
-  async getUnreadCount(@Request() req: AuthenticatedRequest) {
-    return this.chatService.getUnreadCount(req.user.sub);
   }
 }
