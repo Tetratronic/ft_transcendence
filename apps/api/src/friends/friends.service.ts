@@ -1,4 +1,5 @@
 import { NotificationsService } from '../notifications/notifications.service';
+import { SocketGateway } from '../websocket/websocket.gateway';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { FriendshipStatus } from '@prisma/client';
@@ -6,7 +7,11 @@ import { FriendshipStatus } from '@prisma/client';
 
 @Injectable()
 export class FriendsService {
-    constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly notifications: NotificationsService,
+        private readonly sockets: SocketGateway,
+    ) {}
 
     async sendFriendRequest(requesterId: string, addresseeId: string) {
         if (requesterId === addresseeId) {
@@ -80,7 +85,7 @@ export class FriendsService {
             throw new BadRequestException('Friend request is not pending');
         }
 
-        return this.notifications.withNotification(async (tx) => {
+        const accepted = await this.notifications.withNotification(async (tx) => {
             const [result] = await tx.friendship.updateManyAndReturn({
                 where: { id: requestId, status: FriendshipStatus.PENDING },
                 data: { status: FriendshipStatus.ACCEPTED },
@@ -96,6 +101,10 @@ export class FriendsService {
               },
             };
         });
+
+        this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(request.requesterId, '/chat');
+        return accepted;
     }
 
     async rejectOrCancelRequest(userId: string, requestId: string) {
@@ -111,9 +120,19 @@ export class FriendsService {
             throw new ForbiddenException('You are not authorized to modify this request');
         }
 
-        return this.prisma.friendship.delete({
+        const deleted = await this.prisma.friendship.delete({
             where: { id: requestId },
         });
+
+        if (deleted.status === FriendshipStatus.ACCEPTED) {
+            const otherUserId =
+                deleted.requesterId === userId ? deleted.addresseeId : deleted.requesterId;
+            this.sockets.notifyUser(deleted.requesterId, '/chat');
+            this.sockets.notifyUser(deleted.addresseeId, '/chat');
+            this.sockets.notifyUser(otherUserId, '/friends');
+        }
+
+        return deleted;
     }
 
     async getFriendsList(userId: string) {
@@ -183,12 +202,18 @@ export class FriendsService {
             },
         });
 
-        return this.prisma.block.create({
+        const block = await this.prisma.block.create({
             data: {
                 blockerId: userId,
                 blockedId: targetUserId,
             },
         });
+
+        this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(targetUserId, '/chat');
+        this.sockets.notifyUser(targetUserId, '/friends');
+
+        return block;
     }
 
     async unblockUser(userId: string, targetUserId: string) {
@@ -205,9 +230,14 @@ export class FriendsService {
             throw new NotFoundException('Block record not found');
         }
 
-        return this.prisma.block.delete({
+        const deleted = await this.prisma.block.delete({
             where: { id: block.id },
         });
+
+        this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(targetUserId, '/chat');
+
+        return deleted;
     }
 
     async getOutgoingPendingRequests(userId: string) {

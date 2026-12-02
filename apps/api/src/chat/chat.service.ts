@@ -10,6 +10,7 @@ import { SocketGateway } from '../websocket/websocket.gateway';
 import {
   chatMessageSelect,
   type ChatConversationPage,
+  type ChatDisabledReason,
   type ChatMessagePage,
   type ChatMessagePayload,
   type ChatReadStatePayload,
@@ -58,21 +59,12 @@ export class ChatService {
       throw new NotFoundException('User not found.');
     }
 
-    const friendship = await this.prisma.friendship.findFirst({
-      where: {
-        status: FriendshipStatus.ACCEPTED,
-        OR: [
-          { requesterId: userId, addresseeId: otherUserId },
-          { requesterId: otherUserId, addresseeId: userId },
-        ],
-      },
-      select: { id: true },
-    });
-    if (!friendship) {
-      throw new ForbiddenException('You must be friends with this user to start a conversation.');
-    }
-
     await this.assertNotBlocked(userId, otherUserId);
+    await this.assertAreFriends(
+      userId,
+      otherUserId,
+      'You must be friends with this user to start a conversation.',
+    );
 
     const [directUserLowId, directUserHighId] = [userId, otherUserId].sort();
     const pairKey = { directUserLowId_directUserHighId: { directUserLowId, directUserHighId } };
@@ -166,15 +158,25 @@ export class ChatService {
       .map((p) => p.conversation.participants[0]?.user.id)
       .filter((id): id is string => Boolean(id));
 
-    const [unreadCounts, acceptedFriendIds] = await Promise.all([
+    const [unreadCounts, acceptedFriendIds, blockedUserIds] = await Promise.all([
       this.getUnreadCounts(userId, conversationIds),
       this.getAcceptedFriendIds(userId, otherUserIds),
+      this.getBlockedUserIds(userId, otherUserIds),
     ]);
 
     return {
       conversations: participants.map((entry) => {
         const otherUser = entry.conversation.participants[0]?.user;
-        const canSeePresence = otherUser ? acceptedFriendIds.has(otherUser.id) : false;
+        const isBlocked = otherUser ? blockedUserIds.has(otherUser.id) : false;
+        const isFriend = otherUser ? acceptedFriendIds.has(otherUser.id) : false;
+        const disabledReason: ChatDisabledReason | null = !otherUser
+          ? 'UNAVAILABLE'
+          : isBlocked
+            ? 'BLOCKED'
+            : !isFriend
+              ? 'NOT_FRIENDS'
+              : null;
+        const canSendMessage = disabledReason === null;
 
         return {
           conversationId: entry.conversationId,
@@ -184,10 +186,12 @@ export class ChatService {
           updatedAt: entry.conversation.updatedAt,
           unreadCount: unreadCounts.get(entry.conversationId) ?? 0,
           lastMessage: entry.conversation.messages[0] ?? null,
+          canSendMessage,
+          disabledReason,
           participant: otherUser
             ? {
                 ...otherUser,
-                isOnline: canSeePresence && this.sockets.isUserOnline(otherUser.id),
+                isOnline: canSendMessage && this.sockets.isUserOnline(otherUser.id),
               }
             : null,
         };
@@ -285,6 +289,11 @@ export class ChatService {
     }
 
     await this.assertNotBlocked(userId, otherParticipant.userId);
+    await this.assertAreFriends(
+      userId,
+      otherParticipant.userId,
+      'You must be friends with this user to send messages.',
+    );
 
     const message = await this.prisma.$transaction(async (tx) => {
       const created = await tx.message.create({
@@ -467,6 +476,50 @@ export class ChatService {
     return new Set(
       friendships.map((f) => (f.requesterId === userId ? f.addresseeId : f.requesterId)),
     );
+  }
+
+  private async getBlockedUserIds(
+    userId: string,
+    candidateIds: string[],
+  ): Promise<Set<string>> {
+    if (candidateIds.length === 0) {
+      return new Set();
+    }
+
+    const blocks = await this.prisma.block.findMany({
+      where: {
+        OR: [
+          { blockerId: userId, blockedId: { in: candidateIds } },
+          { blockerId: { in: candidateIds }, blockedId: userId },
+        ],
+      },
+      select: { blockerId: true, blockedId: true },
+    });
+
+    return new Set(
+      blocks.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId)),
+    );
+  }
+
+  private async assertAreFriends(
+    userId: string,
+    otherUserId: string,
+    message: string,
+  ): Promise<void> {
+    const friendship = await this.prisma.friendship.findFirst({
+      where: {
+        status: FriendshipStatus.ACCEPTED,
+        OR: [
+          { requesterId: userId, addresseeId: otherUserId },
+          { requesterId: otherUserId, addresseeId: userId },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!friendship) {
+      throw new ForbiddenException(message);
+    }
   }
 
   private async assertNotBlocked(userId: string, otherUserId: string): Promise<void> {
