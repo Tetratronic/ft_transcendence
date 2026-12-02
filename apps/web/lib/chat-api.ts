@@ -18,6 +18,8 @@ export type ChatMessagePreview = {
   sender: Pick<ChatUser, "id" | "username">;
 };
 
+export type ChatDisabledReason = "NOT_FRIENDS" | "BLOCKED" | "UNAVAILABLE";
+
 export type ChatConversation = {
   conversationId: string;
   type: "DIRECT";
@@ -26,6 +28,8 @@ export type ChatConversation = {
   updatedAt: string;
   unreadCount: number;
   lastMessage: ChatMessagePreview | null;
+  canSendMessage: boolean;
+  disabledReason: ChatDisabledReason | null;
   participant: (ChatUser & { isOnline: boolean }) | null;
 };
 

@@ -8,6 +8,7 @@ import {
   getChatMessages,
   markChatConversationRead,
   type ChatConversation,
+  type ChatDisabledReason,
   type ChatMessage,
 } from "@/lib/chat-api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,18 +17,30 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Message, MessageAvatar, MessageContent, MessageHeader } from "@/components/ui/message";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate, formatTime, getErrorMessage, initials, userName } from "./chat-utils";
+import {
+  formatDate,
+  formatTime,
+  getDisabledMessage,
+  getDisabledStatusLabel,
+  getErrorMessage,
+  initials,
+  userName,
+} from "./chat-utils";
 import { MessageComposer } from "./message-composer";
 
 export function ConversationThread({
   conversationId,
   participant,
+  canSendMessage,
+  disabledReason,
   currentUserId,
   onBack,
   onActivity,
 }: {
   conversationId: string;
   participant: ChatConversation["participant"];
+  canSendMessage: boolean;
+  disabledReason: ChatDisabledReason | null;
   currentUserId: string | null;
   onBack: () => void;
   onActivity: () => void;
@@ -161,7 +174,8 @@ export function ConversationThread({
   }
 
   const title = userName(participant);
-  const isOnline = Boolean(participant?.isOnline);
+  const isOnline = canSendMessage && Boolean(participant?.isOnline);
+  const disabledMessage = !canSendMessage ? getDisabledMessage(disabledReason) : null;
 
   return (
     <section
@@ -186,21 +200,27 @@ export function ConversationThread({
         </Avatar>
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">{title}</h2>
-          <p
-            role="status"
-            aria-live="polite"
-            className={`flex items-center gap-1.5 text-xs ${
-              isOnline ? "text-emerald-400" : "text-muted-foreground"
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`size-2 shrink-0 rounded-full ${
-                isOnline ? "bg-emerald-500" : "bg-muted-foreground/60"
+          {canSendMessage ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className={`flex items-center gap-1.5 text-xs ${
+                isOnline ? "text-emerald-400" : "text-muted-foreground"
               }`}
-            />
-            <span>{isOnline ? "Online" : "Offline"}</span>
-          </p>
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full ${
+                  isOnline ? "bg-emerald-500" : "bg-muted-foreground/60"
+                }`}
+              />
+              <span>{isOnline ? "Online" : "Offline"}</span>
+            </p>
+          ) : (
+            <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+              {getDisabledStatusLabel(disabledReason)}
+            </p>
+          )}
         </div>
       </header>
 
@@ -241,7 +261,9 @@ export function ConversationThread({
                 <MessageCircle aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No messages yet</EmptyTitle>
-              <EmptyDescription>Send a message to start the conversation.</EmptyDescription>
+              <EmptyDescription>
+                {disabledMessage ?? "Send a message to start the conversation."}
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
@@ -328,7 +350,13 @@ export function ConversationThread({
         )}
       </div>
 
-      <MessageComposer conversationId={conversationId} onSent={handleMessageSent} />
+      <MessageComposer
+        conversationId={conversationId}
+        disabled={!canSendMessage}
+        disabledMessage={disabledMessage}
+        onSent={handleMessageSent}
+        onSendFailed={onActivity}
+      />
     </section>
   );
 }
