@@ -132,7 +132,7 @@ To build and launch the complete production-like stack (**PostgreSQL 17**, **Nes
 docker compose --profile dev up --build
 ```
 
-*(Alternatively, if using an external SMTP server configured in `.env`, run `make up` or `docker compose up --build`.)*
+*(Alternatively, run `make up`—which automatically enables the `dev` profile when `SMTP_HOST=mailpit`—or `docker compose up --build` if using an external SMTP server configured in `.env`.)*
 
 On startup, the containers automatically:
 1. Initialize PostgreSQL and wait for health checks (`pg_isready`).
@@ -148,7 +148,7 @@ On startup, the containers automatically:
 
 #### Seeded Demo Accounts (`SEED_DEMO_USERS=true`)
 
-For a local demo, set `SEED_DEMO_USERS=true` in `.env` before starting Compose.
+For a local demo, set `SEED_DEMO_USERS=true` in `.env` before starting Compose (seeds 6 demo accounts in `apps/api/prisma/seed.ts`; primary evaluation accounts below).
 
 | Role | Email | Username | Password |
 | :--- | :--- | :--- | :--- |
@@ -208,8 +208,8 @@ Browser ──HTTPS (TLS 1.2/1.3 :8443)──► NGINX Reverse Proxy
 
 ### Database & Infrastructure
 
-- **PostgreSQL 17 (`postgres:17-alpine`)**: Chosen for strict relational integrity across 15 interconnected tables, ACID transactions (critical for atomic notification writes, direct-conversation pair uniqueness, and row-level `SELECT ... FOR UPDATE` locking during 2FA verification), native `TEXT[]` array columns for skills/categories, and fast case-insensitive filtering.
-- **Docker Compose & NGINX**: Layer-cached BuildKit builds running as non-root `node` user with `pnpm` workspaces (`pnpm@12.15.0`), container healthchecks, loopback-only database port binding, and NGINX TLS termination + WebSocket upgrade routing.
+- **PostgreSQL 17 (`postgres:17-alpine`)**: Chosen for strict relational integrity across 19 interconnected tables, ACID transactions (critical for atomic notification writes, direct-conversation pair uniqueness, and row-level `SELECT ... FOR UPDATE` locking during 2FA verification), native `TEXT[]` array columns for skills/categories, and fast case-insensitive filtering.
+- **Docker Compose & NGINX**: Layer-cached builds running as non-root `node` user with `pnpm` workspaces (`pnpm@12.15.0`), container healthchecks, loopback-only database port binding, and NGINX TLS termination + WebSocket upgrade routing.
 - **Testing & Quality**: **Jest** (API unit specs), **PGlite** (`@electric-sql/pglite` for running real PostgreSQL SQL migration tests in-memory), and Node's built-in `node:test` runner (infrastructure and frontend tests).
 
 ### Justification of Major Technical Choices
@@ -222,7 +222,7 @@ Browser ──HTTPS (TLS 1.2/1.3 :8443)──► NGINX Reverse Proxy
 
 ## Database Schema
 
-The Prisma schema is organized into six domain files under `apps/api/prisma/schema/` (`schema.prisma`, `user.prisma`, `social.prisma`, `team.prisma`, `post.prisma`, `chat.prisma`, `notification.prisma`).
+The Prisma schema is organized into `schema.prisma` plus six domain files under `apps/api/prisma/schema/` (`user.prisma`, `social.prisma`, `team.prisma`, `post.prisma`, `chat.prisma`, `notification.prisma`).
 
 ### Entity-Relationship Diagram
 
@@ -265,7 +265,7 @@ erDiagram
 | Domain | Model | Key Fields & Data Types | Relationships & Constraints |
 | :--- | :--- | :--- | :--- |
 | **Users & Auth** | `User` | `id` (`String @id`), `email` (`String? @unique`), `username` (`String @unique`), `role` (`GlobalRole`: `USER`\|`MODERATOR`\|`ADMIN`), `passwordHash` (`String?`), `twoFactorEnabled` (`Boolean`), `twoFactorSecret` (`String?`), `twoFactorRecoveryCodeHashes` (`String[]`), `emailVerified` (`Boolean`) | 1:1 `userProfile`; 1:N `OAuthAccount`, `RefreshToken`, `Post`, `Like`, `Comment`, `Notification`. |
-| **Users & Auth** | `userProfile` | `id` (`String`), `id_user` (`String @unique`), `name`, `lastName`, `bio`, `headline`, `imageUrl`, `country`, `timezone` (`String?`), `skills`, `interests`, `tools` (`String[]`), `level` (`HackerLevel`), social/CTF URLs | Belongs to `User` (`onDelete: Cascade`). |
+| **Users & Auth** | `userProfile` | `id` (`String`), `id_user` (`String @unique`), `name`, `lastName`, `bio`, `headline`, `imageUrl`, `country` (`String?`), `skills`, `interests`, `tools` (`String[]`), `level` (`HackerLevel`), social/CTF URLs | Belongs to `User` (`onDelete: Cascade`). |
 | **Users & Auth** | `OAuthAccount` | `id` (`String`), `userId` (`String`), `provider` (`OAuthProvider`: `GITHUB`), `providerAccountId` (`String`) | Belongs to `User`; `@@unique([provider, providerAccountId])`. |
 | **Users & Auth** | `RefreshToken` | `id` (`String`), `userId` (`String`), `tokenHash` (`String @unique`), `expiresAt` (`DateTime`), `revokedAt` (`DateTime?`) | Belongs to `User` (`onDelete: Cascade`). |
 | **Social** | `Friendship` | `id` (`String`), `requesterId` (`String`), `addresseeId` (`String`), `status` (`FriendshipStatus`: `PENDING`\|`ACCEPTED`), `createdAt` (`DateTime`) | Links two `User` records; `@@unique([requesterId, addresseeId])`. |
@@ -291,9 +291,9 @@ erDiagram
 | Feature | Description | Team Member(s) |
 | :--- | :--- | :--- |
 | **Email & Password Authentication** | Secure signup, login, logout, email verification, resend-verification, and forgot/reset password flows via SMTP, backed by `bcrypt` password hashes and rotating `httpOnly` JWT/refresh cookies. | `abenkaro` |
-| **GitHub OAuth 2.0** | Sign-in with GitHub, automatic profile creation and account linking, and a 2FA challenge when enabled. | `abenkaro` |
+| **GitHub OAuth 2.0** | Sign-in with GitHub, automatic Ring Zero account and profile creation via `OAuthAccount`, and a 2FA challenge when enabled. | `abenkaro` |
 | **Two-Factor Authentication (2FA)** | Optional TOTP 2FA setup with QR code & manual secret, AES-256-GCM encryption at rest, route rate limiting, 8 single-use recovery codes with regeneration, and login challenge verification. | `abenkaro` |
-| **User Profiles & Settings** | Personal (`/profile`), public (`/profile/[username]`), and settings (`/profile/settings`) views featuring hacker level, skills/interests/tools tags, 9 social/CTF platform links, country flag, live local time by IANA timezone, and account deletion. | `zel-yama` |
+| **User Profiles & Settings** | Personal (`/profile`), public (`/profile/[username]`), and settings (`/profile/settings`) views featuring hacker level, skills/interests/tools tags, 9 social/CTF platform links, country location, and account deletion. | `zel-yama` |
 | **Avatar & Image Uploads** | Validated avatar upload/delete for both users and teams (`JPG`/`PNG`/`WebP`, size limits) and per-user scoped post image uploads with automatic disk cleanup on deletion. | `zel-yama`, `hfalati` |
 | **Friends & User Blocking** | Send, accept, cancel, and reject friend requests, view friends with live online status, remove friends, and block/unblock users (enforced across profile actions and direct chat). | `mhoussas`, `zel-yama` |
 | **Real-Time Direct Chat** | Instant 1-on-1 messaging over Socket.IO with conversation list, unread counters, read receipts, date separators, optimistic sending with retry on error, and live participant presence. | `mhoussas` |
@@ -309,7 +309,7 @@ erDiagram
 
 ## Modules
 
-We claim **6 Major modules (12 pts)** and **6 Minor modules (6 pts)** for a total of **18 points**. This includes **14 mandatory points** and **4 bonus points**.
+We claim **6 Major modules (12 pts)** and **5 Minor modules (5 pts)** for a total of **17 points**. This includes **14 mandatory points** and **3 bonus points**.
 
 ### Points Summary Table
 
@@ -326,8 +326,7 @@ We claim **6 Major modules (12 pts)** and **6 Minor modules (6 pts)** for a tota
 | 9 | User Management | Complete 2FA (Two-Factor Authentication) system | Minor | 1 | Bonus (+1) | `abenkaro` |
 | 10 | Web | Complete notification system for create/update/delete actions | Minor | 1 | Bonus (+1) | `abenkaro`, `zel-yama` |
 | 11 | Web | Advanced search with filters, sorting, and pagination | Minor | 1 | Bonus (+1) | `hfalati`, `zel-yama` |
-| 12 | Accessibility and Internationalization | Support for additional browsers (Firefox and Microsoft Edge) | Minor | 1 | Bonus (+1) | To be recorded |
-| | | **Mandatory Points: 14 pts \| Bonus Points: +4 pts** | **Total** | **18 pts** | | |
+| | | **Mandatory Points: 14 pts \| Bonus Points: +3 pts** | **Total** | **17 pts** | | |
 
 ---
 
@@ -392,10 +391,6 @@ We claim **6 Major modules (12 pts)** and **6 Minor modules (6 pts)** for a tota
 - **Implementation**: `SearchModule` (`GET /search`, `GET /search/users`, `GET /search/teams`) and `/search` UI supporting case-insensitive search across content, usernames, names, and team names, filtered by category slug, post source (`all`, `user`, `team`), and image presence (`hasImage`), sorted by `newest`, `oldest`, `liked`, or `commented`, with full server-side pagination metadata and `<SearchPagination>` controls.
 - **Team Members**: `hfalati`, `zel-yama`.
 
-#### 12. Accessibility and Internationalization — Support for Additional Browsers (Minor — 1 pt, Bonus)
-- Firefox and Microsoft Edge are the two additional browsers selected for evaluation so community members can use Ring Zero in their usual browser.
-- Full feature verification, including consistency of the interface and behavior, is pending in both browsers. Browser versions, results, any limitations, and contributor names are still to be recorded.
-
 ---
 
 ## Individual Contributions
@@ -427,7 +422,7 @@ We claim **6 Major modules (12 pts)** and **6 Minor modules (6 pts)** for a tota
 
 ### `zel-yama` (Zakaria El Yamani) — Developer
 - **Contributions**:
-  - Built the **User Profile & Settings** ecosystem (`ProfileModule`, `/profile`, `/profile/[username]`, `inviteFeat`, `/profile/settings` with Zod validation, tag editors, timezone detection, and `<DangerZone>` account deletion).
+  - Built the **User Profile & Settings** ecosystem (`ProfileModule`, `/profile`, `/profile/[username]`, `inviteFeat`, `/profile/settings` with Zod validation, tag editors, and `<DangerZone>` account deletion).
   - Built `AvatarModule` for validated user and team avatar uploads, serving, and deletion.
   - Built the complete **CTF Teams (Organization) System** (`TeamModule`, `TeamInviteModule`, `TeamJoinModule`, `/team` directory, `/team/create`, `/team/invitations`, `/team/[teamId]`, `/team/[teamId]/settings`, role management, ownership transfer, team posts UI, and real-time team member updates).
 - **Challenges & Solutions**:
