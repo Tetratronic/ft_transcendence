@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { LoaderCircle, Send } from "lucide-react";
+import { LoaderCircle, Lock, Send } from "lucide-react";
 import { toast } from "sonner";
 import { sendChatMessage, type ChatMessage } from "@/lib/chat-api";
 import {
@@ -17,17 +17,24 @@ const MAX_MESSAGE_LENGTH = 5000;
 
 export function MessageComposer({
   conversationId,
+  disabled = false,
+  disabledMessage = null,
   onSent,
+  onSendFailed,
 }: {
   conversationId: string;
+  disabled?: boolean;
+  disabledMessage?: string | null;
   onSent: (message: ChatMessage) => void;
+  onSendFailed?: () => void;
 }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const trimmed = draft.trim();
-  const canSend = !sending && trimmed.length > 0 && trimmed.length <= MAX_MESSAGE_LENGTH;
+  const canSend =
+    !disabled && !sending && trimmed.length > 0 && trimmed.length <= MAX_MESSAGE_LENGTH;
 
   async function submitMessage() {
     if (!canSend) return;
@@ -40,6 +47,7 @@ export function MessageComposer({
       textareaRef.current?.focus();
     } catch (error) {
       toast.error(getErrorMessage(error));
+      onSendFailed?.();
     } finally {
       setSending(false);
     }
@@ -53,14 +61,24 @@ export function MessageComposer({
       }}
       className="border-t border-border/60 px-3 pt-2.5 pb-3 sm:px-4 sm:pt-3 sm:pb-3.5"
     >
-      <InputGroup className="min-h-20 max-h-40">
+      {disabled && disabledMessage && (
+        <div
+          role="status"
+          className="mb-2.5 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+        >
+          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{disabledMessage}</span>
+        </div>
+      )}
+      <InputGroup data-disabled={disabled ? "true" : undefined} className="min-h-20 max-h-40">
         <InputGroupTextarea
           ref={textareaRef}
           aria-label="Write a message"
-          placeholder="Write a message…"
+          placeholder={disabled ? "Messaging is unavailable" : "Write a message…"}
           value={draft}
           maxLength={MAX_MESSAGE_LENGTH}
           rows={2}
+          disabled={disabled}
           aria-describedby="chat-composer-count"
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -86,9 +104,11 @@ export function MessageComposer({
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      <p className="mt-2 px-1 text-[11px] text-muted-foreground">
-        Enter to send · Shift+Enter for a new line
-      </p>
+      {!disabled && (
+        <p className="mt-2 px-1 text-[11px] text-muted-foreground">
+          Enter to send · Shift+Enter for a new line
+        </p>
+      )}
     </form>
   );
 }
