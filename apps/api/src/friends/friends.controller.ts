@@ -10,6 +10,7 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { FriendsService } from './friends.service';
+import { SendFriendRequestDto } from './dto/send-friend-request.dto';
 import { Request as ExpressRequest } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccessTokenPayload } from '../auth/jwt.strategy';
@@ -35,10 +36,10 @@ export class FriendsController {
     @Post('request')
     /* async, like a Promise the data well be recieve ASAP, if using (awit) */
     async sendRequest(
-        @Request() req: AuthenticatedRequest, 
-        @Body('addresseeId') addresseeId: string
+        @Request() req: AuthenticatedRequest,
+        @Body() dto: SendFriendRequestDto,
     ) {
-        return this.friendsService.sendFriendRequest(req.user.sub, addresseeId);
+        return this.friendsService.sendFriendRequest(req.user.sub, dto.addresseeId);
     }
 
     @Patch(':requestId/accept')

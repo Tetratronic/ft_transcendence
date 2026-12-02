@@ -18,6 +18,14 @@ export class FriendsService {
             throw new BadRequestException('You cannot send a friend request to yourself');
         }
 
+        const addressee = await this.prisma.user.findUnique({
+            where: { id: addresseeId },
+            select: { id: true },
+        });
+        if (!addressee) {
+            throw new NotFoundException('User not found');
+        }
+
         const isBlocked = await this.prisma.block.findFirst({
             where: {
                 OR: [
