@@ -3,19 +3,33 @@ import { ConversationType, MessageType, Prisma } from '@prisma/client';
 export const ChatClientEvent = {
   ConversationJoin: 'conversation.join',
   ConversationLeave: 'conversation.leave',
-  MessageSend: 'message.send',
-  ConversationRead: 'conversation.read',
 } as const;
 
 export const ChatServerEvent = {
-  Connected: 'chat.connected',
-  ConversationJoined: 'conversation.joined',
-  ConversationLeft: 'conversation.left',
   MessageCreated: 'message.created',
-  ConversationRead: 'conversation.read',
-  PresenceSnapshot: 'presence.snapshot',
-  PresenceUpdated: 'presence.updated',
 } as const;
+
+export const chatMessageSelect = {
+  id: true,
+  conversationId: true,
+  senderId: true,
+  content: true,
+  type: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+  sender: {
+    select: {
+      id: true,
+      username: true,
+      profile: { select: { name: true, imageUrl: true } },
+    },
+  },
+} satisfies Prisma.MessageSelect;
+
+export type ChatMessagePayload = Prisma.MessageGetPayload<{
+  select: typeof chatMessageSelect;
+}>;
 
 export interface ChatUserSummary {
   id: string;
@@ -35,6 +49,8 @@ export interface ChatMessagePreview {
   sender: Pick<ChatUserSummary, 'id' | 'username'>;
 }
 
+export type ChatDisabledReason = 'NOT_FRIENDS' | 'BLOCKED' | 'UNAVAILABLE';
+
 export interface ChatConversationSummary {
   conversationId: string;
   type: ConversationType;
@@ -43,6 +59,8 @@ export interface ChatConversationSummary {
   updatedAt: Date;
   unreadCount: number;
   lastMessage: ChatMessagePreview | null;
+  canSendMessage: boolean;
+  disabledReason: ChatDisabledReason | null;
   participant: (ChatUserSummary & { isOnline: boolean }) | null;
 }
 
@@ -52,65 +70,15 @@ export interface ChatConversationPage {
   hasMore: boolean;
 }
 
-export interface ChatUnreadConversation {
+export interface ChatMessagePage {
   conversationId: string;
-  unreadCount: number;
+  messages: ChatMessagePayload[];
+  nextCursor: string | null;
+  hasMore: boolean;
 }
-
-export interface ChatUnreadSummary {
-  totalUnread: number;
-  conversations: ChatUnreadConversation[];
-}
-
-export type ChatMessagePayload = Prisma.MessageGetPayload<{
-  select: {
-    id: true;
-    conversationId: true;
-    senderId: true;
-    content: true;
-    type: true;
-    createdAt: true;
-    updatedAt: true;
-    deletedAt: true;
-    replyToMessageId: true;
-    clientMessageId: true;
-    sender: {
-      select: {
-        id: true;
-        username: true;
-        profile: { select: { name: true; imageUrl: true } };
-      };
-    };
-  };
-}>;
 
 export interface ChatReadStatePayload {
   conversationId: string;
   readAt: Date;
   readMessageId: string | null;
-}
-
-export interface ChatClientEventPayloads {
-  [ChatClientEvent.ConversationJoin]: { conversationId: string };
-  [ChatClientEvent.ConversationLeave]: { conversationId: string };
-  [ChatClientEvent.MessageSend]: {
-    conversationId: string;
-    content?: string;
-    replyToMessageId?: string;
-    clientMessageId?: string;
-  };
-  [ChatClientEvent.ConversationRead]: {
-    conversationId: string;
-    lastReadMessageId?: string;
-  };
-}
-
-export interface ChatServerEventPayloads {
-  [ChatServerEvent.Connected]: { userId: string };
-  [ChatServerEvent.ConversationJoined]: { conversationId: string };
-  [ChatServerEvent.ConversationLeft]: { conversationId: string };
-  [ChatServerEvent.MessageCreated]: ChatMessagePayload;
-  [ChatServerEvent.ConversationRead]: ChatReadStatePayload & { userId: string };
-  [ChatServerEvent.PresenceSnapshot]: { onlineUserIds: string[] };
-  [ChatServerEvent.PresenceUpdated]: { userId: string; online: boolean };
 }
