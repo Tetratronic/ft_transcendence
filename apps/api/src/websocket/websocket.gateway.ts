@@ -1,12 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import {
-  OnGatewayConnection,
-  OnGatewayDisconnect,
-  OnGatewayInit,
-  WebSocketGateway,
-  WebSocketServer,
-} from '@nestjs/websockets';
+import { OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { FriendshipStatus } from '@prisma/client';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 import type { AccessTokenPayload } from '../auth/jwt.strategy';
@@ -17,7 +11,7 @@ export type AuthenticatedSocket = Socket<
   DefaultEventsMap,
   DefaultEventsMap,
   DefaultEventsMap,
-  { userId: string }
+  { userId: string; tokenExp?: number }
 >;
 
 @WebSocketGateway(websocketOptions)
@@ -117,9 +111,10 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
       throw new Error('Missing access token');
     }
 
-    const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(accessToken, {
-      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
-    });
+    const payload = await this.jwtService.verifyAsync<AccessTokenPayload & { exp?: number }>(
+      accessToken,
+      { secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET') },
+    );
 
     if (
       typeof payload.sub !== 'string' ||
@@ -138,6 +133,7 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
     }
 
     client.data.userId = payload.sub;
+    client.data.tokenExp = payload.exp;
   }
 
   private getAccessToken(client: Socket): string | null {
