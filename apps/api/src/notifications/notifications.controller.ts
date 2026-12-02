@@ -16,11 +16,11 @@ export class NotificationsController {
 
   @Get()
   async list(@Req() { user }: Session) {
-    const [inbox, chat] = await Promise.all([
+    const [inbox, hasUnreadMessages] = await Promise.all([
       this.notifications.list(user.sub),
-      this.chat.getUnreadCount(user.sub),
+      this.chat.hasUnreadMessages(user.sub),
     ]);
-    return { ...inbox, hasUnreadMessages: chat.totalUnread > 0 };
+    return { ...inbox, hasUnreadMessages };
   }
 
   @Patch('read')
