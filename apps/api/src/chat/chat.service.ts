@@ -1,80 +1,59 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { FriendshipStatus, Prisma } from '@prisma/client';
-import { SocketGateway } from '../websocket/websocket.gateway';
 import { PrismaService } from '../prisma/prisma.service';
+import { SocketGateway } from '../websocket/websocket.gateway';
+import {
+  chatMessageSelect,
+  type ChatConversationPage,
+  type ChatMessagePage,
+  type ChatMessagePayload,
+  type ChatReadStatePayload,
+} from './chat.types';
 import { ChatListQueryDto } from './dto/chat-list-query.dto';
-import { SendMessageDto } from './dto/send-message.dto';
-import type { ChatConversationPage, ChatMessagePayload, ChatReadStatePayload, ChatUnreadSummary } from './chat.types';
 
-const directConversationInclude = {
-  participants: {
-    include: {
-      user: {
-        select: {
-          id: true,
-          username: true,
-        },
-      },
-    },
-  },
-} satisfies Prisma.ConversationInclude;
-
-const messageSenderSelect = {
-  id: true,
-  conversationId: true,
-  senderId: true,
-  content: true,
-  type: true,
-  createdAt: true,
-  updatedAt: true,
-  deletedAt: true,
-  replyToMessageId: true,
-  clientMessageId: true,
-  sender: {
-    select: {
-      id: true,
-      username: true,
-      profile: { select: { name: true, imageUrl: true } },
-    },
-  },
-} satisfies Prisma.MessageSelect;
+function clampLimit(limit: number | undefined, fallback: number): number {
+  return Math.min(Math.max(limit ?? fallback, 1), 100);
+}
 
 @Injectable()
 export class ChatService {
-  constructor(private readonly prisma: PrismaService, private readonly sockets: SocketGateway) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sockets: SocketGateway,
+  ) {}
 
   async assertConversationParticipant(userId: string, conversationId: string): Promise<void> {
     const participant = await this.prisma.conversationParticipant.findFirst({
       where: { conversationId, userId, leftAt: null },
       select: { id: true },
     });
+    if (participant) return;
 
-    if (participant) {
-      return;
-    }
-
-    const conversationExists = await this.prisma.conversation.findUnique({
+    const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
       select: { id: true },
     });
-
-    if (!conversationExists) {
+    if (!conversation) {
       throw new NotFoundException('Conversation not found.');
     }
 
     throw new ForbiddenException('You are not a participant in this conversation.');
   }
 
-  async createDirectConversation(userId: string, otherUserId: string) {
+  async createDirectConversation(userId: string, otherUserId: string): Promise<{ id: string }> {
     if (userId === otherUserId) {
       throw new BadRequestException('You cannot start a conversation with yourself.');
     }
 
     const otherUser = await this.prisma.user.findUnique({
       where: { id: otherUserId },
-      select: { id: true, username: true },
+      select: { id: true },
     });
-
     if (!otherUser) {
       throw new NotFoundException('User not found.');
     }
@@ -89,7 +68,6 @@ export class ChatService {
       },
       select: { id: true },
     });
-
     if (!friendship) {
       throw new ForbiddenException('You must be friends with this user to start a conversation.');
     }
@@ -97,19 +75,13 @@ export class ChatService {
     await this.assertNotBlocked(userId, otherUserId);
 
     const [directUserLowId, directUserHighId] = [userId, otherUserId].sort();
-    const duplicate = await this.prisma.conversation.findUnique({
-      where: {
-        directUserLowId_directUserHighId: {
-          directUserLowId,
-          directUserHighId,
-        },
-      },
-      include: directConversationInclude,
-    });
+    const pairKey = { directUserLowId_directUserHighId: { directUserLowId, directUserHighId } };
 
-    if (duplicate) {
-      return duplicate;
-    }
+    const existing = await this.prisma.conversation.findUnique({
+      where: pairKey,
+      select: { id: true },
+    });
+    if (existing) return existing;
 
     try {
       return await this.prisma.conversation.create({
@@ -122,50 +94,35 @@ export class ChatService {
             create: [{ userId }, { userId: otherUserId }],
           },
         },
-        include: directConversationInclude,
+        select: { id: true },
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const existingConversation = await this.prisma.conversation.findUnique({
-          where: {
-            directUserLowId_directUserHighId: {
-              directUserLowId,
-              directUserHighId,
-            },
-          },
-          include: directConversationInclude,
+        const createdConcurrently = await this.prisma.conversation.findUnique({
+          where: pairKey,
+          select: { id: true },
         });
-
-        if (existingConversation) {
-          return existingConversation;
-        }
+        if (createdConcurrently) return createdConcurrently;
       }
-
       throw error;
     }
   }
 
-  async listConversations(userId: string, query: ChatListQueryDto): Promise<ChatConversationPage> {
-    const pageSize = Math.min(Math.max(query.limit ?? 20, 1), 100);
+  async listConversations(
+    userId: string,
+    query: ChatListQueryDto,
+  ): Promise<ChatConversationPage> {
+    const pageSize = clampLimit(query.limit, 20);
+
     const participants = await this.prisma.conversationParticipant.findMany({
       where: { userId, leftAt: null },
-      take: pageSize + 1,
-      skip: query.cursor ? 1 : 0,
-      cursor: query.cursor
-        ? {
-            conversationId_userId: {
-              conversationId: query.cursor,
-              userId,
-            },
-          }
-        : undefined,
+      take: pageSize,
       orderBy: [
         { conversation: { lastMessageAt: { sort: 'desc', nulls: 'last' } } },
         { joinedAt: 'desc' },
         { id: 'desc' },
       ],
       select: {
-        id: true,
         conversationId: true,
         conversation: {
           select: {
@@ -174,22 +131,14 @@ export class ChatService {
             lastMessageAt: true,
             updatedAt: true,
             participants: {
-              where: {
-                userId: { not: userId },
-                leftAt: null,
-              },
+              where: { userId: { not: userId }, leftAt: null },
               take: 1,
               select: {
                 user: {
                   select: {
                     id: true,
                     username: true,
-                    profile: {
-                      select: {
-                        name: true,
-                        imageUrl: true,
-                      },
-                    },
+                    profile: { select: { name: true, imageUrl: true } },
                   },
                 },
               },
@@ -204,12 +153,7 @@ export class ChatService {
                 type: true,
                 createdAt: true,
                 senderId: true,
-                sender: {
-                  select: {
-                    id: true,
-                    username: true,
-                  },
-                },
+                sender: { select: { id: true, username: true } },
               },
             },
           },
@@ -217,31 +161,39 @@ export class ChatService {
       },
     });
 
-    const hasMore = participants.length > pageSize;
-    const page = hasMore ? participants.slice(0, pageSize) : participants;
-    const unreadCounts = await this.getUnreadCounts(
-      userId,
-      page.map((participant) => participant.conversationId),
-    );
+    const conversationIds = participants.map((p) => p.conversationId);
+    const otherUserIds = participants
+      .map((p) => p.conversation.participants[0]?.user.id)
+      .filter((id): id is string => Boolean(id));
+
+    const [unreadCounts, acceptedFriendIds] = await Promise.all([
+      this.getUnreadCounts(userId, conversationIds),
+      this.getAcceptedFriendIds(userId, otherUserIds),
+    ]);
 
     return {
-      conversations: page.map((participant) => {
-        const otherUser = participant.conversation.participants[0]?.user;
+      conversations: participants.map((entry) => {
+        const otherUser = entry.conversation.participants[0]?.user;
+        const canSeePresence = otherUser ? acceptedFriendIds.has(otherUser.id) : false;
+
         return {
-          conversationId: participant.conversationId,
-          type: participant.conversation.type,
-          title: participant.conversation.title,
-          lastMessageAt: participant.conversation.lastMessageAt,
-          updatedAt: participant.conversation.updatedAt,
-          unreadCount: unreadCounts.get(participant.conversationId) ?? 0,
-          lastMessage: participant.conversation.messages[0] ?? null,
+          conversationId: entry.conversationId,
+          type: entry.conversation.type,
+          title: entry.conversation.title,
+          lastMessageAt: entry.conversation.lastMessageAt,
+          updatedAt: entry.conversation.updatedAt,
+          unreadCount: unreadCounts.get(entry.conversationId) ?? 0,
+          lastMessage: entry.conversation.messages[0] ?? null,
           participant: otherUser
-            ? { ...otherUser, isOnline: this.sockets.isUserOnline(otherUser.id) }
+            ? {
+                ...otherUser,
+                isOnline: canSeePresence && this.sockets.isUserOnline(otherUser.id),
+              }
             : null,
         };
       }),
-      nextCursor: hasMore ? page[page.length - 1]?.conversationId ?? null : null,
-      hasMore,
+      nextCursor: null,
+      hasMore: false,
     };
   }
 
@@ -249,226 +201,110 @@ export class ChatService {
     userId: string,
     conversationId: string,
     query: ChatListQueryDto,
-  ) {
+  ): Promise<ChatMessagePage> {
     await this.assertConversationParticipant(userId, conversationId);
 
-    const pageSize = Math.min(Math.max(query.limit ?? 30, 1), 100);
-    const cursorMessage = query.cursor
-      ? await this.prisma.message.findFirst({
-          where: { id: query.cursor, conversationId },
-          select: { id: true, createdAt: true },
-        })
-      : null;
-
-    if (query.cursor && !cursorMessage) {
-      throw new NotFoundException('Message cursor not found in this conversation.');
-    }
-
+    const pageSize = clampLimit(query.limit, 30);
     const where: Prisma.MessageWhereInput = { conversationId };
-    if (cursorMessage) {
+
+    if (query.cursor) {
+      const cursorMessage = await this.prisma.message.findFirst({
+        where: { id: query.cursor, conversationId },
+        select: { id: true, createdAt: true },
+      });
+      if (!cursorMessage) {
+        throw new NotFoundException('Message cursor not found in this conversation.');
+      }
+
       where.OR = [
         { createdAt: { lt: cursorMessage.createdAt } },
-        {
-          createdAt: cursorMessage.createdAt,
-          id: { lt: cursorMessage.id },
-        },
+        { createdAt: cursorMessage.createdAt, id: { lt: cursorMessage.id } },
       ];
     }
 
-    const messages = await this.prisma.message.findMany({
+    const rows = await this.prisma.message.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: pageSize + 1,
-      select: {
-        id: true,
-        conversationId: true,
-        senderId: true,
-        content: true,
-        type: true,
-        createdAt: true,
-        updatedAt: true,
-        deletedAt: true,
-        replyToMessageId: true,
-        sender: {
-          select: {
-            id: true,
-            username: true,
-            profile: {
-              select: {
-                name: true,
-                imageUrl: true,
-              },
-            },
-          },
-        },
-        replyTo: {
-          select: {
-            id: true,
-            content: true,
-            senderId: true,
-            deletedAt: true,
-          },
-        },
-      },
+      select: chatMessageSelect,
     });
 
-    const hasMore = messages.length > pageSize;
-    const nextMessages = hasMore ? messages.slice(0, pageSize) : messages;
-    const nextCursor = hasMore ? nextMessages[nextMessages.length - 1]?.id ?? null : null;
+    const hasMore = rows.length > pageSize;
+    const page = hasMore ? rows.slice(0, pageSize) : rows;
+    const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
 
     return {
       conversationId,
-      messages: nextMessages.reverse().map((message) => ({
+      messages: page.reverse().map((message) => ({
         ...message,
         content: message.deletedAt ? null : message.content,
-        replyTo: message.replyTo
-          ? {
-              ...message.replyTo,
-              content: message.replyTo.deletedAt ? null : message.replyTo.content,
-            }
-          : null,
       })),
       nextCursor,
       hasMore,
     };
   }
 
-  async sendMessageWithDelivery(
+  async sendMessage(
     userId: string,
     conversationId: string,
-    dto: SendMessageDto,
-  ): Promise<{ message: ChatMessagePayload; created: boolean }> {
-    await this.assertConversationParticipant(userId, conversationId);
+    rawContent: string,
+  ): Promise<ChatMessagePayload> {
+    const content = rawContent.trim();
+    if (!content) {
+      throw new BadRequestException('Message content cannot be empty.');
+    }
+    if (content.length > 5000) {
+      throw new BadRequestException('Message content cannot exceed 5000 characters.');
+    }
 
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
-      select: { type: true },
+      select: {
+        type: true,
+        participants: {
+          where: { leftAt: null },
+          select: { userId: true },
+        },
+      },
     });
-
     if (!conversation) {
       throw new NotFoundException('Conversation not found.');
     }
 
+    const isParticipant = conversation.participants.some((p) => p.userId === userId);
+    if (!isParticipant) {
+      throw new ForbiddenException('You are not a participant in this conversation.');
+    }
     if (conversation.type !== 'DIRECT') {
       throw new ForbiddenException('Only one-to-one conversations are supported.');
     }
 
-    const otherParticipant = await this.prisma.conversationParticipant.findFirst({
-      where: {
-        conversationId,
-        userId: { not: userId },
-        leftAt: null,
-      },
-      select: { userId: true },
-    });
-
+    const otherParticipant = conversation.participants.find((p) => p.userId !== userId);
     if (!otherParticipant) {
       throw new ForbiddenException('The other participant is no longer in this conversation.');
     }
+
     await this.assertNotBlocked(userId, otherParticipant.userId);
 
-    const content = dto.content?.trim() || null;
-
-    if (!content) {
-      throw new BadRequestException('Message content cannot be empty.');
-    }
-    if (content && content.length > 5000) {
-      throw new BadRequestException('Message content cannot exceed 5000 characters.');
-    }
-
-    const clientMessageId = dto.clientMessageId?.trim();
-    if (dto.clientMessageId !== undefined && !clientMessageId) {
-      throw new BadRequestException('Client message ID cannot be empty.');
-    }
-    if (clientMessageId && clientMessageId.length > 100) {
-      throw new BadRequestException('Client message ID cannot exceed 100 characters.');
-    }
-
-    if (dto.replyToMessageId) {
-      const replyTarget = await this.prisma.message.findFirst({
-        where: { id: dto.replyToMessageId, conversationId, deletedAt: null },
-        select: { id: true },
-      });
-      if (!replyTarget) {
-        throw new NotFoundException('Reply target message not found in this conversation.');
-      }
-    }
-
-    if (clientMessageId) {
-      const existingMessage = await this.findMessageByClientId(
-        conversationId,
-        userId,
-        clientMessageId,
-      );
-      if (existingMessage) {
-        return { message: existingMessage, created: false };
-      }
-    }
-
-    try {
-      const message = await this.prisma.$transaction(async (tx) => {
-        const createdMessage = await tx.message.create({
-          data: {
-            conversationId,
-            senderId: userId,
-            content,
-            replyToMessageId: dto.replyToMessageId ?? null,
-            clientMessageId,
-          },
-          select: messageSenderSelect,
-        });
-
-        await tx.conversation.updateMany({
-          where: {
-            id: conversationId,
-            OR: [
-              { lastMessageAt: null },
-              { lastMessageAt: { lt: createdMessage.createdAt } },
-            ],
-          },
-          data: { lastMessageAt: createdMessage.createdAt },
-        });
-
-        return createdMessage;
+    const message = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.message.create({
+        data: { conversationId, senderId: userId, content },
+        select: chatMessageSelect,
       });
 
-      this.sockets.notifyUser(otherParticipant.userId, '/chat');
-      return { message, created: true };
-    } catch (error) {
-      if (
-        clientMessageId &&
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const existingMessage = await this.findMessageByClientId(
-          conversationId,
-          userId,
-          clientMessageId,
-        );
-        if (existingMessage) {
-          return { message: existingMessage, created: false };
-        }
-      }
-
-      throw error;
-    }
-  }
-
-  private findMessageByClientId(
-    conversationId: string,
-    senderId: string,
-    clientMessageId: string,
-  ): Promise<ChatMessagePayload | null> {
-    return this.prisma.message.findUnique({
-      where: {
-        conversationId_senderId_clientMessageId: {
-          conversationId,
-          senderId,
-          clientMessageId,
+      await tx.conversation.updateMany({
+        where: {
+          id: conversationId,
+          OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: created.createdAt } }],
         },
-      },
-      select: messageSenderSelect,
+        data: { lastMessageAt: created.createdAt },
+      });
+
+      return created;
     });
+
+    this.sockets.notifyUser(otherParticipant.userId, '/chat');
+    return message;
   }
 
   async markConversationAsRead(
@@ -478,15 +314,17 @@ export class ChatService {
   ): Promise<ChatReadStatePayload> {
     const participant = await this.prisma.conversationParticipant.findUnique({
       where: { conversationId_userId: { conversationId, userId } },
-      select: {
-        id: true,
-        leftAt: true,
-        lastReadMessageId: true,
-        lastReadMessage: { select: { id: true, createdAt: true } },
-      },
+      select: { id: true, leftAt: true, lastReadMessageId: true },
     });
 
     if (!participant || participant.leftAt) {
+      const conversation = await this.prisma.conversation.findUnique({
+        where: { id: conversationId },
+        select: { id: true },
+      });
+      if (!conversation) {
+        throw new NotFoundException('Conversation not found.');
+      }
       throw new ForbiddenException('You are not a participant in this conversation.');
     }
 
@@ -497,7 +335,7 @@ export class ChatService {
         ...(lastReadMessageId ? { id: lastReadMessageId } : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: { id: true, createdAt: true },
+      select: { id: true },
     });
 
     const now = new Date();
@@ -506,124 +344,77 @@ export class ChatService {
       if (lastReadMessageId) {
         throw new NotFoundException('The selected message is not available in this conversation.');
       }
-      await this.prisma.conversationParticipant.update({
-        where: { id: participant.id },
-        data: { lastSeenAt: now },
-      });
-      return {
-        conversationId,
-        readAt: now,
-        readMessageId: participant.lastReadMessageId,
-      };
+      return { conversationId, readAt: now, readMessageId: participant.lastReadMessageId };
     }
 
-    const previous = participant.lastReadMessage;
-    if (
-      previous &&
-      (targetMessage.createdAt < previous.createdAt ||
-        (targetMessage.createdAt.getTime() === previous.createdAt.getTime() &&
-          targetMessage.id < previous.id))
-    ) {
-      return {
-        conversationId,
-        readAt: now,
-        readMessageId: participant.lastReadMessageId,
-      };
+    if (participant.lastReadMessageId === targetMessage.id) {
+      return { conversationId, readAt: now, readMessageId: participant.lastReadMessageId };
     }
 
-    const readMessageId = await this.prisma.$transaction(async (tx) => {
-      let expectedLastReadMessageId = participant.lastReadMessageId;
-      while (true) {
-        const updated = await tx.conversationParticipant.updateMany({
-          where: {
-            id: participant.id,
-            leftAt: null,
-            lastReadMessageId: expectedLastReadMessageId,
-          },
-          data: { lastSeenAt: now, lastReadMessageId: targetMessage.id },
-        });
+    // Advance the read cursor atomically only when the target message is newer.
+    const updatedRows = await this.prisma.$executeRaw(Prisma.sql`
+      UPDATE "ConversationParticipant" AS p
+      SET "lastReadMessageId" = target."id",
+          "lastSeenAt" = NOW()
+      FROM "Message" AS target
+      WHERE p."id" = ${participant.id}
+        AND p."leftAt" IS NULL
+        AND target."id" = ${targetMessage.id}
+        AND target."conversationId" = ${conversationId}
+        AND (
+          p."lastReadMessageId" IS NULL
+          OR EXISTS (
+            SELECT 1
+            FROM "Message" AS prev
+            WHERE prev."id" = p."lastReadMessageId"
+              AND (prev."createdAt", prev."id") < (target."createdAt", target."id")
+          )
+        )
+    `);
 
-        if (updated.count === 1) {
-          break;
-        }
+    if (updatedRows > 0) {
+      this.sockets.notifyUser(userId, '/chat');
+      return { conversationId, readAt: now, readMessageId: targetMessage.id };
+    }
 
-        const current = await tx.conversationParticipant.findUnique({
-          where: { id: participant.id },
-          select: {
-            leftAt: true,
-            lastReadMessageId: true,
-            lastReadMessage: { select: { id: true, createdAt: true } },
-          },
-        });
-
-        if (!current || current.leftAt) {
-          throw new ForbiddenException('You are not a participant in this conversation.');
-        }
-
-        if (
-          current.lastReadMessage &&
-          (current.lastReadMessage.createdAt > targetMessage.createdAt ||
-            (current.lastReadMessage.createdAt.getTime() === targetMessage.createdAt.getTime() &&
-              current.lastReadMessage.id >= targetMessage.id))
-        ) {
-          return current.lastReadMessageId;
-        }
-
-        expectedLastReadMessageId = current.lastReadMessageId;
-      }
-
-      const toMark = await tx.message.findMany({
-        where: {
-          conversationId,
-          deletedAt: null,
-          senderId: { not: userId },
-          OR: [
-            { createdAt: { lt: targetMessage.createdAt } },
-            {
-              createdAt: targetMessage.createdAt,
-              id: { lte: targetMessage.id },
-            },
-          ],
-          readStates: { none: { userId } },
-        },
-        select: { id: true },
-      });
-
-      if (toMark.length > 0) {
-        await tx.messageReadState.createMany({
-          data: toMark.map((m) => ({ messageId: m.id, userId, readAt: now })),
-          skipDuplicates: true,
-        });
-      }
-
-      return targetMessage.id;
-    });
-
-    this.sockets.notifyUser(userId);
-    return { conversationId, readAt: now, readMessageId };
+    return { conversationId, readAt: now, readMessageId: participant.lastReadMessageId };
   }
 
-  async getUnreadCount(userId: string): Promise<ChatUnreadSummary> {
-    const unreadCounts = await this.getUnreadCounts(userId);
-    const conversations = [...unreadCounts].map(([conversationId, unreadCount]) => ({
-      conversationId,
-      unreadCount,
-    }));
+  async hasUnreadMessages(userId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<{ hasUnread: boolean }[]>(Prisma.sql`
+      SELECT EXISTS (
+        SELECT 1
+        FROM "ConversationParticipant" AS participant
+        LEFT JOIN "Message" AS last_read
+          ON last_read."id" = participant."lastReadMessageId"
+          AND last_read."conversationId" = participant."conversationId"
+        INNER JOIN "Message" AS message
+          ON message."conversationId" = participant."conversationId"
+          AND message."senderId" <> participant."userId"
+          AND message."deletedAt" IS NULL
+          AND (
+            (last_read."id" IS NULL AND message."createdAt" >= participant."joinedAt")
+            OR (
+              last_read."id" IS NOT NULL
+              AND (message."createdAt", message."id") > (last_read."createdAt", last_read."id")
+            )
+          )
+        WHERE participant."userId" = ${userId}
+          AND participant."leftAt" IS NULL
+      ) AS "hasUnread"
+    `);
 
-    return {
-      totalUnread: conversations.reduce((sum, item) => sum + item.unreadCount, 0),
-      conversations,
-    };
+    return Boolean(rows[0]?.hasUnread);
   }
 
-  private async getUnreadCounts(userId: string, conversationIds?: string[]) {
-    if (conversationIds?.length === 0) {
-      return new Map<string, number>();
+  private async getUnreadCounts(
+    userId: string,
+    conversationIds: string[],
+  ): Promise<Map<string, number>> {
+    if (conversationIds.length === 0) {
+      return new Map();
     }
 
-    const conversationFilter = conversationIds
-      ? Prisma.sql`AND participant."conversationId" IN (${Prisma.join(conversationIds)})`
-      : Prisma.empty;
     const rows = await this.prisma.$queryRaw<
       { conversationId: string; unreadCount: bigint }[]
     >(Prisma.sql`
@@ -639,23 +430,43 @@ export class ChatService {
         AND message."senderId" <> participant."userId"
         AND message."deletedAt" IS NULL
         AND (
-          (
-            last_read."id" IS NULL
-            AND message."createdAt" > participant."joinedAt"
-          )
+          (last_read."id" IS NULL AND message."createdAt" >= participant."joinedAt")
           OR (
             last_read."id" IS NOT NULL
-            AND (message."createdAt", message."id") >
-              (last_read."createdAt", last_read."id")
+            AND (message."createdAt", message."id") > (last_read."createdAt", last_read."id")
           )
         )
       WHERE participant."userId" = ${userId}
         AND participant."leftAt" IS NULL
-        ${conversationFilter}
+        AND participant."conversationId" IN (${Prisma.join(conversationIds)})
       GROUP BY participant."conversationId"
     `);
 
     return new Map(rows.map((row) => [row.conversationId, Number(row.unreadCount)]));
+  }
+
+  private async getAcceptedFriendIds(
+    userId: string,
+    candidateIds: string[],
+  ): Promise<Set<string>> {
+    if (candidateIds.length === 0) {
+      return new Set();
+    }
+
+    const friendships = await this.prisma.friendship.findMany({
+      where: {
+        status: FriendshipStatus.ACCEPTED,
+        OR: [
+          { requesterId: userId, addresseeId: { in: candidateIds } },
+          { requesterId: { in: candidateIds }, addresseeId: userId },
+        ],
+      },
+      select: { requesterId: true, addresseeId: true },
+    });
+
+    return new Set(
+      friendships.map((f) => (f.requesterId === userId ? f.addresseeId : f.requesterId)),
+    );
   }
 
   private async assertNotBlocked(userId: string, otherUserId: string): Promise<void> {
@@ -673,5 +484,4 @@ export class ChatService {
       throw new ForbiddenException('Chat is unavailable because one user has blocked the other.');
     }
   }
-
 }
