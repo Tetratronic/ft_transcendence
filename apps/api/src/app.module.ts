@@ -13,8 +13,9 @@ import { FeedModule } from './feed/feed.module';
 import { AvatarModule } from './avatar/avatar.module';
 import { CtfModule } from './ctf/ctf.module';
 import { SearchModule } from './search/search.module';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
+import { AppThrottlerGuard } from './websocket/app-throttler.guard';
 import { LikeModule } from './likes/likes.module';
 import { CommentsModule } from './comments/comments.module';
 import { TeamInviteModule } from './team-invite/team-invite.module';
@@ -48,7 +49,7 @@ import { AdminModule } from './admin/admin.module';
   ],
   controllers: [HealthController],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })
 export class AppModule {}
