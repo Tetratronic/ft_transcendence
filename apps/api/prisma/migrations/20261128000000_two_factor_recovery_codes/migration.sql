@@ -1,1 +1,0 @@
-ALTER TABLE "User" ADD COLUMN "twoFactorRecoveryCodeHashes" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
