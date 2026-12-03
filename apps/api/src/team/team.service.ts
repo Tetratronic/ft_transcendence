@@ -104,6 +104,18 @@ export class TeamService {
   take: 10});
   }
 
+  async findMyTeams(userId: string) {
+    return this.prisma.teams.findMany({
+      where: {
+        OR: [
+          { Owner_id: userId },
+          { member: { some: { User_id: userId } } },
+        ],
+      },
+      orderBy: { created: 'desc' },
+    });
+  }
+
  async  findOne(id: string) {
     const team = await this.prisma.teams.findFirst({
       where: { OR: [{ id }, { slug: id }] },
