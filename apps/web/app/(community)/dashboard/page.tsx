@@ -6,7 +6,7 @@ import { CategoryTabs, type FeedCategory } from "@/components/posts/category-tab
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { deletePost, getFeed, likePost, unlikePost, type Post } from "@/lib/posts-api";
+import { deletePost, getFeed, likePost, unlikePost, sharePostLink, type Post } from "@/lib/posts-api";
 import { FeedResponse } from "@/lib/posts-api";
 import { SearchPagination } from "@/components/search/search-pagination";
 
@@ -92,12 +92,6 @@ export default function DashboardPage() {
         err instanceof Error ? err.message : "Could not update like.",
       );
     }
-  }
-
-  function handleShare(post: Post) {
-    const url = `${window.location.origin}/dashboard/posts/${post.id}`;
-    if (navigator.clipboard)
-      navigator.clipboard.writeText(url);
   }
 
   async function handleDelete(post: Post) {
@@ -191,7 +185,7 @@ export default function DashboardPage() {
                     ? () => router.push(`/profile/${profileId}`)
                     : undefined
                 }
-                onShare={() => handleShare(post)}
+                onShare={() => sharePostLink(post.id)}
                 onEdit={() => setEditingPost(post)}
                 onDelete={() => void handleDelete(post)}
               />

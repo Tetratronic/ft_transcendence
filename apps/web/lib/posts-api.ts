@@ -186,6 +186,15 @@ export function updatePost(id: string, input: UpdatePostInput): Promise<Post> {
   );
 }
 
+export function sharePostLink(postId: string) {
+  const url = `${window.location.origin}/dashboard/posts/${postId}`;
+  if (!navigator.clipboard) return;
+  void navigator.clipboard.writeText(url).then(
+    () => toast.success("Link copied!", { position: "top-right" }),
+    () => toast.error("Could not copy link.", { position: "top-right" }),
+  );
+}
+
 export function getPostsByAuthor(authorId: string, signal?: AbortSignal ): Promise<Post[]> {
   return request<Post[]>(`/posts/author/${encodeURIComponent(authorId)}`, {signal});
 }
