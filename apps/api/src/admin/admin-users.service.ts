@@ -266,16 +266,6 @@ export class AdminUsersService {
       );
     }
 
-    const pendingJoin = await this.prisma.teamJoin.findFirst({
-      where: { senderId: id, status: 'PENDING' },
-      select: { id: true },
-    });
-    if (pendingJoin) {
-      throw new BadRequestException(
-        'Resolve pending team join requests before deleting this user',
-      );
-    }
-
     const deleted = await this.prisma.user.delete({ where: { id }, select: userSelect });
     this.sockets.disconnectUser(id);
     return deleted;
