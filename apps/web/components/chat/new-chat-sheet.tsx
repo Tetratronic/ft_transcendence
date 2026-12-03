@@ -6,6 +6,7 @@ import { getFriends } from "@/app/(community)/friends/friends-api";
 import type { Friendship } from "@/app/(community)/friends/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -30,28 +31,29 @@ export function NewChatSheet({
   const [friendSearch, setFriendSearch] = useState("");
   const [creatingFriendId, setCreatingFriendId] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     if (!open) return;
-    let active = true;
+    const controller = new AbortController();
 
-    void getFriends()
+    void getFriends(controller.signal)
       .then((result) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setFriends(result.filter((friendship) => friendship.status === "ACCEPTED"));
         setFriendsError(null);
         setFriendsState("ready");
       })
       .catch((error: unknown) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setFriendsError(getErrorMessage(error));
         setFriendsState("error");
       });
 
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [open]);
+  }, [open, retryNonce]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
@@ -65,7 +67,7 @@ export function NewChatSheet({
     const query = friendSearch.trim().toLocaleLowerCase();
     if (!query) return friends;
     return friends.filter((friendship) =>
-      `${friendship.friend.username} ${friendship.friend.profile?.name ?? ""}`
+      `${friendship.friend.username} ${friendship.friend.profile?.name ?? ""} ${friendship.friend.profile?.lastName ?? ""}`
         .toLocaleLowerCase()
         .includes(query),
     );
@@ -76,7 +78,7 @@ export function NewChatSheet({
     setCreateError(null);
     try {
       await onStartConversation(friendship);
-      onOpenChange(false);
+      handleOpenChange(false);
     } catch (error) {
       setCreateError(getErrorMessage(error));
     } finally {
@@ -116,9 +118,22 @@ export function NewChatSheet({
             </div>
           )}
           {friendsState === "error" && (
-            <Alert variant="destructive">
-              <AlertDescription>{friendsError}</AlertDescription>
-            </Alert>
+            <div className="flex flex-col items-start gap-3">
+              <Alert variant="destructive">
+                <AlertDescription>{friendsError}</AlertDescription>
+              </Alert>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFriendsState("loading");
+                  setFriendsError(null);
+                  setRetryNonce((value) => value + 1);
+                }}
+              >
+                Try again
+              </Button>
+            </div>
           )}
           {friendsState === "ready" && filteredFriends.length === 0 && (
             <Empty className="min-h-48 border-0">

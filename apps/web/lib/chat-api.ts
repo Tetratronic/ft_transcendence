@@ -5,6 +5,7 @@ export type ChatUser = {
   username: string;
   profile: {
     name: string | null;
+    lastName?: string | null;
     imageUrl: string | null;
   } | null;
 };
@@ -48,15 +49,7 @@ export type ChatMessage = {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
-  replyToMessageId: string | null;
-  clientMessageId: string | null;
   sender: ChatUser;
-  replyTo?: {
-    id: string;
-    content: string | null;
-    senderId: string;
-    deletedAt: string | null;
-  } | null;
 };
 
 export type ChatMessagePage = {
