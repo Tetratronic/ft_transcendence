@@ -8,7 +8,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { API_URL } from "@/lib/api";
+import { getAvatarUrl } from "@/lib/display-helpers";
 import { acceptFriendRequest, rejectFriendRequest } from "../friends-api";
 import type { FriendUser, IncomingFriendRequest, OutgoingFriendRequest } from "../types";
 
@@ -21,11 +21,6 @@ function displayName(user: FriendUser) {
   return [user.profile?.name, user.profile?.lastName].filter(Boolean).join(" ") || user.username;
 }
 
-// Helper function to generate the profile image absolute URL
-function profileImageUrl(imageUrl: string) {
-  return /^(https?:\/\/|\/)/.test(imageUrl) ? imageUrl : `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
-}
-
 export function RequestUser({
   user,
   interactive = true,
@@ -36,13 +31,14 @@ export function RequestUser({
   isOnline?: boolean;
 }) {
   const name = displayName(user);
-  const profileHref = user.profile?.id ? `/profile/${encodeURIComponent(user.profile.id)}` : null;
+  const avatarSrc = getAvatarUrl(user.profile?.imageUrl);
+  const profileHref = `/profile/${encodeURIComponent(user.profile?.id ?? user.username)}`;
 
   const content = (
     <>
       {/* if the friend has image, display it. else, display AvatarFallback initials */}
       <Avatar size="lg">
-        {user.profile?.imageUrl && <AvatarImage src={profileImageUrl(user.profile.imageUrl)} alt="" />}
+        {avatarSrc && <AvatarImage src={avatarSrc} alt="" />}
         <AvatarFallback>{initials(name)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">
@@ -171,12 +167,15 @@ export function FriendRequests({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const reloadIncoming = incoming.reload;
+  const reloadOutgoing = outgoing.reload;
+
   useEffect(() => {
     if (refreshKey > 0) {
-      incoming.reload();
-      outgoing.reload();
+      reloadIncoming();
+      reloadOutgoing();
     }
-  }, [refreshKey]);
+  }, [refreshKey, reloadIncoming, reloadOutgoing]);
 
   async function runAction(action: () => Promise<unknown>, accepted = false) {
     setBusy(true);
@@ -193,7 +192,7 @@ export function FriendRequests({
     }
   }
 
-  if (incoming.loading && outgoing.loading) {
+  if (incoming.loading || outgoing.loading) {
     return <RequestsLoading />;
   }
 
@@ -227,8 +226,6 @@ export function FriendRequests({
   return (
     <div className="flex flex-col gap-8">
       {actionError && <Alert variant="destructive"><AlertDescription>{actionError}</AlertDescription></Alert>}
-      {incoming.error && <Alert variant="destructive"><AlertDescription>{incoming.error}</AlertDescription></Alert>}
-      {outgoing.error && <Alert variant="destructive"><AlertDescription>{outgoing.error}</AlertDescription></Alert>}
       <IncomingRequests
         requests={incomingRequests}
         busy={busy}

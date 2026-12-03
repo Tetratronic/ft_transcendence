@@ -88,8 +88,8 @@ export function removeFriend(friendshipId: string): Promise<FriendshipRecord> {
   );
 }
 
-export function getBlockedUsers(): Promise<BlockedUser[]> {
-  return requestJson("/friends/blocked");
+export function getBlockedUsers(signal?: AbortSignal): Promise<BlockedUser[]> {
+  return requestJson("/friends/blocked", signal ? { signal } : undefined);
 }
 
 export function blockUser(targetUserId: string): Promise<BlockRecord> {

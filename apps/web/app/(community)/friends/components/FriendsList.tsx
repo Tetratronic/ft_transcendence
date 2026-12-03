@@ -1,18 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
+import { ConfirmAction } from "@/components/moderation/confirm-action";
 import { useRealtime } from "@/components/realtime-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { createDirectConversation } from "@/lib/chat-api";
 import type { Friendship } from "../types";
 import { RequestUser } from "./FriendRequests";
 import { blockUser, getFriends, removeFriend } from "../friends-api";
 
-// Helper functions, trim the name, take the first two char.to_upper. If the name is empty, return "?"
-
+type PendingConfirmation =
+  | { type: "remove"; friendshipId: string; username: string }
+  | { type: "block"; friendshipId: string; userId: string; username: string };
 
 function FriendsLoading() {
   return (
@@ -39,6 +43,7 @@ export function FriendsList({
   onUserRemoved?: () => void;
   onUserBlocked?: () => void;
 }) {
+  const router = useRouter();
   const { socket } = useRealtime();
   const [friends, setFriends] = useState<Friendship[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,6 +51,7 @@ export function FriendsList({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [actingFriendshipId, setActingFriendshipId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<PendingConfirmation | null>(null);
   // Sequence numbers keep socket presence updates that arrive during an in-flight fetch.
   const eventSeqRef = useRef(0);
   const presenceRef = useRef<Record<string, { isOnline: boolean; seq: number }>>({});
@@ -113,6 +119,19 @@ export function FriendsList({
     };
   }, [socket, reload]);
 
+  async function handleMessage(friendshipId: string, userId: string) {
+    setActingFriendshipId(friendshipId);
+    setActionError(null);
+    try {
+      const { id } = await createDirectConversation(userId);
+      router.push(`/chat?conversation=${encodeURIComponent(id)}`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Unable to open conversation.");
+    } finally {
+      setActingFriendshipId(null);
+    }
+  }
+
   async function handleRemove(friendshipId: string) {
     setActingFriendshipId(friendshipId);
     setActionError(null);
@@ -122,6 +141,7 @@ export function FriendsList({
       onUserRemoved?.();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Unable to remove this friend.");
+      throw error;
     } finally {
       setActingFriendshipId(null);
     }
@@ -136,6 +156,7 @@ export function FriendsList({
       onUserBlocked?.();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Unable to block this friend.");
+      throw error;
     } finally {
       setActingFriendshipId(null);
     }
@@ -188,7 +209,17 @@ export function FriendsList({
                   size="sm"
                   variant="outline"
                   disabled={actingFriendshipId !== null}
-                  onClick={() => void handleRemove(friendshipId)}
+                  onClick={() => void handleMessage(friendshipId, friend.id)}
+                >
+                  Message
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actingFriendshipId !== null}
+                  onClick={() =>
+                    setConfirming({ type: "remove", friendshipId, username: friend.username })
+                  }
                 >
                   Remove friend
                 </Button>
@@ -196,7 +227,14 @@ export function FriendsList({
                   size="sm"
                   variant="outline"
                   disabled={actingFriendshipId !== null}
-                  onClick={() => void handleBlock(friendshipId, friend.id)}
+                  onClick={() =>
+                    setConfirming({
+                      type: "block",
+                      friendshipId,
+                      userId: friend.id,
+                      username: friend.username,
+                    })
+                  }
                 >
                   Block
                 </Button>
@@ -205,6 +243,27 @@ export function FriendsList({
           );
         })}
       </ul>
+      {confirming && (
+        <ConfirmAction
+          title={
+            confirming.type === "remove"
+              ? `Remove @${confirming.username}?`
+              : `Block @${confirming.username}?`
+          }
+          description={
+            confirming.type === "remove"
+              ? "They will be removed from your friends list and you won’t be able to message each other until you reconnect."
+              : "This removes them from your friends list and prevents future friend requests or messages."
+          }
+          label={confirming.type === "remove" ? "Remove friend" : "Block user"}
+          onConfirm={() =>
+            confirming.type === "remove"
+              ? handleRemove(confirming.friendshipId)
+              : handleBlock(confirming.friendshipId, confirming.userId)
+          }
+          onClose={() => setConfirming(null)}
+        />
+      )}
     </section>
   );
 }
