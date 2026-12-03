@@ -2,7 +2,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SocketGateway } from '../websocket/websocket.gateway';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { FriendshipStatus } from '@prisma/client';
+import { FriendshipStatus, Prisma } from '@prisma/client';
 
 
 @Injectable()
@@ -13,45 +13,55 @@ export class FriendsService {
         private readonly sockets: SocketGateway,
     ) {}
 
+    // Serialize mutations per unordered user pair so concurrent requests/blocks cannot race.
+    private async lockUserPair(tx: Prisma.TransactionClient, firstUserId: string, secondUserId: string) {
+        const pairKey = firstUserId < secondUserId
+            ? `friends:${firstUserId}:${secondUserId}`
+            : `friends:${secondUserId}:${firstUserId}`;
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${pairKey}, 0::bigint))`;
+    }
+
     async sendFriendRequest(requesterId: string, addresseeId: string) {
         if (requesterId === addresseeId) {
             throw new BadRequestException('You cannot send a friend request to yourself');
         }
 
-        const addressee = await this.prisma.user.findUnique({
-            where: { id: addresseeId },
-            select: { id: true },
-        });
-        if (!addressee) {
-            throw new NotFoundException('User not found');
-        }
-
-        const isBlocked = await this.prisma.block.findFirst({
-            where: {
-                OR: [
-                    { blockerId: requesterId, blockedId: addresseeId },
-                    { blockerId: addresseeId, blockedId: requesterId },
-                ],
-            },
-        });
-
-        if (isBlocked) {
-            throw new BadRequestException('Cannot send friend request due to blocking');
-        }
-
-        const existing = await this.prisma.friendship.findFirst({
-            where: {
-                OR: [
-                    { requesterId, addresseeId },
-                    { requesterId: addresseeId, addresseeId: requesterId },
-                ],
-            },
-        });
-        if (existing) {
-            throw new ConflictException('A friend request or relationship already exists with this user');
-        }
-
         return this.notifications.withNotification(async (tx) => {
+            await this.lockUserPair(tx, requesterId, addresseeId);
+
+            const addressee = await tx.user.findUnique({
+                where: { id: addresseeId },
+                select: { id: true },
+            });
+            if (!addressee) {
+                throw new NotFoundException('User not found');
+            }
+
+            const isBlocked = await tx.block.findFirst({
+                where: {
+                    OR: [
+                        { blockerId: requesterId, blockedId: addresseeId },
+                        { blockerId: addresseeId, blockedId: requesterId },
+                    ],
+                },
+            });
+
+            if (isBlocked) {
+                throw new BadRequestException('Cannot send friend request due to blocking');
+            }
+
+            const existing = await tx.friendship.findFirst({
+                where: {
+                    OR: [
+                        { requesterId, addresseeId },
+                        { requesterId: addresseeId, addresseeId: requesterId },
+                    ],
+                },
+            });
+            if (existing) {
+                throw new ConflictException('A friend request or relationship already exists with this user');
+            }
+
             const result = await tx.friendship.create({
                 data: {
                     requesterId,
@@ -94,6 +104,8 @@ export class FriendsService {
         }
 
         const accepted = await this.notifications.withNotification(async (tx) => {
+            await this.lockUserPair(tx, request.requesterId, request.addresseeId);
+
             const [result] = await tx.friendship.updateManyAndReturn({
                 where: { id: requestId, status: FriendshipStatus.PENDING },
                 data: { status: FriendshipStatus.ACCEPTED },
@@ -128,8 +140,19 @@ export class FriendsService {
             throw new ForbiddenException('You are not authorized to modify this request');
         }
 
-        const deleted = await this.prisma.friendship.delete({
-            where: { id: requestId },
+        const deleted = await this.prisma.$transaction(async (tx) => {
+            await this.lockUserPair(tx, request.requesterId, request.addresseeId);
+
+            const current = await tx.friendship.findUnique({
+                where: { id: requestId },
+            });
+            if (!current) {
+                throw new NotFoundException('Request not found');
+            }
+
+            return tx.friendship.delete({
+                where: { id: requestId },
+            });
         });
 
         if (deleted.status === FriendshipStatus.ACCEPTED) {
@@ -192,32 +215,36 @@ export class FriendsService {
             throw new BadRequestException('You cannot block yourself');
         }
 
-        const existingBlock = await this.prisma.block.findUnique({
-            where: {
-                blockerId_blockedId: {
+        const block = await this.prisma.$transaction(async (tx) => {
+            await this.lockUserPair(tx, userId, targetUserId);
+
+            const existingBlock = await tx.block.findUnique({
+                where: {
+                    blockerId_blockedId: {
+                        blockerId: userId,
+                        blockedId: targetUserId,
+                    },
+                },
+            });
+            if (existingBlock) {
+                throw new BadRequestException('User is already blocked');
+            }
+
+            await tx.friendship.deleteMany({
+                where: {
+                    OR: [
+                        { requesterId: userId, addresseeId: targetUserId },
+                        { requesterId: targetUserId, addresseeId: userId },
+                    ],
+                },
+            });
+
+            return tx.block.create({
+                data: {
                     blockerId: userId,
                     blockedId: targetUserId,
                 },
-            },
-        });
-        if (existingBlock) {
-            throw new BadRequestException('User is already blocked');
-        }
-
-        await this.prisma.friendship.deleteMany({
-            where: {
-                OR: [
-                        { requesterId: userId, addresseeId: targetUserId },
-                        { requesterId: targetUserId, addresseeId: userId },
-                ],
-            },
-        });
-
-        const block = await this.prisma.block.create({
-            data: {
-                blockerId: userId,
-                blockedId: targetUserId,
-            },
+            });
         });
 
         this.sockets.notifyUser(userId, '/chat');
@@ -228,21 +255,25 @@ export class FriendsService {
     }
 
     async unblockUser(userId: string, targetUserId: string) {
-        const block = await this.prisma.block.findUnique({
-            where: {
-                blockerId_blockedId: {
-                    blockerId: userId,
-                    blockedId: targetUserId,
+        const deleted = await this.prisma.$transaction(async (tx) => {
+            await this.lockUserPair(tx, userId, targetUserId);
+
+            const block = await tx.block.findUnique({
+                where: {
+                    blockerId_blockedId: {
+                        blockerId: userId,
+                        blockedId: targetUserId,
+                    },
                 },
-            },
-        });
+            });
 
-        if (!block) {
-            throw new NotFoundException('Block record not found');
-        }
+            if (!block) {
+                throw new NotFoundException('Block record not found');
+            }
 
-        const deleted = await this.prisma.block.delete({
-            where: { id: block.id },
+            return tx.block.delete({
+                where: { id: block.id },
+            });
         });
 
         this.sockets.notifyUser(userId, '/chat');
