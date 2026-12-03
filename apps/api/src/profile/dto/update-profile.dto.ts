@@ -18,8 +18,8 @@ const trim = ({ value }: { value: unknown }) =>
 const url = { require_protocol: true, protocols: ['http', 'https'] }
 
 export class UpdateProfileDto {
-  @IsOptional() @IsString() @MinLength(1) @MaxLength(50) @Transform(trim)
-  name?: string
+ @IsString() @MinLength(1) @MaxLength(50) @Transform(trim)
+  name!: string
 
   @IsOptional() @IsString() @MinLength(1) @MaxLength(50) @Transform(trim)
   lastName?: string

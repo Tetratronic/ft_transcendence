@@ -48,6 +48,7 @@ type TextFieldProps = {
   type?: string;
   autoComplete?: string;
   className?: string;
+  required?: boolean;
 };
 
 export function TextField({
@@ -60,6 +61,7 @@ export function TextField({
   type,
   autoComplete,
   className,
+  required,
 }: TextFieldProps) {
   return (
     <Field id={id} label={label} error={error} className={className}>
@@ -69,6 +71,7 @@ export function TextField({
         autoComplete={autoComplete}
         placeholder={placeholder}
         aria-invalid={Boolean(error)}
+        required={required}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />

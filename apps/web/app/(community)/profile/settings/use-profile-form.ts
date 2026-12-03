@@ -171,7 +171,7 @@ export function useProfileForm() {
 
   return {
     form,
-    savedName: initial.name,
+    savedName: initial?.name || "",
     set,
     discard,
     errors,
