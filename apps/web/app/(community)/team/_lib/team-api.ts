@@ -202,7 +202,16 @@ export const teamApi = {
     );
   },
 
+  getTeamInvitations(teamId: string, signal?: AbortSignal) {
+    return requestJson<TeamRequest[]>(TEAM_ENDPOINTS.teamInvitations(teamId), { signal });
+  },
 
+  cancelInvitation(teamId: string, inviteId: string) {
+    return withMutationToast(
+      requestJson(TEAM_ENDPOINTS.cancelInvitation(teamId, inviteId), jsonInit("PATCH")),
+      "Invitation cancelled.",
+    );
+  },
 
   acceptInvitation(id: string) {
     return withMutationToast(

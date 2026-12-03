@@ -10,7 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { HackerLevel } from '@prisma/client'; // adjust to wherever your enum lives
+import { HackerLevel } from '@prisma/client';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;

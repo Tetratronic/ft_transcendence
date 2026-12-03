@@ -8,6 +8,5 @@ import { FriendsController } from './friends.controller';
   imports: [NotificationsModule, WebsocketModule],
   controllers: [FriendsController],
   providers: [FriendsService],
-  exports: [FriendsService],
 })
 export class FriendsModule {}
