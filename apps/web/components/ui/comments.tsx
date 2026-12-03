@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LoaderCircle, MessageCircle, Trash2, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { API_URL } from "@/lib/api";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import { COMMENT_CONTENT_MAX, commentContentSchema } from "@/lib/post-form-schema";
 import { createComment, deleteComment, getComments, relativeTime, type Comment, type CreatedComment } from "@/lib/posts-api";
 import { cn } from "@/lib/utils";
@@ -26,13 +26,11 @@ export type CommentsProps = {
 };
 
 function avatarUrl(imageUrl: string | null | undefined) {
-  return imageUrl
-    ? `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`
-    : undefined;
+  return getAvatarUrl(imageUrl);
 }
 
 function initials(username: string) {
-  return username.slice(0, 2).toUpperCase();
+  return getShortInitials(username);
 }
 
 type CommentFormProps = {

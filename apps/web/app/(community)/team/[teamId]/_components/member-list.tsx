@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { getAvatarUrl, getFullName, getInitials } from "@/lib/display-helpers";
+import { getAvatarUrl, getFullName, getShortInitials } from "@/lib/display-helpers";
 import type { TeamMember } from "../../_lib/types";
 
 /** Public member list displayed in the "Members" tab. */
@@ -20,7 +20,7 @@ export default function MemberList({ members }: { members: TeamMember[] }) {
           member.lastname,
           member.username || "Unknown user",
         );
-        const initials = getInitials(member.name, member.lastname);
+        const initials = getShortInitials(displayName);
         const profileHref = `/profile/${encodeURIComponent(member.profileId || member.User_id)}`;
         const avatarSrc = getAvatarUrl(member.imageUrl);
 

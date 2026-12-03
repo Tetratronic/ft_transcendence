@@ -32,18 +32,16 @@ export function getFullName(
   return full || fallback;
 }
 
-/** Builds 1–2 uppercase initials from a person's first and last name. */
+/** Builds a unified 2-letter uppercase fallback from a person's name. */
 export function getInitials(
   firstName?: string | null,
   lastName?: string | null,
   fallback = "?",
 ): string {
-  const first = firstName?.trim()[0] ?? "";
-  const last = lastName?.trim()[0] ?? "";
-  return `${first}${last}`.toUpperCase() || fallback;
+  return getShortInitials(getFullName(firstName, lastName, ""), fallback);
 }
 
-/** Builds a 2-letter uppercase fallback from a single label (e.g. team name). */
+/** Builds a 2-letter uppercase fallback from a single label (e.g. name or team). */
 export function getShortInitials(label?: string | null, fallback = "?"): string {
   return label?.trim().slice(0, 2).toUpperCase() || fallback;
 }

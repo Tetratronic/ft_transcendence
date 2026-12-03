@@ -134,7 +134,7 @@ export function PostCard({
   const displayAvatarUrl = team ? getAvatarUrl(team.imageUrl) : avatarUrl;
   const displayName = team?.name ?? authorName;
   const displayHandle = team?.slug ?? username;
-  const displayInitials = getShortInitials(team?.name ?? username);
+  const displayInitials = getShortInitials(displayName);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const canManage = canManageProp ?? isOwner;

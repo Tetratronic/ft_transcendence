@@ -1,5 +1,6 @@
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
 import type { ChatConversation, ChatDisabledReason } from "@/lib/chat-api";
+import { getShortInitials } from "@/lib/display-helpers";
 
 export function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -13,12 +14,7 @@ export function userName(user: FriendUser | ChatConversation["participant"] | nu
 }
 
 export function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "?";
+  return getShortInitials(name);
 }
 
 export function formatTime(value: string | null | undefined) {

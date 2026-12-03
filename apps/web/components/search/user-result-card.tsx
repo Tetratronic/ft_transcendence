@@ -3,7 +3,7 @@ import { MapPin } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { API_URL } from "@/lib/api";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import type { SearchUser } from "@/lib/search-api";
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -20,24 +20,16 @@ function displayName(user: SearchUser) {
   );
 }
 
-function avatarSrc(imageUrl?: string | null) {
-  if (!imageUrl) return undefined;
-
-  return /^(https?:\/\/|\/)/.test(imageUrl)
-    ? imageUrl
-    : `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
-}
-
 export function UserResultCard({ user }: { user: SearchUser }) {
   const profile = user.profile;
   const name = displayName(user);
-  const initials = name.trim().slice(0, 2).toUpperCase() || "?";
+  const initials = getShortInitials(name);
 
   const card = (
     <Card className="h-full gap-3 py-4 transition-colors hover:bg-accent">
       <CardContent className="flex items-start gap-3 px-4">
         <Avatar className="size-12 shrink-0">
-          <AvatarImage src={avatarSrc(profile?.imageUrl)} alt="" />
+          <AvatarImage src={getAvatarUrl(profile?.imageUrl)} alt="" />
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
 

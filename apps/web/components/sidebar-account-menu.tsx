@@ -7,12 +7,10 @@ import { Menu } from "@base-ui/react/menu";
 import { LogOut, MoreHorizontal, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { useRealtime } from "@/components/realtime-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { API_URL } from "@/lib/api";
 import { logoutSession } from "@/lib/api-client";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import { withMutationToast } from "@/lib/mutation-notifications";
 import { cn } from "@/lib/utils";
-
-const ABSOLUTE_OR_ROOT_URL_REGEX = /^(https?:\/\/|\/)/;
 
 const MENU_ITEM_CLASS =
   "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-highlighted:bg-white/10";
@@ -35,18 +33,8 @@ export function SidebarAccountMenu({
     [user?.profile?.name, user?.profile?.lastName].filter(Boolean).join(" ") ||
     user?.username ||
     "My account";
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-  const image = user?.profile?.imageUrl;
-  const avatarUrl = image
-    ? ABSOLUTE_OR_ROOT_URL_REGEX.test(image)
-      ? image
-      : `${API_URL}/avatar/${encodeURIComponent(image)}`
-    : undefined;
+  const initials = getShortInitials(name);
+  const avatarUrl = getAvatarUrl(user?.profile?.imageUrl);
 
   async function logout() {
     if (logoutPending.current) return;
