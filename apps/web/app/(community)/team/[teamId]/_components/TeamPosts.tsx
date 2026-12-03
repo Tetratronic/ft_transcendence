@@ -15,11 +15,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CreatePost } from "@/components/ui/create-post";
-import { PostCard } from "@/components/ui/teamPostCard";
+import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { API_URL } from "@/lib/api";
-import { getAvatarUrl, getFullName } from "@/lib/display-helpers";
-import { deletePost, getPost, relativeTime, type Post } from "@/lib/posts-api";
+import { deletePost, getPost, likePost, unlikePost, sharePostLink, type Post } from "@/lib/posts-api";
 import { teamApi } from "../../_lib/team-api";
 import type { TeamPostsPage, ViewerRole } from "../../_lib/types";
 
@@ -42,6 +40,7 @@ export default function TeamPosts({ teamId, viewerRole, refreshKey = 0 }: TeamPo
     error: string | null;
   } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [likeError, setLikeError] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -70,6 +69,7 @@ export default function TeamPosts({ teamId, viewerRole, refreshKey = 0 }: TeamPo
       .getTeamPosts(teamId, page, PAGE_SIZE, controller.signal)
       .then((json) => {
         if (controller.signal.aborted) return;
+        setLikeError(null);
 
         // If the last post on this page was deleted, step back one page.
         if (json.items.length === 0 && page > 1) {
@@ -92,7 +92,14 @@ export default function TeamPosts({ teamId, viewerRole, refreshKey = 0 }: TeamPo
 
   const loading = result?.key !== requestKey;
   const data = result?.data ?? null;
-  const error = actionError ?? (result?.key === requestKey ? result.error : null);
+  const loadError = result?.key === requestKey ? result.error : null;
+
+  const setPosts = (updater: (current: Post[]) => Post[]) =>
+    setResult((prev) =>
+      prev && prev.data
+        ? { ...prev, data: { ...prev.data, items: updater(prev.data.items) } }
+        : prev,
+    );
 
   function handleDelete(postId: string) {
     if (!canManage) return;
@@ -125,7 +132,49 @@ export default function TeamPosts({ teamId, viewerRole, refreshKey = 0 }: TeamPo
     }
   }
 
-  if (error) return <p className="text-red-500">{error}</p>;
+  async function handleLike(post: Post) {
+    const wasLiked = post.likedByMe;
+    setLikeError(null);
+
+    setPosts((current) =>
+      current.map((item) =>
+        item.id === post.id
+          ? {
+              ...item,
+              likedByMe: !wasLiked,
+              likeCount: item.likeCount + (wasLiked ? -1 : 1),
+            }
+          : item,
+      ),
+    );
+
+    try {
+      const result = wasLiked
+        ? await unlikePost(post.id)
+        : await likePost(post.id);
+
+      setPosts((current) =>
+        current.map((item) =>
+          item.id === post.id
+            ? { ...item, likedByMe: result.liked, likeCount: result.likeCount }
+            : item,
+        ),
+      );
+    } catch (err: unknown) {
+      setPosts((current) =>
+        current.map((item) =>
+          item.id === post.id
+            ? { ...item, likedByMe: wasLiked, likeCount: post.likeCount }
+            : item,
+        ),
+      );
+      setLikeError(
+        err instanceof Error ? err.message : "Could not update like.",
+      );
+    }
+  }
+
+  if (loadError) return <p className="text-red-500">{loadError}</p>;
   if (!data && loading) return <p>Loading posts…</p>;
   if (!data || data.items.length === 0) {
     return (
@@ -137,40 +186,28 @@ export default function TeamPosts({ teamId, viewerRole, refreshKey = 0 }: TeamPo
 
   return (
     <div className="flex flex-col gap-4">
+      {(likeError || actionError) && (
+        <p className="border-b border-gray-800 px-4 py-2 text-sm text-red-500">
+          {likeError ?? actionError}
+        </p>
+      )}
+
       {data.items.map((post) => {
-        const authorProfile = post.author.profile;
-        const authorName = getFullName(
-          authorProfile?.name,
-          authorProfile?.lastName,
-          post.author.username,
-        );
-        const avatarUrl = getAvatarUrl(authorProfile?.imageUrl);
-        const team = post.team;
+        const profileId = post.author.profile?.id;
 
         return (
           <div key={post.id} className={loading ? "opacity-60 transition-opacity" : ""}>
             <PostCard
-              authorName={authorName}
-              username={post.author.username}
-              avatarUrl={avatarUrl}
-              time={relativeTime(post.createdAt)}
-              content={post.content}
-              category={post.category.name}
-              team={team ? { name: team.name, slug: team.slug, imageUrl: team.imageUrl } : null}
-              imageUrl={post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined}
-              likeCount={post.likeCount}
-              commentCount={post.commentCount}
-              liked={post.likedByMe}
-              clampContent
-              canManage={canManage}
+              post={post}
+              currentUserId={user?.id}
+              canDelete={canManage}
+              onLike={() => void handleLike(post)}
+              onComment={() => router.push(`/dashboard/posts/${post.id}#comments`)}
               onOpen={() => router.push(`/dashboard/posts/${post.id}`)}
+              onViewProfile={profileId ? () => router.push(`/profile/${profileId}`) : undefined}
+              onShare={() => sharePostLink(post.id)}
               onEdit={canEdit ? () => void handleEdit(post.id) : undefined}
               onDelete={canManage ? () => handleDelete(post.id) : undefined}
-              onLike={() => router.push(`/dashboard/posts/${post.id}`)}
-              onComment={() => router.push(`/dashboard/posts/${post.id}#comments`)}
-              onViewProfile={
-                authorProfile ? () => router.push(`/profile/${authorProfile.id}`) : undefined
-              }
             />
           </div>
         );

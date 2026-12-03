@@ -1,14 +1,6 @@
 import { GlobalRole } from '@prisma/client';
 import { Transform } from 'class-transformer';
-import {
-  IsEmail,
-  IsEnum,
-  IsString,
-  Matches,
-  MaxLength,
-  MinLength,
-  ValidateIf,
-} from 'class-validator';
+import { IsEmail, IsEnum, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export class CreateUserDto {
   @Transform(({ value }) =>
