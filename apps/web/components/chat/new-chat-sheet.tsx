@@ -10,6 +10,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getAvatarUrl } from "@/lib/display-helpers";
 import { friendDisplayName, getErrorMessage, initials } from "./chat-utils";
 
 type FriendsState = "loading" | "error" | "ready";
@@ -136,6 +137,7 @@ export function NewChatSheet({
             <ul className="space-y-1">
               {filteredFriends.map((friendship) => {
                 const name = friendDisplayName(friendship.friend);
+                const avatarUrl = getAvatarUrl(friendship.friend.profile?.imageUrl);
                 const creating = creatingFriendId === friendship.friend.id;
                 return (
                   <li key={friendship.friendshipId}>
@@ -146,9 +148,7 @@ export function NewChatSheet({
                       className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                     >
                       <Avatar className="size-10">
-                        {friendship.friend.profile?.imageUrl && (
-                          <AvatarImage src={friendship.friend.profile.imageUrl} alt="" />
-                        )}
+                        {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
                         <AvatarFallback>{initials(name)}</AvatarFallback>
                       </Avatar>
                       <span className="min-w-0 flex-1">
