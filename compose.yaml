@@ -60,7 +60,9 @@ services:
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
       CTFTIME_CACHE_TTL_SECONDS: ${CTFTIME_CACHE_TTL_SECONDS:-600}
-      SEED_DEMO_USERS: ${SEED_DEMO_USERS:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
     volumes:
       - uploads:/app/apps/api/uploads
     healthcheck:

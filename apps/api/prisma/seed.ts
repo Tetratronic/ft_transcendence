@@ -1,6 +1,11 @@
-import { GlobalRole, PrismaClient, HackerLevel } from "@prisma/client";
+import { resolve } from "node:path";
+import * as dotenv from "dotenv";
+import { GlobalRole, PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
-import { getSeedOptions } from "../src/prisma/seed-options";
+import { AdminSeedConfig, getAdminSeedConfig } from "../src/prisma/seed-options";
+
+// Load root .env as a fallback without overriding already-set variables (Docker, Makefile, apps/api/.env).
+dotenv.config({ path: resolve(__dirname, "../../../.env") });
 
 const prisma = new PrismaClient();
 
@@ -10,68 +15,6 @@ const CATEGORIES = [
   { name: "Learning", slug: "learning", description: "Courses, books, videos, repos, and tools" },
   { name: "General", slug: "general", description: "Everything that doesn't fit elsewhere" },
   { name: "Team", slug: "team", description: "Posts published by a CTF team" },
-];
-
-const USERS = [
-  {
-    email: "ali@example.com",
-    username: "ali",
-    name: "Ali",
-    lastName: "Hassan",
-    country: "morocco",
-    password: "Ali12345",
-    level: HackerLevel.BEGINNER,
-    role: GlobalRole.USER,
-  },
-  {
-    email: "sara@example.com",
-    username: "sara",
-    name: "Sara",
-    country: "morocco",
-    lastName: "Ahmed",
-    password: "Sara12345",
-    level: HackerLevel.INTERMEDIATE,
-    role: GlobalRole.USER,
-  },
-  {
-    email: "omar@example.com",
-    username: "omar",
-    name: "Omar",
-    lastName: "Said",
-    
-    country: "morocco",
-    password: "Omar12345",
-    level: HackerLevel.ADVANCED,
-    role: GlobalRole.USER,
-  },
-  {
-    email: "zakaria@example.com",
-    username: "zakaria",
-    name: "Zakaria",
-    lastName: "Zakaria",
-    password: "Zakaria12345",
-     country: "morocco",
-    level: HackerLevel.EXPERT,
-    role: GlobalRole.USER,
-  },
-  {
-    email: "admin@example.com",
-    username: "admin",
-    name: "Admin",
-    lastName: "User",
-    password: "Admin12345",
-    level: HackerLevel.ADVANCED,
-    role: GlobalRole.ADMIN,
-  },
-  {
-    email: "community@example.com",
-    username: "community",
-    name: "Community",
-    lastName: "Member",
-    password: "Community12345",
-    level: HackerLevel.INTERMEDIATE,
-    role: GlobalRole.USER,
-  },
 ];
 
 async function seedCategories() {
@@ -85,50 +28,55 @@ async function seedCategories() {
   console.log(`Seeded ${CATEGORIES.length} categories`);
 }
 
-async function seedUsers() {
-  for (const user of USERS) {
-    const passwordHash = await bcrypt.hash(user.password, 12);
+async function seedAdmin(admin: AdminSeedConfig) {
+  const passwordHash = await bcrypt.hash(admin.password, 12);
 
-    const profileData = {
-      name: user.name,
-      lastName: user.lastName,
-      email: user.email,
-      country: user.country,
-      bio: `Hi, I'm ${user.name}`,
-      skills: ["pwn", "JavaScript", "TypeScript"],
-      interests: ["CTF", "web security", "reverse engineering"],
-      tools: ["Burp Suite", "Ghidra"],
-      level: user.level,
-    };
+  const existing = await prisma.user.findFirst({
+    where: {
+      OR: [{ email: admin.email }, { username: admin.username }],
+    },
+    select: { id: true },
+  });
 
-    await prisma.user.upsert({
-      where: { email: user.email },
-      update: {
-        username: user.username,
+  if (existing) {
+    await prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        email: admin.email,
+        username: admin.username,
         passwordHash,
-        role: user.role,
+        role: GlobalRole.ADMIN,
         emailVerified: true,
         profile: {
-          upsert: { create: profileData, update: profileData },
+          upsert: {
+            create: { name: admin.username, email: admin.email },
+            update: { email: admin.email },
+          },
         },
       },
-      create: {
-        email: user.email,
-        username: user.username,
+    });
+  } else {
+    await prisma.user.create({
+      data: {
+        email: admin.email,
+        username: admin.username,
         passwordHash,
-        role: user.role,
+        role: GlobalRole.ADMIN,
         emailVerified: true,
-        profile: { create: profileData },
+        profile: {
+          create: { name: admin.username, email: admin.email },
+        },
       },
     });
   }
-  console.log(`Seeded ${USERS.length} users`);
+
+  console.log(`Seeded admin user (${admin.username})`);
 }
 
 async function main() {
-  const options = getSeedOptions(process.env);
+  const admin = getAdminSeedConfig(process.env);
   await seedCategories();
-  if (options.demoUsers) await seedUsers();
+  await seedAdmin(admin);
 }
 
 main()
