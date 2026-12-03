@@ -8,7 +8,7 @@ import { UserResultCard } from "@/components/search/user-result-card";
 import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { deletePost, getCategories, likePost, unlikePost, type Category, type Post } from "@/lib/posts-api";
+import { deletePost, getCategories, likePost, sharePostLink, unlikePost, type Category, type Post } from "@/lib/posts-api";
 import { searchPosts, searchTeams, searchUsers, type SearchPage, type SearchResponse,type SearchSort, type SearchSource, type TeamSearchResponse, type UserSearchResponse} from "@/lib/search-api";
 import TeamCard from "../team/components/TeamCard";
 import { parseSearchSort, parseSearchSource, SEARCH_QUERY_MAX, searchFiltersSchema, type SearchFilters, type SearchTab } from "./_lib/search-filters";
@@ -212,11 +212,6 @@ export default function SearchPage() {
         err instanceof Error ? err.message : "Could not update like.",
       );
     }
-  }
-
-  function handleShare(post: Post) {
-    const url = `${window.location.origin}/dashboard/posts/${post.id}`;
-    if (navigator.clipboard) void navigator.clipboard.writeText(url);
   }
 
   async function handleDelete(post: Post) {
@@ -476,7 +471,7 @@ export default function SearchPage() {
                         ? () => router.push(`/profile/${profileId}`)
                         : undefined
                     }
-                    onShare={() => handleShare(post)}
+                    onShare={() => sharePostLink(post.id)}
                     onEdit={() => setEditingPost(post)}
                     onDelete={() => void handleDelete(post)}
                   />
