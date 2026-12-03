@@ -4,6 +4,7 @@ import Link from "next/link";
 import { memo, useMemo } from "react";
 import { ArrowRight, ArrowUpRight, CalendarDays, Flag, ShieldCheck, Users } from "lucide-react";
 import { useApiResource } from "@/hooks/use-api-resource";
+import { getShortInitials } from "@/lib/display-helpers";
 import { LegalLinks } from "@/components/legal-links";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -148,7 +149,7 @@ export const CommunitySidebar = memo(function CommunitySidebar({
                   className="group flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Avatar size="lg">
-                    <AvatarFallback>{team.name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>{getShortInitials(team.name)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium group-hover:underline">{team.name}</p>

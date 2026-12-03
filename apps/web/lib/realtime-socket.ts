@@ -1,15 +1,11 @@
 import { io, type Socket } from "socket.io-client";
 import { API_URL } from "@/lib/api";
-import type { ChatMessage, ChatReadState } from "@/lib/chat-api";
+import type { ChatMessage } from "@/lib/chat-api";
 
 export type ServerEvents = {
   "notifications.changed": (href?: string) => void;
   "friends.presence.changed": (payload: { userId: string; isOnline: boolean }) => void;
-  "chat.connected": (payload: { userId: string }) => void;
-  "conversation.joined": (payload: { conversationId: string }) => void;
-  "conversation.left": (payload: { conversationId: string }) => void;
   "message.created": (message: ChatMessage) => void;
-  "conversation.read": (payload: ChatReadState & { userId: string }) => void;
   exception: (payload: unknown) => void;
 };
 

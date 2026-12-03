@@ -3,6 +3,7 @@
 import { Eye, Heart, MessageCircle, MoreVertical, Pencil, Send, Trash2, User, type LucideIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { API_URL } from "@/lib/api";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import { relativeTime, type Post } from "@/lib/posts-api";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -82,21 +83,13 @@ function MenuItem({ icon: Icon, label, onClick, danger }: {
 
 export function PostCard({ post, currentUserId, canDelete: canDeleteProp = false, clampContent = true, onLike, onComment, onShare, onOpen, onViewProfile, onEdit, onDelete }: PostCardProps) {
   const profile = post.author.profile;
-  const avatar = post.team
-    ? post.team.imageUrl
-      ? `${API_URL}/avatar/${encodeURIComponent(post.team.imageUrl)}`
-      : undefined
-    : profile?.imageUrl
-      ? `${API_URL}/avatar/${encodeURIComponent(profile.imageUrl)}`
-      : undefined;
+  const avatar = getAvatarUrl(post.team ? post.team.imageUrl : profile?.imageUrl);
   const name =
     post.team?.name ??
     ([profile?.name, profile?.lastName].filter(Boolean).join(" ") ||
       post.author.username);
   const handle = post.team?.slug ?? post.author.username;
-  const initials = (post.team?.name ?? post.author.username)
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = getShortInitials(name);
   const imageUrl = post.imageUrl ? `${API_URL}${post.imageUrl}` : undefined;
 
   const [menuOpen, setMenuOpen] = useState(false);

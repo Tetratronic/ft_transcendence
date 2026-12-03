@@ -44,12 +44,12 @@ export function MessageComposer({
       const message = await sendChatMessage(conversationId, trimmed);
       setDraft("");
       onSent(message);
-      textareaRef.current?.focus();
     } catch (error) {
       toast.error(getErrorMessage(error));
       onSendFailed?.();
     } finally {
       setSending(false);
+      requestAnimationFrame(() => textareaRef.current?.focus());
     }
   }
 
@@ -78,7 +78,7 @@ export function MessageComposer({
           value={draft}
           maxLength={MAX_MESSAGE_LENGTH}
           rows={2}
-          disabled={disabled}
+          disabled={disabled || sending}
           aria-describedby="chat-composer-count"
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={(event) => {
