@@ -25,13 +25,21 @@ test('compose.yaml defines core services with healthchecks and loopback-only pos
     'PostgreSQL port must be bound to loopback (127.0.0.1) only',
   );
 
+  const proxyPorts = compose.services.proxy.ports ?? [];
+  assert.equal(proxyPorts.length, 1, 'Proxy must expose HTTPS only');
+  assert.match(String(proxyPorts[0]), /:443$/);
+  assert.ok(
+    proxyPorts.every((port) => !/:80\b/.test(String(port)) && !/8080/.test(String(port))),
+    'Proxy must not expose HTTP port 80/8080',
+  );
+
   assert.equal(compose.services.mailpit.profiles, undefined);
 });
 
-test('nginx proxy enforces HTTPS and routes API and Socket.IO traffic', async () => {
+test('nginx proxy serves HTTPS only and routes API and Socket.IO traffic', async () => {
   const nginx = await readRootFile('infra/nginx/templates/default.conf.template');
 
-  assert.match(nginx, /return 301 https:\/\//);
+  assert.doesNotMatch(nginx, /listen\s+80\b/);
   assert.match(nginx, /listen 443 ssl;/);
   assert.match(nginx, /ssl_protocols\s+TLSv1\.2 TLSv1\.3;/);
   assert.match(nginx, /location \/socket\.io\//);
