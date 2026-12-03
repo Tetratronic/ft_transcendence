@@ -1,81 +1,44 @@
 import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { SearchService } from './search.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SearchPostsQueryDto, SearchUsersQueryDto, SearchTeamsQueryDto } from './dto/search-query.dto';
 
 @Controller('search')
 @UseGuards(JwtAuthGuard)
 export class SearchController {
+
     constructor(private readonly searchService: SearchService) {}
 
-    private parsePagination(page: string, limit: string, defaultLimit: number) {
-        const rawPage = Math.floor(Number(page));
-        const pageNum =
-            Number.isFinite(rawPage) && rawPage >= 1
-                ? Math.min(rawPage, 1_000_000)
-                : 1;
-
-        const rawLimit = Math.floor(Number(limit));
-        const limitNum = Number.isFinite(rawLimit)
-            ? Math.min(50, Math.max(1, rawLimit))
-            : defaultLimit;
-
-        return { pageNum, limitNum };
-    }
-
     @Get()
-    search(
-        @Req() req: any,
-        @Query('q') q = '',
-        @Query('page') page = '1',
-        @Query('limit') limit = '10',
-        @Query('category') category?: string,
-        @Query('source') source?: string,
-        @Query('sort') sort?: string,
-        @Query('hasImage') hasImage?: string,
-    ) {
-        const { pageNum, limitNum } = this.parsePagination(page, limit, 10);
-
+    search(@Req() req: any, @Query() query: SearchPostsQueryDto) {
         return this.searchService.searchPosts({
-            q: q.trim(),
-            page: pageNum,
-            limit: limitNum,
-            category,
-            source,
-            sort,
-            hasImage: hasImage === 'true',
+            q: query.q,
+            page: query.page ?? 1,
+            limit: query.limit ?? 10,
+            category: query.category,
+            source: query.source,
+            sort: query.sort,
+            hasImage: query.hasImage,
             userId: req.user?.sub,
-        });
+    });
     }
 
     @Get('users')
-    searchUsers(
-        @Req() req: any,
-        @Query('q') q = '',
-        @Query('page') page = '1',
-        @Query('limit') limit = '12',
-    ) {
-        const { pageNum, limitNum } = this.parsePagination(page, limit, 12);
-
+    searchUsers(@Req() req: any, @Query() query: SearchUsersQueryDto) {
         return this.searchService.searchUsers({
-            q: q.trim(),
-            page: pageNum,
-            limit: limitNum,
+            q: query.q,
+            page: query.page ?? 1,
+            limit: query.limit ?? 12,
             userId: req.user?.sub,
-        });
-    }
+    });
+}
 
     @Get('teams')
-    searchTeams(
-        @Query('q') q = '',
-        @Query('page') page = '1',
-        @Query('limit') limit = '12',
-    ) {
-        const { pageNum, limitNum } = this.parsePagination(page, limit, 12);
-
+    searchTeams(@Query() query: SearchTeamsQueryDto) {
         return this.searchService.searchTeams({
-            q: q.trim(),
-            page: pageNum,
-            limit: limitNum,
+            q: query.q,
+            page: query.page ?? 1,
+            limit: query.limit ?? 12,
         });
     }
 }
