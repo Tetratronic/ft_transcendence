@@ -89,5 +89,5 @@ jobs:
           ADMIN_EMAIL: admin@example.com
           ADMIN_PASSWORD: ci-admin-placeholder
         run: |
-          docker compose --env-file .env.example --profile dev -f compose.yaml config --quiet
+          docker compose --env-file .env.example -f compose.yaml config --quiet
           sh -n infra/nginx/10-generate-cert.sh

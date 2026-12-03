@@ -12,6 +12,7 @@ let sessionCheck: Promise<boolean> | null = null;
 let refreshVersion = 0;
 let refreshing = false;
 let loggingOut = false;
+const refreshListeners = new Set<() => void>();
 
 function apiUrl(path: string): string {
   return new URL(
@@ -66,6 +67,23 @@ export function markRefreshed(): void {
   }
 }
 
+/** Subscribe to session refreshes in this tab or sibling tabs. */
+export function onSessionRefreshed(listener: () => void): () => void {
+  refreshListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === LAST_REFRESH_KEY) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    refreshListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function isLoggingOut(): boolean {
+  return loggingOut;
+}
+
 function refreshSession(requestVersion: number): Promise<boolean> {
   // A late 401 may belong to a request sent before the last refresh finished.
   if (refreshAttempt && (refreshing || requestVersion !== refreshVersion)) {
@@ -89,6 +107,11 @@ function refreshSession(requestVersion: number): Promise<boolean> {
     refreshing = false;
     refreshVersion += 1;
   });
+  void refreshAttempt
+    .then((refreshed) => {
+      if (refreshed) refreshListeners.forEach((listener) => listener());
+    })
+    .catch(() => undefined);
   return refreshAttempt;
 }
 
