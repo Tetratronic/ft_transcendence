@@ -46,47 +46,65 @@ export class ChatService {
     throw new ForbiddenException('You are not a participant in this conversation.');
   }
 
+  // Share the same pair lock key as FriendsService so blocks/unfriends serialize with chat writes.
+  private async lockUserPair(
+    tx: Prisma.TransactionClient,
+    firstUserId: string,
+    secondUserId: string,
+  ): Promise<void> {
+    const pairKey =
+      firstUserId < secondUserId
+        ? `friends:${firstUserId}:${secondUserId}`
+        : `friends:${secondUserId}:${firstUserId}`;
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${pairKey}, 0::bigint))`;
+  }
+
   async createDirectConversation(userId: string, otherUserId: string): Promise<{ id: string }> {
     if (userId === otherUserId) {
       throw new BadRequestException('You cannot start a conversation with yourself.');
     }
 
-    const otherUser = await this.prisma.user.findUnique({
-      where: { id: otherUserId },
-      select: { id: true },
-    });
-    if (!otherUser) {
-      throw new NotFoundException('User not found.');
-    }
-
-    await this.assertNotBlocked(userId, otherUserId);
-    await this.assertAreFriends(
-      userId,
-      otherUserId,
-      'You must be friends with this user to start a conversation.',
-    );
-
     const [directUserLowId, directUserHighId] = [userId, otherUserId].sort();
     const pairKey = { directUserLowId_directUserHighId: { directUserLowId, directUserHighId } };
 
-    const existing = await this.prisma.conversation.findUnique({
-      where: pairKey,
-      select: { id: true },
-    });
-    if (existing) return existing;
-
     try {
-      return await this.prisma.conversation.create({
-        data: {
-          type: 'DIRECT',
-          createdById: userId,
-          directUserLowId,
-          directUserHighId,
-          participants: {
-            create: [{ userId }, { userId: otherUserId }],
+      return await this.prisma.$transaction(async (tx) => {
+        await this.lockUserPair(tx, userId, otherUserId);
+
+        const otherUser = await tx.user.findUnique({
+          where: { id: otherUserId },
+          select: { id: true },
+        });
+        if (!otherUser) {
+          throw new NotFoundException('User not found.');
+        }
+
+        await this.assertNotBlocked(userId, otherUserId, tx);
+        await this.assertAreFriends(
+          userId,
+          otherUserId,
+          'You must be friends with this user to start a conversation.',
+          tx,
+        );
+
+        const existing = await tx.conversation.findUnique({
+          where: pairKey,
+          select: { id: true },
+        });
+        if (existing) return existing;
+
+        return tx.conversation.create({
+          data: {
+            type: 'DIRECT',
+            createdById: userId,
+            directUserLowId,
+            directUserHighId,
+            participants: {
+              create: [{ userId }, { userId: otherUserId }],
+            },
           },
-        },
-        select: { id: true },
+          select: { id: true },
+        });
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -105,10 +123,50 @@ export class ChatService {
     query: ChatListQueryDto,
   ): Promise<ChatConversationPage> {
     const pageSize = clampLimit(query.limit, 20);
+    const where: Prisma.ConversationParticipantWhereInput = { userId, leftAt: null };
 
-    const participants = await this.prisma.conversationParticipant.findMany({
-      where: { userId, leftAt: null },
-      take: pageSize,
+    if (query.cursor) {
+      const cursorParticipant = await this.prisma.conversationParticipant.findFirst({
+        where: { userId, conversationId: query.cursor, leftAt: null },
+        select: {
+          id: true,
+          joinedAt: true,
+          conversation: { select: { lastMessageAt: true } },
+        },
+      });
+      if (!cursorParticipant) {
+        throw new NotFoundException('Conversation cursor not found.');
+      }
+
+      const cursorLastMessageAt = cursorParticipant.conversation.lastMessageAt;
+      if (cursorLastMessageAt) {
+        where.OR = [
+          { conversation: { lastMessageAt: { lt: cursorLastMessageAt } } },
+          {
+            conversation: { lastMessageAt: cursorLastMessageAt },
+            OR: [
+              { joinedAt: { lt: cursorParticipant.joinedAt } },
+              { joinedAt: cursorParticipant.joinedAt, id: { lt: cursorParticipant.id } },
+            ],
+          },
+          { conversation: { lastMessageAt: null } },
+        ];
+      } else {
+        where.AND = [
+          { conversation: { lastMessageAt: null } },
+          {
+            OR: [
+              { joinedAt: { lt: cursorParticipant.joinedAt } },
+              { joinedAt: cursorParticipant.joinedAt, id: { lt: cursorParticipant.id } },
+            ],
+          },
+        ];
+      }
+    }
+
+    const rows = await this.prisma.conversationParticipant.findMany({
+      where,
+      take: pageSize + 1,
       orderBy: [
         { conversation: { lastMessageAt: { sort: 'desc', nulls: 'last' } } },
         { joinedAt: 'desc' },
@@ -130,7 +188,7 @@ export class ChatService {
                   select: {
                     id: true,
                     username: true,
-                    profile: { select: { name: true, imageUrl: true } },
+                    profile: { select: { name: true, lastName: true, imageUrl: true } },
                   },
                 },
               },
@@ -152,6 +210,10 @@ export class ChatService {
         },
       },
     });
+
+    const hasMore = rows.length > pageSize;
+    const participants = hasMore ? rows.slice(0, pageSize) : rows;
+    const nextCursor = hasMore ? participants[participants.length - 1]?.conversationId ?? null : null;
 
     const conversationIds = participants.map((p) => p.conversationId);
     const otherUserIds = participants
@@ -196,8 +258,8 @@ export class ChatService {
             : null,
         };
       }),
-      nextCursor: null,
-      hasMore: false,
+      nextCursor,
+      hasMore,
     };
   }
 
@@ -261,41 +323,43 @@ export class ChatService {
       throw new BadRequestException('Message content cannot exceed 5000 characters.');
     }
 
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: {
-        type: true,
-        participants: {
-          where: { leftAt: null },
-          select: { userId: true },
+    const { message, otherUserId } = await this.prisma.$transaction(async (tx) => {
+      const conversation = await tx.conversation.findUnique({
+        where: { id: conversationId },
+        select: {
+          type: true,
+          participants: {
+            where: { leftAt: null },
+            select: { userId: true },
+          },
         },
-      },
-    });
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found.');
-    }
+      });
+      if (!conversation) {
+        throw new NotFoundException('Conversation not found.');
+      }
 
-    const isParticipant = conversation.participants.some((p) => p.userId === userId);
-    if (!isParticipant) {
-      throw new ForbiddenException('You are not a participant in this conversation.');
-    }
-    if (conversation.type !== 'DIRECT') {
-      throw new ForbiddenException('Only one-to-one conversations are supported.');
-    }
+      const isParticipant = conversation.participants.some((p) => p.userId === userId);
+      if (!isParticipant) {
+        throw new ForbiddenException('You are not a participant in this conversation.');
+      }
+      if (conversation.type !== 'DIRECT') {
+        throw new ForbiddenException('Only one-to-one conversations are supported.');
+      }
 
-    const otherParticipant = conversation.participants.find((p) => p.userId !== userId);
-    if (!otherParticipant) {
-      throw new ForbiddenException('The other participant is no longer in this conversation.');
-    }
+      const otherParticipant = conversation.participants.find((p) => p.userId !== userId);
+      if (!otherParticipant) {
+        throw new ForbiddenException('The other participant is no longer in this conversation.');
+      }
 
-    await this.assertNotBlocked(userId, otherParticipant.userId);
-    await this.assertAreFriends(
-      userId,
-      otherParticipant.userId,
-      'You must be friends with this user to send messages.',
-    );
+      await this.lockUserPair(tx, userId, otherParticipant.userId);
+      await this.assertNotBlocked(userId, otherParticipant.userId, tx);
+      await this.assertAreFriends(
+        userId,
+        otherParticipant.userId,
+        'You must be friends with this user to send messages.',
+        tx,
+      );
 
-    const message = await this.prisma.$transaction(async (tx) => {
       const created = await tx.message.create({
         data: { conversationId, senderId: userId, content },
         select: chatMessageSelect,
@@ -309,10 +373,11 @@ export class ChatService {
         data: { lastMessageAt: created.createdAt },
       });
 
-      return created;
+      return { message: created, otherUserId: otherParticipant.userId };
     });
 
-    this.sockets.notifyUser(otherParticipant.userId, '/chat');
+    this.sockets.notifyUser(otherUserId, '/chat');
+    this.sockets.notifyUser(userId, '/chat');
     return message;
   }
 
@@ -505,8 +570,9 @@ export class ChatService {
     userId: string,
     otherUserId: string,
     message: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<void> {
-    const friendship = await this.prisma.friendship.findFirst({
+    const friendship = await db.friendship.findFirst({
       where: {
         status: FriendshipStatus.ACCEPTED,
         OR: [
@@ -522,8 +588,12 @@ export class ChatService {
     }
   }
 
-  private async assertNotBlocked(userId: string, otherUserId: string): Promise<void> {
-    const block = await this.prisma.block.findFirst({
+  private async assertNotBlocked(
+    userId: string,
+    otherUserId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<void> {
+    const block = await db.block.findFirst({
       where: {
         OR: [
           { blockerId: userId, blockedId: otherUserId },
