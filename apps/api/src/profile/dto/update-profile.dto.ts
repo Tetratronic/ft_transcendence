@@ -6,8 +6,10 @@ import {
   IsString,
   IsUrl,
   ArrayMaxSize,
+  Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { HackerLevel } from '@prisma/client'; // adjust to wherever your enum lives
@@ -18,6 +20,17 @@ const trim = ({ value }: { value: unknown }) =>
 const url = { require_protocol: true, protocols: ['http', 'https'] }
 
 export class UpdateProfileDto {
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(32)
+  @Matches(/^[a-zA-Z0-9_-]+$/, {
+    message:
+      'username may contain only letters, numbers, underscores, and hyphens',
+  })
+  username?: string;
+
  @IsString() @MinLength(1) @MaxLength(50) @Transform(trim)
   name!: string
 

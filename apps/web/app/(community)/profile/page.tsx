@@ -22,7 +22,7 @@ export default function ProfilePage() {
   const profile = normalizeProfile(data);
 
   return (
-    <ProfileView profile={profile} showEmail>
+    <ProfileView profile={profile} showEmail showUsername>
       <ProfilePosts authorId={profile.id_user} canManage />
     </ProfileView>
   );

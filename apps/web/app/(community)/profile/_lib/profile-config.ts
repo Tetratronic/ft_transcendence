@@ -51,6 +51,7 @@ export type Profile = {
 /** Editable profile settings form state (empty fields are "" instead of null). */
 export type ProfileForm = {
   imageUrl: string;
+  username: string;
   name: string;
   lastName: string;
   email: string;
@@ -107,6 +108,8 @@ export const TAG_FIELDS: ReadonlyArray<{
 ];
 
 export const PROFILE_LIMITS = {
+  usernameMin: 3,
+  username: 32,
   name: 50,
   lastName: 50,
   email: 254,
@@ -128,6 +131,7 @@ export const PROFILE_IMAGE_RULES = {
 
 export const EMPTY_PROFILE_FORM: ProfileForm = {
   imageUrl: "",
+  username: "",
   name: "",
   lastName: "",
   email: "",
@@ -207,6 +211,7 @@ export function profileToForm(data: Record<string, unknown>): ProfileForm {
   const profile = normalizeProfile(data);
   return {
     imageUrl: profile.imageUrl ?? "",
+    username: profile.username ?? "",
     name: profile.name ?? "",
     lastName: profile.lastName ?? "",
     email: profile.email ?? "",
@@ -234,7 +239,15 @@ export function profileToForm(data: Record<string, unknown>): ProfileForm {
  * Trims strings, turns blank text into null, and omits imageUrl (handled by /avatar).
  */
 export function formToProfilePayload(form: ProfileForm): Record<string, unknown> {
-  const { imageUrl: _ignoredImage, level, skills, interests, tools, ...textFields } = form;
+  const {
+    imageUrl: _ignoredImage,
+    username,
+    level,
+    skills,
+    interests,
+    tools,
+    ...textFields
+  } = form;
   void _ignoredImage;
 
   const trimmedTextFields = Object.fromEntries(
@@ -243,6 +256,7 @@ export function formToProfilePayload(form: ProfileForm): Record<string, unknown>
 
   return {
     ...trimmedTextFields,
+    username: username.trim(),
     level,
     skills,
     interests,
@@ -280,8 +294,22 @@ const tagListSchema = z
   .array(z.string().max(PROFILE_LIMITS.tagLength, `Each tag can be at most ${PROFILE_LIMITS.tagLength} characters.`))
   .max(PROFILE_LIMITS.tags, `Maximum ${PROFILE_LIMITS.tags} tags.`);
 
+const usernameSchema = z
+  .string()
+  .trim()
+  .min(
+    PROFILE_LIMITS.usernameMin,
+    `Username must contain at least ${PROFILE_LIMITS.usernameMin} characters.`,
+  )
+  .max(
+    PROFILE_LIMITS.username,
+    `Username must contain at most ${PROFILE_LIMITS.username} characters.`,
+  )
+  .regex(/^[a-zA-Z0-9_-]+$/, "Use letters, numbers, underscores, or hyphens.");
+
 const profileFormSchema = z.object({
   imageUrl: z.string(),
+  username: usernameSchema,
   name: maxText(PROFILE_LIMITS.name),
   lastName: maxText(PROFILE_LIMITS.lastName),
   email: optionalEmail,
