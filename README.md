@@ -10,7 +10,7 @@ Rather than scattering team coordination, event tracking, and knowledge sharing 
 
 ### Key Features
 
-- **Community Feed & Technical Writeups**: Publish, edit, and organize posts across dedicated categories (`CTF`, `News`, `Learning`, `General`, and `Team`), attach images, react with likes, and engage in threaded post discussions.
+- **Community Feed & Technical Writeups**: Publish, edit, and organize posts across dedicated categories (`CTF`, `News`, `Learning`, `General`, and `Team`), attach images, react with likes, and engage in post discussions.
 - **CTF Teams (Organizations)**: Create and manage CTF teams with public profiles, avatars, member roles (`Owner`, `Admin`, `Member`), direct invitations, join request workflows, ownership transfers, and team-scoped publications.
 - **Real-Time Direct Messaging & Social Graph**: Connect with other players through friend requests, live online presence indicators, user blocking, and persistent one-on-one WebSocket chat with unread counters.
 - **Account Security & Authentication**: Register with email verification and password recovery, sign in via GitHub OAuth 2.0, manage sessions through secure `httpOnly` cookie rotation, and protect accounts with TOTP-based Two-Factor Authentication (2FA) and single-use recovery codes.
@@ -26,11 +26,11 @@ Rather than scattering team coordination, event tracking, and knowledge sharing 
 - **For containerized deployment (recommended)**:
   - **Docker Engine** (`>= 24.0`) and **Docker Compose** (`v2`)
   - A Unix-like shell with `openssl` and `sed` (for generating local secrets)
-  - A modern web browser (**Google Chrome**, **Microsoft Edge**, or **Mozilla Firefox**)
+  - **Google Chrome** (latest stable, mandatory); **Microsoft Edge** and **Mozilla Firefox** are also supported for the additional-browsers module
   - Available local ports: `8443` (HTTPS reverse proxy), `5432` (PostgreSQL on loopback), `8025` (Mailpit web inbox), and `1025` (Mailpit SMTP)
 - **For local development and running tests (optional)**:
-  - **Node.js** (`>= 24`)
-  - **pnpm** (`12.x`)
+  - **Node.js** (`>= 24.9`, required for the Jest ESM test runner)
+  - **pnpm** (`12.15.0`)
   - **GNU Make** and a running **PostgreSQL 17** instance (if running outside Docker)
 
 ### 1. Environment Configuration
@@ -80,7 +80,7 @@ Check container health and logs if needed:
 
 ```bash
 docker compose ps
-docker compose logs -f postgres api web proxy
+docker compose logs -f postgres api web proxy mailpit
 ```
 
 ### 3. Accessing and Using the Application
@@ -88,7 +88,7 @@ docker compose logs -f postgres api web proxy
 1. **Open the application**: Navigate to `https://localhost:8443` and accept the locally generated self-signed TLS certificate in your browser.
 2. **Register and verify an account**: Sign up with an email and password, then open the local Mailpit inbox at `http://localhost:8025` to click the verification link.
 3. **Test social & real-time features**: Sign in with a second account in another browser profile or window to try friend requests, live presence updates, direct chat, and team invitations.
-4. **Access administration tools**: Sign in using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from your `.env` file and open the admin panel to manage users and assign `ADMIN` or `MODERATOR` roles.
+4. **Access administration tools**: Sign in using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from your `.env` file and open `/dashboard/admin/users` to manage users and assign `ADMIN` or `MODERATOR` roles. The startup seed reapplies these admin values on restart, so keep them stable in `.env`.
 5. **Legal pages**: The Privacy Policy (`/privacy`) and Terms of Service (`/terms`) are accessible from the landing page, authentication screens, and navigation.
 6. **Stop or reset the stack**:
    - Stop containers while keeping database records, uploads, and certificates: `docker compose down`
@@ -500,12 +500,31 @@ erDiagram
 | **User Profiles & Avatar Management** | Public and personal profile views showcasing bio, skill/interest/tool tags, skill level, and external CTF/social links, plus validated avatar uploads with default initials fallback and account deletion. | `zel-yama` |
 | **Friends & User Blocking** | Send, accept, cancel, and decline friend requests, manage existing friendships, monitor live online/offline status, and block or unblock users across social and chat flows. | `mhoussas`, `zel-yama` |
 | **Real-Time Direct Messaging** | Persistent one-on-one WebSocket chat with deduplicated conversations, real-time message delivery, unread message counters, read state tracking, and live participant presence. | `mhoussas` |
-| **Community Feed, Likes & Comments** | Categorized community feed with pagination, creating/editing/deleting posts, validated image attachments, post likes, automatic URL linkification, and post comment threads. | `hfalati` |
+| **Community Feed, Likes & Comments** | Categorized community feed with pagination, creating/editing/deleting posts, validated image attachments, post likes, automatic URL linkification, and post comments. | `hfalati` |
 | **CTF Teams (Organizations)** | Team directory, team creation and settings management, team avatars, member invitations, join request review, hierarchical team roles (`Owner`, `Admin`, `Member`), ownership transfer, and team posts. | `zel-yama`, `hfalati` |
 | **Advanced Search** | Dedicated multi-entity search across posts, users, and teams with category, post source, and media filters, multiple sort orders, and paginated results. | `hfalati`, `zel-yama` |
-| **Role-Based Admin & Moderation** | Role-protected staff dashboard enabling administrators to create, update, delete, and assign roles to users, while allowing moderators to inspect accounts and moderate community posts and teams. | `hfalati`, `abenkaro` |
+| **Role-Based Admin & Moderation** | Role-protected staff dashboard enabling administrators to create, update, delete, and assign roles to users, while allowing moderators to inspect accounts and moderate community posts, comments, and teams. | `hfalati`, `abenkaro` |
 | **Real-Time Notification System** | Persistent in-app notifications pushed instantly over WebSockets for relevant social, team, and content events, complemented by UI toast feedback for user actions. | `abenkaro`, `zel-yama` |
 | **CTF Competition Hub & Legal Pages** | Competition calendar powered by the CTFtime API with filtering and server-side caching, along with accessible Privacy Policy and Terms of Service pages served over HTTPS. | `abenkaro` |
+
+### Mandatory Requirements Checklist
+
+| Requirement | Evidence |
+|---|---|
+| Web application with frontend, backend, and database | Next.js web app, NestJS API, PostgreSQL 17 |
+| Git with meaningful commits from all members | Conventional Commits, four contributors, PR-based workflow |
+| Containerized single-command deployment | `docker compose up --build -d` |
+| Compatible with latest stable Google Chrome | Chrome functional run with a clean JavaScript console |
+| No JavaScript console errors | Chrome run clean; documented Firefox warnings do not affect functionality |
+| Accessible Privacy Policy and Terms of Service | `/privacy`, `/terms`, linked from the landing page, auth screens, and navigation |
+| Multi-user support and concurrent actions | Persistent sessions, transactions, row locks, advisory locks, Socket.IO fan-out |
+| Clear, responsive, accessible frontend | Tailwind v4, responsive layouts, skip link, semantic landmarks, ARIA labels |
+| CSS framework or styling solution | Tailwind CSS v4 + shadcn/ui |
+| Credentials in a git-ignored `.env` and an `.env.example` | `.env` ignored; `.env.example` documents every required variable |
+| Clear database schema and relations | 19 Prisma models, migrations, foreign keys, unique constraints |
+| Basic user management and secure sign-up/login | Email/password with `bcrypt`, email verification, password recovery, cookie sessions |
+| Frontend and backend input validation | Zod schemas + global NestJS `ValidationPipe` |
+| HTTPS for browser-to-backend connections | TLS 1.2/1.3 via NGINX, WSS for Socket.IO, `Secure` cookies in production |
 
 ---
 
@@ -525,14 +544,16 @@ erDiagram
 | **Web** | Implement real-time features using WebSockets | Major | 2 | Instant messaging, live user presence, and real-time notifications require low-latency bidirectional updates rather than HTTP polling. | Authenticated **Socket.IO** gateways track active user connections across multiple tabs/sessions, gracefully handle disconnects/reconnects, and broadcast messages, presence changes, and alerts in real time. | `mhoussas`, `abenkaro`, `zel-yama` |
 | **Web** | Allow users to interact with other users | Major | 2 | Social interaction is central to connecting CTF players, building networks, and coordinating around challenges. | Integrates public user profiles, a complete friends workflow (send, accept, decline, remove, block), and direct user-to-user messaging. | `mhoussas`, `zel-yama` |
 | **User Management** | Standard user management and authentication | Major | 2 | Every platform member needs a secure, verified account with customizable identity, profile presence, and social connections. | Full authentication pipeline (sign-up, email verification, sign-in, password reset, session rotation), editable profiles, validated avatar uploads with default fallback, and a live friends list. | `abenkaro`, `zel-yama`, `mhoussas` |
-| **User Management** | Advanced permissions system | Major | 2 | Community platforms require clear privilege boundaries for user administration and content moderation. | Implements global roles (`ADMIN`, `MODERATOR`, `USER`) enforced on both backend routes and frontend views: admins perform full user CRUD and role assignment, while moderators inspect accounts and moderate posts and teams. | `hfalati`, `abenkaro` |
+| **User Management** | Advanced permissions system | Major | 2 | Community platforms require clear privilege boundaries for user administration and content moderation. | Implements global roles (`ADMIN`, `MODERATOR`, `USER`) enforced on both backend routes and frontend views: admins perform full user CRUD and role assignment, while moderators inspect accounts and moderate posts, comments, and teams. | `hfalati`, `abenkaro` |
 | **User Management** | An organization system | Major | 2 | CTF competitions are team-based, so players need dedicated organizations to recruit members, manage roles, and publish collaboratively. | Complete CTF team management supporting creation, editing, deletion, member invitations, join requests, role management (`OWNER`, `ADMIN`, `USER`), ownership transfer, and team-scoped posts. | `zel-yama`, `hfalati` |
 | **Web** | Use an ORM for the database | Minor | 1 | An ORM provides strong type safety, consistent relational modeling, and reproducible schema evolution across the team. | Powered by **Prisma ORM** over PostgreSQL with modular schema files, versioned SQL migrations, transactional queries, database seeding, and automated migration tests. | All four |
-| **Web** | Complete notification system for creation, update, and deletion actions | Minor | 1 | Users need immediate visibility into both their own actions and relevant changes made by teammates or peers. | Combines transactional persistent notifications delivered live over WebSockets with immediate toast notifications across create, update, and delete workflows (such as team changes, invitations, social actions, and post interactions). | `abenkaro`, `zel-yama` |
+| **Web** | Complete notification system for creation, update, and deletion actions | Minor | 1 | Users need immediate visibility into both their own actions and relevant changes made by teammates or peers. | Combines transactional persistent notifications delivered live over WebSockets with immediate toast notifications for likes, comments, friend requests/acceptance, team invitation and join-request lifecycle events, team edits/deletions, and role changes. | `abenkaro`, `zel-yama` |
 | **Web** | Advanced search functionality with filters, sorting, and pagination | Minor | 1 | As community writeups, players, and recruiting teams grow, structured discovery becomes essential. | Dedicated search endpoints and UI supporting queries across posts, users, and teams with category, source, and image filters, multiple sort orders, and paginated navigation. | `hfalati`, `zel-yama` |
 | **User Management** | Remote authentication with OAuth 2.0 | Minor | 1 | Most developers and CTF players already use GitHub, making federated sign-in faster and more convenient. | Implemented via **GitHub OAuth 2.0** with CSRF state protection, linking external accounts to internal user records while preserving standard session security and 2FA enforcement. | `abenkaro` |
 | **User Management** | Complete 2FA (Two-Factor Authentication) system | Minor | 1 | Adds strong defense-in-depth against compromised passwords with safe account recovery. | TOTP authenticator setup via QR code or secret key, encrypted secret storage, single-use hashed recovery codes, replay prevention, and a dedicated login challenge flow. | `abenkaro` |
-| **Accessibility & i18n** | Support for additional browsers | Minor | 1 | Ensures a consistent experience for players across Chromium-based and Gecko-based browsers on desktop and mobile layouts. | Tested and verified end-to-end across **Microsoft Edge** and **Mozilla Firefox** in addition to mandatory **Google Chrome**, covering auth, chat, social features, teams, search, moderation, and 2FA. | All four |
+| **Accessibility & Internationalization** | Support for additional browsers | Minor | 1 | Ensures a consistent experience for players across Chromium-based and Gecko-based browsers on desktop and mobile layouts. | Tested and verified end-to-end across **Microsoft Edge** and **Mozilla Firefox** in addition to mandatory **Google Chrome**, covering auth, chat, social features, teams, search, moderation, and 2FA. | All four |
+
+No custom "Modules of choice" are claimed; every module maps directly to the subject list.
 
 ### Browser Compatibility & Known Limitations
 
@@ -540,7 +561,7 @@ erDiagram
 - **Self-Signed Local Certificate**: Local Docker deployments generate a self-signed TLS certificate for `https://localhost:8443`, which requires accepting a browser security warning on first visit.
 - **Rate Limiting on Auth Routes**: Authentication endpoints apply rate limiting to prevent abuse; rapid consecutive login attempts from the same client may temporarily trigger a cooldown response.
 - **Reserved Team Slugs**: Certain short team slugs that overlap with application sub-routes (such as `create` or `all`) should be avoided when naming teams.
-- **Browser-Specific Minor Notes**: Standard browser differences (such as Firefox console warnings around scroll restoration on dynamic page transitions) do not impact functionality or layout consistency.
+- **Browser-Specific Minor Notes**: Firefox logged a scroll-position warning during team creation and a script-loading warning during mobile search navigation; both flows completed normally and UI/UX remained consistent.
 
 ---
 
@@ -571,8 +592,29 @@ erDiagram
 
 - **Features & Modules**: User profiles (personal, public, and settings views), user and team avatar upload pipelines, CTF team directory, team creation and settings, member invitations, join request workflows, team role assignment, ownership transfer, and team posts UI.
 - **Challenges & Solutions**:
-  - *Managing Complex Team Workflows & Permissions*: Coordinating overlapping states between team roles (`Owner`, `Admin`, `Member`), invitations, join requests, and ownership transfers risked inconsistent UI controls; centralizing role resolution and consolidating team forms around shared validation schemas kept team management predictable and maintainable.
-  - *Synchronizing Profile & Avatar Updates Across Views*: Updating user or team avatars needed to reflect smoothly across navigation bars, cards, and profile headers without stale caches, which was solved through real-time refresh hooks and consistent fallback handling.
+  - *Managing Complex Team Workflows & Permissions*: Coordinating overlapping states between team roles (`Owner`, `Admin`, `Member`), invitations, join requests, and ownership transfers risked inconsistent UI controls; centralizing role resolution in `getTeamRole()` and consolidating create/edit flows into a shared Zod-validated `<TeamForm>` kept team management predictable and maintainable.
+
+---
+
+## Testing & CI
+
+The repository includes infrastructure, API unit, database migration, and web unit tests. Run the full suite with:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm test
+```
+
+| Suite | Command | Coverage |
+|---|---|---|
+| Infrastructure | `node --test tests/infra.test.mjs` | Compose services and healthchecks, loopback-only PostgreSQL, HTTPS-only proxy routing, `.env.example`/`.gitignore`, Dockerfiles |
+| API unit tests | `pnpm --filter api test` | Auth controller/service, JWT strategy, 2FA, mail fallback, notifications, WebSocket gateway, team invitations, seed options |
+| Database migrations | `pnpm --filter api run test:db` | PGlite execution of migration history: like-notification deduplication, 2FA columns, role preservation |
+| Web unit tests | `pnpm --filter web test` | Admin user form schema, mutation notifications, post/comment schemas, search filters, 2FA code formats |
+
+Local verification: **62 tests pass** (4 infrastructure, 34 API, 3 migration, 21 web) on Node.js 24.22.3; API/web type-checks pass; web lint reports **0 errors** (warnings only); `pnpm build` succeeds. Node.js **24.9+** is required because the API Jest suites load ESM NestJS packages.
+
+CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`/`dev`: web lint, API/web type-checking, the full test suite, the production build, and Docker Compose/NGINX validation. Husky and Commitlint enforce commit message conventions locally.
 
 ---
 
@@ -620,9 +662,8 @@ erDiagram
 
 AI coding assistants were used throughout the project as supportive productivity and learning tools alongside official documentation and peer reviews:
 
-- **Architecture & Technical Research**: Exploring design trade-offs, comparing library patterns, and clarifying configuration details across Next.js, NestJS, Prisma, Socket.IO, Docker, and NGINX.
-- **Development & UI Scaffolding**: Assisting with boilerplate code, form and schema validation patterns, reusable UI components, and refactoring across frontend and backend modules.
-- **Debugging & Security Review**: Helping diagnose edge cases in authentication flows, real-time WebSocket state handling, database transactions, file upload validation, and container networking.
-- **Testing & Documentation**: Assisting in drafting automated test cases (unit, database migration, and infrastructure tests) and organizing project documentation.
-
+- **Architecture & Technical Research**: Exploring design trade-offs and configuration details across Next.js App Router, NestJS modules/guards, Prisma schema design, Socket.IO gateways, Docker Compose, and the NGINX reverse proxy.
+- **Development & UI Scaffolding**: Assisting with auth and admin forms, the shared team form, Zod validation schemas, reusable shadcn/ui and Base UI components, and refactoring across frontend and backend modules.
+- **Debugging & Security Review**: Diagnosing NGINX refresh-cookie path scoping (`proxy_cookie_path /auth /api/auth`), 2FA transaction locking and replay prevention, refresh-token hashing, file-upload magic-byte validation, WebSocket presence races, and Jest/TypeScript ESM configuration.
+- **Testing & Documentation**: Drafting unit, database migration, and infrastructure tests, plus reviewing README structure, module justifications, and documentation wording.
 All AI-assisted suggestions and generated code were critically reviewed, adapted to fit the codebase, and manually verified by team members before being integrated.
