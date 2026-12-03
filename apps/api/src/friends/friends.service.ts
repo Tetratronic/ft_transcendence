@@ -26,7 +26,7 @@ export class FriendsService {
             throw new BadRequestException('You cannot send a friend request to yourself');
         }
 
-        return this.notifications.withNotification(async (tx) => {
+        const created = await this.notifications.withNotification(async (tx) => {
             await this.lockUserPair(tx, requesterId, addresseeId);
 
             const addressee = await tx.user.findUnique({
@@ -84,6 +84,9 @@ export class FriendsService {
               },
             };
         });
+
+        this.sockets.notifyUser(requesterId, '/friends?tab=requests');
+        return created;
     }
 
     async acceptFriendRequest(userId: string, requestId: string) {
@@ -123,6 +126,7 @@ export class FriendsService {
         });
 
         this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(userId, '/friends');
         this.sockets.notifyUser(request.requesterId, '/chat');
         return accepted;
     }
@@ -156,11 +160,13 @@ export class FriendsService {
         });
 
         if (deleted.status === FriendshipStatus.ACCEPTED) {
-            const otherUserId =
-                deleted.requesterId === userId ? deleted.addresseeId : deleted.requesterId;
             this.sockets.notifyUser(deleted.requesterId, '/chat');
             this.sockets.notifyUser(deleted.addresseeId, '/chat');
-            this.sockets.notifyUser(otherUserId, '/friends');
+            this.sockets.notifyUser(deleted.requesterId, '/friends');
+            this.sockets.notifyUser(deleted.addresseeId, '/friends');
+        } else {
+            this.sockets.notifyUser(deleted.requesterId, '/friends?tab=requests');
+            this.sockets.notifyUser(deleted.addresseeId, '/friends?tab=requests');
         }
 
         return deleted;
@@ -172,6 +178,7 @@ export class FriendsService {
                 status: FriendshipStatus.ACCEPTED,
                 OR: [{ requesterId: userId }, { addresseeId: userId }],
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 requester: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },
@@ -202,6 +209,7 @@ export class FriendsService {
                 addresseeId: userId,
                 status: FriendshipStatus.PENDING,
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 requester: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },
@@ -256,6 +264,8 @@ export class FriendsService {
         });
 
         this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(userId, '/friends');
+        this.sockets.notifyUser(userId, '/friends?tab=blocked');
         this.sockets.notifyUser(targetUserId, '/chat');
         this.sockets.notifyUser(targetUserId, '/friends');
 
@@ -285,7 +295,9 @@ export class FriendsService {
         });
 
         this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(userId, '/friends?tab=blocked');
         this.sockets.notifyUser(targetUserId, '/chat');
+        this.sockets.notifyUser(targetUserId, '/friends');
 
         return deleted;
     }
@@ -296,6 +308,7 @@ export class FriendsService {
                 requesterId: userId,
                 status: FriendshipStatus.PENDING,
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 addressee: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },
@@ -309,6 +322,7 @@ export class FriendsService {
             where: {
                 blockerId: userId,
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 blocked: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },
