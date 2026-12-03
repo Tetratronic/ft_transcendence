@@ -5,8 +5,6 @@
 
 -include .env
 
-COMPOSE_FLAGS := $(if $(filter mailpit,$(strip $(SMTP_HOST))),--profile dev,)
-
 ifeq ($(filter up,$(MAKECMDGOALS)),)
 POSTGRES_USER     ?= transcendence
 POSTGRES_DB       ?= transcendence
@@ -38,10 +36,10 @@ endif
 .PHONY: help up dev install db api web test build clean check-auth-env check-db-env
 
 up:
-	docker compose $(COMPOSE_FLAGS) up --build
+	docker compose up --build
 
 help:
-	@printf '%s\n' 'make up    - build and start the Docker Compose stack (enables mailpit when SMTP_HOST=mailpit)' 'make dev   - install, migrate, seed categories and admin, start API and web' 'make db    - apply migrations and seed categories and admin from .env' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
+	@printf '%s\n' 'make up    - build and start the Docker Compose stack' 'make dev   - install, migrate, seed categories and admin, start API and web' 'make db    - apply migrations and seed categories and admin from .env' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
 
 dev: check-auth-env check-db-env
 	$(MAKE) install
@@ -63,7 +61,7 @@ check-db-env:
 	fi
 
 install:
-	pnpm install --no-frozen-lockfile
+	pnpm install --frozen-lockfile
 
 db: check-db-env
 	pnpm --dir apps/api exec prisma generate
