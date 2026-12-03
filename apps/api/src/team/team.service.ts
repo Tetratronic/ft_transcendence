@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { isDeepStrictEqual } from 'node:util';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { PrismaService } from '../prisma/prisma.service'
@@ -121,29 +122,33 @@ export class TeamService {
     if (!(await this.canManageAnyTeam(user_id)))
       await this.assertCanManage(team.id, user_id)
 
-    try{
-
+    try {
       return await this.notifications.withNotification(async (tx) => {
+        // Read the previous values under the same lock as the update.
+        await tx.$queryRaw`SELECT id FROM "Teams" WHERE id = ${team.id} FOR NO KEY UPDATE`;
+        const previous = await tx.teams.findUniqueOrThrow({ where: { id: team.id } });
+        const data = {
+          name: updateTeamDto.name,
+          bio: updateTeamDto.bio,
+          category: updateTeamDto.category,
+          country: updateTeamDto.country,
+          status: updateTeamDto.status,
+          requirement: updateTeamDto.requirement,
+          ranking: updateTeamDto.ranking,
+          website: updateTeamDto.website,
+          discord: updateTeamDto.discord,
+          github: updateTeamDto.github,
+          ctftimeUrl: updateTeamDto.ctftimeUrl,
+          tagline: updateTeamDto.tagline,
+          slug: updateTeamDto.slug,
+        };
         const result = await tx.teams.update({
           where: { id: team.id },
-          data: {
-            name: updateTeamDto.name,
-            bio: updateTeamDto.bio,
-            category: updateTeamDto.category,
-            country: updateTeamDto.country,
-            status: updateTeamDto.status,
-            requirement: updateTeamDto.requirement,
-            ranking: updateTeamDto.ranking,
-            website: updateTeamDto.website,
-            discord: updateTeamDto.discord,
-            github: updateTeamDto.github,
-            ctftimeUrl: updateTeamDto.ctftimeUrl,
-            tagline: updateTeamDto.tagline,
-            slug: updateTeamDto.slug,
-          },
+          data,
         });
 
-        if (result.name === team.name) {
+        const fields = Object.keys(data) as (keyof typeof data)[];
+        if (fields.every((field) => isDeepStrictEqual(previous[field], result[field]))) {
           return { result };
         }
 
@@ -156,11 +161,14 @@ export class TeamService {
           notice: {
             actorId: user_id,
             recipientId: members.map((m) => m.User_id),
-            text: `renamed team ${team.name} to ${result.name}.`,
+            text: result.name !== previous.name
+              ? `renamed team ${previous.name} to ${result.name}.`
+              : `updated team ${result.name}.`,
             href: `/team/${team.id}`,
           },
         };
-      });}catch(error){
+      });
+    } catch (error) {
       throw new ConflictException("Team name or slug already exists.")
     }
   }
@@ -170,10 +178,26 @@ export class TeamService {
     if (team.Owner_id !== actorId && !(await this.canManageAnyTeam(actorId)))
       throw new ForbiddenException('You cannot delete this team')
 
-    const deleted = await this.prisma.teams.delete({where:{id: team.id}});
+    const deleted = await this.notifications.withNotification(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Teams" WHERE id = ${team.id} FOR UPDATE`;
+      const members = await tx.teamMember.findMany({
+        where: { team_id: team.id },
+        select: { User_id: true },
+      });
+      const result = await tx.teams.delete({ where: { id: team.id } });
+      return {
+        result,
+        notice: {
+          actorId,
+          recipientId: members.map((member) => member.User_id),
+          text: `deleted team ${result.name}.`,
+          href: '/team',
+        },
+      };
+    });
 
-    if (team.imageUrl) {
-      await this.avatarService.removeUnreferencedAvatar(team.imageUrl).catch(() => undefined);
+    if (deleted.imageUrl) {
+      await this.avatarService.removeUnreferencedAvatar(deleted.imageUrl).catch(() => undefined);
     }
 
     return deleted;
