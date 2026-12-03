@@ -68,7 +68,7 @@ export const CommunitySidebar = memo(function CommunitySidebar({
     <div className="flex min-h-full flex-1 flex-col gap-5">
       <Card className="border-primary/50 bg-card/40">
         <CardHeader>
-          <CardTitle><h2>On the calendar</h2></CardTitle>
+          <CardTitle><h2>CTF calendar</h2></CardTitle>
           <CardDescription>Live &amp; upcoming CTFs</CardDescription>
           <CardAction><CalendarDays aria-hidden="true" className="size-5 text-muted-foreground" /></CardAction>
         </CardHeader>
@@ -131,8 +131,8 @@ export const CommunitySidebar = memo(function CommunitySidebar({
 
       <Card className="border-primary/50 bg-card/40">
         <CardHeader>
-          <CardTitle><h2>Find your crew</h2></CardTitle>
-          <CardDescription>Teams welcoming new players</CardDescription>
+          <CardTitle><h2>Find a team</h2></CardTitle>
+          <CardDescription>Teams welcoming new members</CardDescription>
           <CardAction><Users aria-hidden="true" className="size-5 text-muted-foreground" /></CardAction>
         </CardHeader>
         <CardContent>
@@ -167,7 +167,7 @@ export const CommunitySidebar = memo(function CommunitySidebar({
                 <EmptyMedia variant="icon"><Users /></EmptyMedia>
                 <EmptyTitle>Make the first move</EmptyTitle>
                 <EmptyDescription>
-                  No teams are recruiting right now. <Link href="/team/create">Start your own.</Link>
+                  No teams are recruiting right now. <Link href="/team/create">Create a team.</Link>
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -189,7 +189,7 @@ export const CommunitySidebar = memo(function CommunitySidebar({
               Keep your account secure
             </h2>
           </CardTitle>
-          <CardDescription>A little setup. A lot of peace of mind.</CardDescription>
+          <CardDescription>Setup your profile and security preferences</CardDescription>
         </CardHeader>
         <CardContent>
           <Button variant="outline" size="sm" render={<Link href="/profile/settings" />} nativeButton={false}>
