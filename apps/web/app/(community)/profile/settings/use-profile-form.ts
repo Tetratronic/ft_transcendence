@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { useRealtime } from "@/components/realtime-provider";
 import { apiFetch, extractApiMessage } from "@/lib/api-client";
 import { withMutationToast } from "@/lib/mutation-notifications";
 import {
@@ -20,6 +21,7 @@ import {
  * loading, editing, validation, saving, and avatar upload/delete.
  */
 export function useProfileForm() {
+  const { refreshUser } = useRealtime();
   const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE_FORM);
   const [initial, setInitial] = useState<ProfileForm>(EMPTY_PROFILE_FORM);
   const [loading, setLoading] = useState(true);
@@ -96,6 +98,7 @@ export function useProfileForm() {
       const next = { ...saved, imageUrl: form.imageUrl };
       setForm(next);
       setInitial(next);
+      void refreshUser();
     } catch {
       // Error toast is already shown by withMutationToast.
     } finally {
@@ -136,6 +139,7 @@ export function useProfileForm() {
 
       set("imageUrl", imageUrl);
       setInitial((current) => ({ ...current, imageUrl }));
+      void refreshUser();
     } catch {
       // Error toast is already shown by withMutationToast.
     } finally {
@@ -162,6 +166,7 @@ export function useProfileForm() {
 
       set("imageUrl", "");
       setInitial((current) => ({ ...current, imageUrl: "" }));
+      void refreshUser();
     } catch {
       // Error toast is already shown by withMutationToast.
     } finally {

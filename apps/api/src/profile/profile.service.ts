@@ -87,42 +87,81 @@ export class ProfileService {
   } 
 
   async findMyProfile(userId: string) {
- 
-   const user = await this.prisma.user.findUnique({
-     where: {
-       id: userId
-      
-     },
-     include:{profile:{}}
-   });
-
-   if (!user) {
-     throw new Error('User not found');
-   }
-   else{
-      const profile = await this.prisma.userProfile.findUnique({where: {id: user.profile?.id}})
-      
-     return profile;
-   }
-   
-   }
-
-   async updateMYprofile(userId: string, updateProfileDto: UpdateProfileDto) {
-    const user = await this.prisma.user.findUnique({
-      where: {
-        id: userId
+    const profile = await this.prisma.userProfile.findUnique({
+      where: { id_user: userId },
+      include: {
+        auth: {
+          select: { username: true },
+        },
       },
-      include:{profile:{}}
     });
-    if (!user) {
-      throw new Error('User not found');
+
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
     }
-    else {
-      const profile = await this.prisma.userProfile.update({
-        where: { id: user.profile?.id },
-        data: updateProfileDto
+
+    return profile;
+  }
+
+  async updateMYprofile(userId: string, updateProfileDto: UpdateProfileDto) {
+    const { username, ...profileData } = updateProfileDto;
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        profile: { select: { id: true } },
+      },
+    });
+
+    if (!user || !user.profile) {
+      throw new NotFoundException('Profile not found');
+    }
+
+    const nextUsername = username?.trim();
+    const shouldUpdateUsername =
+      nextUsername !== undefined && nextUsername !== user.username;
+
+    if (shouldUpdateUsername) {
+      const existing = await this.prisma.user.findUnique({
+        where: { username: nextUsername },
+        select: { id: true },
       });
-      return profile;
+      if (existing && existing.id !== userId) {
+        throw new ConflictException('This username is already in use');
+      }
+    }
+
+    const profileId = user.profile.id;
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (shouldUpdateUsername) {
+          await tx.user.update({
+            where: { id: userId },
+            data: { username: nextUsername },
+          });
+        }
+
+        return tx.userProfile.update({
+          where: { id: profileId },
+          data: profileData,
+          include: {
+            auth: {
+              select: { username: true },
+            },
+          },
+        });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('This username is already in use');
+      }
+      throw error;
     }
   }
   async deleteMyProfile(user_id: string) {
