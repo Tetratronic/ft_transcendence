@@ -37,8 +37,6 @@ export type OutgoingFriendRequest = FriendRequestBase & {
   addressee: FriendUser;
 };
 
-export type FriendRequest = IncomingFriendRequest | OutgoingFriendRequest;
-
 export type BlockedUser = {
   blockId: string;
   createdAt: string;

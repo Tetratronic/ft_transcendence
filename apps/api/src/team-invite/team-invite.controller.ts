@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { TeamInviteService } from './team-invite.service';
 import { AccessTokenPayload } from '../auth/jwt.strategy';

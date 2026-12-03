@@ -128,14 +128,14 @@ export class TeamJoinService {
   }
 
   // ---------- Admin lists requests ----------
-  async findAll(teamIdOrSlug: string, actorId: string, status: RequestType = RequestType.PENDING) {
+  async findAll(teamIdOrSlug: string, actorId: string) {
     const team = await this.resolveTeam(teamIdOrSlug);
     const teamId = team.id;
 
     await this.assertCanManage(teamId, actorId);
 
     return this.prisma.teamJoin.findMany({
-      where: { teamId, status },
+      where: { teamId, status: RequestType.PENDING },
       select: {
         id: true,
         status: true,

@@ -298,5 +298,3 @@ export function CreatePost({ post, teamId, onClose, onCreated, onUpdated }: Crea
     </div>
   );
 }
-
-export default CreatePost;
