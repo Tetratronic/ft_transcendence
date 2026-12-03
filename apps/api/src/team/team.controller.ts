@@ -31,6 +31,11 @@ export class TeamController {
 	findAll() {
 		return this.teamService.findAll();
 	}
+
+	@Get('me')
+	findMyTeams(@Req() request: Request & { user: AccessTokenPayload }) {
+		return this.teamService.findMyTeams(request.user.sub);
+	}
 	
 	@Get('search')
 	async search(@Query('name') name: string) {

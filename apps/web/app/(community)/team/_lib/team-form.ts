@@ -52,9 +52,10 @@ export const TEAM_FORM_LIMITS = {
 } as const;
 
 export const TEAM_IMAGE_RULES = {
-  maxMb: 5,
-  maxBytes: 5 * 1024 * 1024,
-  accept: "image/jpeg,image/png,image/webp",
+  maxMb: 4,
+  maxBytes: 4 * 1024 * 1024,
+  allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"] as readonly string[],
+  accept: "image/jpeg,image/png,image/webp,image/gif",
 } as const;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

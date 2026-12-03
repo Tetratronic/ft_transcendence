@@ -15,12 +15,13 @@ import TeamCard from "./components/TeamCard";
 import { teamApi } from "./_lib/team-api";
 import type { TeamSummary } from "./_lib/types";
 
-type TeamFilter = "all" | "open" | "closed";
+type TeamFilter = "all" | "open" | "closed" | "mine";
 
 const TEAM_FILTERS: ReadonlyArray<{ value: TeamFilter; label: string }> = [
   { value: "all", label: "All teams" },
   { value: "open", label: "Open teams" },
   { value: "closed", label: "Closed teams" },
+  { value: "mine", label: "My teams" },
 ];
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -31,6 +32,7 @@ const GRID_CLASSES =
 function fetchTeamsByFilter(filter: TeamFilter, signal: AbortSignal) {
   if (filter === "open") return teamApi.listByStatus(true, signal);
   if (filter === "closed") return teamApi.listByStatus(false, signal);
+  if (filter === "mine") return teamApi.listMine(signal);
   return teamApi.listAll(signal);
 }
 
@@ -135,7 +137,7 @@ export default function TeamsPage() {
             </div>
 
             <Tabs value={filter} onValueChange={handleFilterChange}>
-              <TabsList>
+              <TabsList className="h-auto flex-wrap">
                 {TEAM_FILTERS.map((item) => (
                   <TabsTrigger key={item.value} value={item.value}>
                     {item.label}
@@ -168,10 +170,15 @@ export default function TeamsPage() {
           ) : teams.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="mx-auto max-w-md space-y-3 px-6 py-12 text-center">
-                <h2 className="text-lg font-semibold">No teams found</h2>
+                <h2 className="text-lg font-semibold">
+                  {filter === "mine" && !query.trim()
+                    ? "You haven't joined any teams yet"
+                    : "No teams found"}
+                </h2>
                 <p className="text-sm leading-6 text-muted-foreground">
-                  Try another search or create a new team and start building your own cybersecurity
-                  community.
+                  {filter === "mine" && !query.trim()
+                    ? "Join an open team or create a new team and start building your own cybersecurity community."
+                    : "Try another search or create a new team and start building your own cybersecurity community."}
                 </p>
                 <Button
                   variant="outline"

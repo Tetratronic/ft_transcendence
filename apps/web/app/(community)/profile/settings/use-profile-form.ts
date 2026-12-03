@@ -106,7 +106,7 @@ export function useProfileForm() {
   /* ---------- Upload avatar ---------- */
   async function uploadPhoto(file: File) {
     if (!PROFILE_IMAGE_RULES.allowedTypes.includes(file.type)) {
-      toast.error("Use a JPG, PNG, or WebP image.");
+      toast.error("Use a JPG, PNG, WebP, or GIF image.");
       return;
     }
     if (file.size > PROFILE_IMAGE_RULES.maxBytes) {

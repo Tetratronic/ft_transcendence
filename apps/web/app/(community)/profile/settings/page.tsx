@@ -134,7 +134,7 @@ export default function SettingsPage() {
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  JPG, PNG, or WebP. {PROFILE_IMAGE_RULES.maxMb} MB maximum.
+                  JPG, PNG, WebP, or GIF. {PROFILE_IMAGE_RULES.maxMb} MB maximum.
                 </p>
               </div>
             </div>
