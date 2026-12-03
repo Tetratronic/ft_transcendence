@@ -120,10 +120,10 @@ export const PROFILE_LIMITS = {
 } as const;
 
 export const PROFILE_IMAGE_RULES = {
-  maxMb: 2,
-  maxBytes: 2 * 1024 * 1024,
-  allowedTypes: ["image/jpeg", "image/png", "image/webp"] as readonly string[],
-  accept: "image/jpeg,image/png,image/webp",
+  maxMb: 4,
+  maxBytes: 4 * 1024 * 1024,
+  allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"] as readonly string[],
+  accept: "image/jpeg,image/png,image/webp,image/gif",
 } as const;
 
 export const EMPTY_PROFILE_FORM: ProfileForm = {

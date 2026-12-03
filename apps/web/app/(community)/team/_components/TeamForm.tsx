@@ -141,14 +141,14 @@ export default function TeamForm({
 
   async function uploadImage(file: File) {
     setImageError(null);
-    if (!file.type.startsWith("image/")) {
+    if (!TEAM_IMAGE_RULES.allowedTypes.includes(file.type)) {
       setImageStatus("error");
-      setImageError("Please choose an image file");
+      setImageError("Use a JPG, PNG, WebP, or GIF image.");
       return;
     }
     if (file.size > TEAM_IMAGE_RULES.maxBytes) {
       setImageStatus("error");
-      setImageError(`Image must be smaller than ${TEAM_IMAGE_RULES.maxMb} MB`);
+      setImageError(`Image must be ${TEAM_IMAGE_RULES.maxMb} MB or smaller`);
       return;
     }
 
@@ -164,9 +164,9 @@ export default function TeamForm({
       const imageUrl = await onUploadImage(file);
       setField("imageUrl", imageUrl);
       setImageStatus("done");
-    } catch {
+    } catch (err) {
       setImageStatus("error");
-      setImageError("Upload failed, please try again");
+      setImageError(err instanceof Error ? err.message : "Upload failed, please try again");
     }
   }
 
@@ -365,7 +365,7 @@ export default function TeamForm({
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  JPG, PNG, or WebP. {TEAM_IMAGE_RULES.maxMb} MB maximum.
+                  JPG, PNG, WebP, or GIF. {TEAM_IMAGE_RULES.maxMb} MB maximum.
                 </p>
               </div>
             </div>

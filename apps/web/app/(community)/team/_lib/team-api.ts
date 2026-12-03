@@ -18,6 +18,7 @@ import type {
 export const TEAM_ENDPOINTS = {
   listAll: "/team/all",
   listByStatus: (open: boolean) => `/team/status?status=${open}`,
+  listMine: "/team/me",
   search: (name: string) => `/team/search?name=${encodeURIComponent(name)}`,
   create: "/team/create",
   byIdOrSlug: (idOrSlug: string) => `/team/${encodeURIComponent(idOrSlug)}`,
@@ -97,6 +98,10 @@ export const teamApi = {
 
   listByStatus(open: boolean, signal?: AbortSignal) {
     return requestJson<TeamSummary[]>(TEAM_ENDPOINTS.listByStatus(open), { signal });
+  },
+
+  listMine(signal?: AbortSignal) {
+    return requestJson<TeamSummary[]>(TEAM_ENDPOINTS.listMine, { signal });
   },
 
   search(name: string, signal?: AbortSignal) {
