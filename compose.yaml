@@ -1,4 +1,4 @@
-# Local stack with mail inbox: docker compose --profile dev up --build
+# Local stack with mail inbox: docker compose up --build
 # Then open https://localhost:8443 (self-signed certificate, accept it once).
 #
 #   browser ──HTTPS──> proxy (nginx)
@@ -59,6 +59,13 @@ services:
       SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM in .env}
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
+      SMTP_FALLBACK_HOST: ${SMTP_FALLBACK_HOST:-mailpit}
+      SMTP_FALLBACK_PORT: ${SMTP_FALLBACK_PORT:-1025}
+      SMTP_FALLBACK_USER: ${SMTP_FALLBACK_USER:-}
+      SMTP_FALLBACK_PASSWORD: ${SMTP_FALLBACK_PASSWORD:-}
+      SMTP_FALLBACK_FROM: ${SMTP_FALLBACK_FROM:-}
+      SMTP_FALLBACK_SECURE: ${SMTP_FALLBACK_SECURE:-false}
+      SMTP_FALLBACK_REQUIRE_TLS: ${SMTP_FALLBACK_REQUIRE_TLS:-false}
       CTFTIME_CACHE_TTL_SECONDS: ${CTFTIME_CACHE_TTL_SECONDS:-600}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
@@ -113,7 +120,6 @@ services:
       - certs:/etc/nginx/certs
   mailpit:
     image: axllent/mailpit:latest
-    profiles: [dev]
     restart: unless-stopped
     ports:
       - "127.0.0.1:8025:8025" # Browser inbox
