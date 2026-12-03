@@ -18,7 +18,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { validateAvatarFile } from "@/lib/avatar-validation";
 import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import SpecializationMultiSelect from "../components/checkboxChoices";
 import CountrySelect from "../components/countrySelection";
@@ -142,10 +141,14 @@ export default function TeamForm({
 
   async function uploadImage(file: File) {
     setImageError(null);
-    const validationError = await validateAvatarFile(file);
-    if (validationError) {
+    if (!TEAM_IMAGE_RULES.allowedTypes.includes(file.type)) {
       setImageStatus("error");
-      setImageError(validationError);
+      setImageError("Use a JPG, PNG, WebP, or GIF image.");
+      return;
+    }
+    if (file.size > TEAM_IMAGE_RULES.maxBytes) {
+      setImageStatus("error");
+      setImageError(`Image must be ${TEAM_IMAGE_RULES.maxMb} MB or smaller`);
       return;
     }
 
@@ -362,7 +365,7 @@ export default function TeamForm({
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {TEAM_IMAGE_RULES.hint}
+                  JPG, PNG, WebP, or GIF. {TEAM_IMAGE_RULES.maxMb} MB maximum.
                 </p>
               </div>
             </div>
