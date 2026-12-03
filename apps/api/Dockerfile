@@ -30,5 +30,5 @@ RUN pnpm exec prisma generate && pnpm run build
 ENV NODE_ENV=production
 EXPOSE 3001
 
-# Apply schema migrations and idempotent application data, never demo accounts.
+# Apply schema migrations and idempotent application data (categories and admin from env).
 CMD ["sh", "-c", "pnpm exec prisma migrate deploy && pnpm run db:seed && exec node dist/src/main.js"]

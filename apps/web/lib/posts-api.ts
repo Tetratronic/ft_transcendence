@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { withMutationToast } from "@/lib/mutation-notifications";
 import { ApiError, apiFetch, extractApiMessage } from "@/lib/api-client";
 
@@ -153,8 +154,10 @@ export function likePost(postId: string): Promise<LikeResult> {
   return request<LikeResult>(`/posts/${encodeURIComponent(postId)}/likes`, { method: "POST" });
 }
 
-export function unlikePost(postId: string): Promise<LikeResult> {
-  return request<LikeResult>(`/posts/${encodeURIComponent(postId)}/likes`, { method: "DELETE" });
+export async function unlikePost(postId: string): Promise<LikeResult> {
+  const result = await request<LikeResult>(`/posts/${encodeURIComponent(postId)}/likes`, { method: "DELETE" });
+  toast.success("Like removed.");
+  return result;
 }
 
 export function getComments(postId: string, page = 1, signal?: AbortSignal) {
@@ -180,6 +183,15 @@ export function updatePost(id: string, input: UpdatePostInput): Promise<Post> {
   return withMutationToast(
     request<Post>(`/posts/${encodeURIComponent(id)}`, json("PATCH", input)),
     "Post updated.",
+  );
+}
+
+export function sharePostLink(postId: string) {
+  const url = `${window.location.origin}/dashboard/posts/${postId}`;
+  if (!navigator.clipboard) return;
+  void navigator.clipboard.writeText(url).then(
+    () => toast.success("Link copied!", { position: "top-right" }),
+    () => toast.error("Could not copy link.", { position: "top-right" }),
   );
 }
 

@@ -21,7 +21,7 @@ model Post {
 
   author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   category Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  team     Teams?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  team     Teams?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
   likes    Like[]
   comments Comment[]
 

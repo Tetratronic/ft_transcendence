@@ -36,7 +36,7 @@ export class PostsController {
     @Query('pageSize') pageSize = '10',
     @Req() req: any,
     ) {
-    return this.postsService.teamPosts(teamId, req.user?.id, Number(page), Number(pageSize));
+    return this.postsService.teamPosts(teamId, req.user?.sub, Number(page), Number(pageSize));
     }
 
     @Delete(':id')
