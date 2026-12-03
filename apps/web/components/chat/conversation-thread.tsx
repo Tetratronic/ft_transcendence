@@ -11,6 +11,7 @@ import {
   type ChatDisabledReason,
   type ChatMessage,
 } from "@/lib/chat-api";
+import { getAvatarUrl } from "@/lib/display-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,7 @@ export function ConversationThread({
   }
 
   const title = userName(participant);
+  const participantAvatarUrl = getAvatarUrl(participant?.profile?.imageUrl);
   const isOnline = canSendMessage && Boolean(participant?.isOnline);
   const disabledMessage = !canSendMessage ? getDisabledMessage(disabledReason) : null;
 
@@ -193,9 +195,7 @@ export function ConversationThread({
           <ArrowLeft aria-hidden="true" />
         </Button>
         <Avatar className="size-10">
-          {participant?.profile?.imageUrl && (
-            <AvatarImage src={participant.profile.imageUrl} alt="" />
-          )}
+          {participantAvatarUrl && <AvatarImage src={participantAvatarUrl} alt="" />}
           <AvatarFallback>{initials(title)}</AvatarFallback>
         </Avatar>
         <div className="min-w-0">
@@ -292,6 +292,7 @@ export function ConversationThread({
                   new Date(previous.createdAt).toDateString();
               const isMine = message.senderId === currentUserId;
               const senderName = isMine ? "You" : userName(message.sender);
+              const senderAvatarUrl = getAvatarUrl(message.sender.profile?.imageUrl);
               const align = isMine ? "end" : "start";
 
               return (
@@ -313,9 +314,7 @@ export function ConversationThread({
                     {!isMine && (
                       <MessageAvatar>
                         <Avatar className="size-8">
-                          {message.sender.profile?.imageUrl && (
-                            <AvatarImage src={message.sender.profile.imageUrl} alt="" />
-                          )}
+                          {senderAvatarUrl && <AvatarImage src={senderAvatarUrl} alt="" />}
                           <AvatarFallback>{initials(senderName)}</AvatarFallback>
                         </Avatar>
                       </MessageAvatar>
