@@ -124,17 +124,21 @@ export class SearchService {
         const take = Math.min(limit, 50);
         const skip = (page - 1) * take;
 
+        const terms = q.split(/\s+/).map((t) => t.trim()).filter(Boolean).slice(0, 8);
+
         const where: Prisma.UserWhereInput = {
             ...(userId ? { id: { not: userId } } : {}),
-            ...(q
+            ...(terms.length
                 ? {
-                    OR: [
-                        { username: { contains: q, mode: 'insensitive' } },
-                        { profile: { is: { name: { contains: q, mode: 'insensitive' } } } },
-                        { profile: { is: { lastName: { contains: q, mode: 'insensitive' } } } },
-                    ],
+                    AND: terms.map((term) => ({
+                        OR: [
+                            { username: { contains: term, mode: 'insensitive' } },
+                            { profile: { is: { name: { contains: term, mode: 'insensitive' } } } },
+                            { profile: { is: { lastName: { contains: term, mode: 'insensitive' } } } },
+                        ],
+                    })),
                 }
-                : {}),
+            : {}),
         };
 
         const [users, total] = await Promise.all([

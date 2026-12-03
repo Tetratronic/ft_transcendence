@@ -119,7 +119,7 @@ export function PostCard({ post, currentUserId, canDelete: canDeleteProp = false
       role={onOpen ? "link" : undefined}
       tabIndex={onOpen ? 0 : undefined}
       className={cn(
-        "w-full rounded-xl border border-black-950 bg-gray-900 p-4 text-white",
+        "w-full rounded-xl border border-black-950 bg-black-900 p-4 text-white",
         onOpen && "cursor-pointer",
       )}
     >
@@ -208,7 +208,7 @@ export function PostCard({ post, currentUserId, canDelete: canDeleteProp = false
       <div className="mt-3 flex flex-col gap-3">
         <p
           className={cn(
-            "whitespace-pre-wrap text-base leading-6 break-words text-white",
+            "whitespace-pre-wrap text-base leading-6 wrap-break-word text-white",
             clampContent && "max-h-40 overflow-hidden",
           )}
         >
