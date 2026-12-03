@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import { SocketGateway } from '../websocket/websocket.gateway';
 import { Prisma } from '@prisma/client';
 
 const PUBLIC_PROFILE_SELECT = {
@@ -40,7 +41,10 @@ const PUBLIC_PROFILE_SELECT = {
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sockets: SocketGateway,
+  ) {}
 
   async findOne(id: string) {
     const profile = await this.prisma.userProfile.findFirst({
@@ -122,10 +126,12 @@ export class ProfileService {
   }
   async deleteMyProfile(user_id: string) {
     try {
-      return await this.prisma.user.delete({
+      const deleted = await this.prisma.user.delete({
         where: { id: user_id },
         select: { id: true, username: true },
       });
+      this.sockets.disconnectUser(user_id);
+      return deleted;
     } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2025') throw new NotFoundException('User not found')
