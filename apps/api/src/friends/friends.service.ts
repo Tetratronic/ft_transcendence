@@ -165,7 +165,10 @@ export class FriendsService {
                 friendshipId: f.id,
                 status: f.status,
                 createdAt: f.createdAt,
-                friend,
+                friend: {
+                    ...friend,
+                    isOnline: this.sockets.isUserOnline(friend.id),
+                },
             };
         });
     }

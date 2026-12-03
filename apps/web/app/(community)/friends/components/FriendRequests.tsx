@@ -26,7 +26,15 @@ function profileImageUrl(imageUrl: string) {
   return /^(https?:\/\/|\/)/.test(imageUrl) ? imageUrl : `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
 }
 
-export function RequestUser({ user, interactive = true }: { user: FriendUser; interactive?: boolean }) {
+export function RequestUser({
+  user,
+  interactive = true,
+  isOnline,
+}: {
+  user: FriendUser;
+  interactive?: boolean;
+  isOnline?: boolean;
+}) {
   const name = displayName(user);
   const profileHref = user.profile?.id ? `/profile/${encodeURIComponent(user.profile.id)}` : null;
 
@@ -38,7 +46,24 @@ export function RequestUser({ user, interactive = true }: { user: FriendUser; in
         <AvatarFallback>{initials(name)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium group-hover:underline">{name}</p>
+        <div className="flex items-center gap-2">
+          <p className="truncate text-sm font-medium group-hover:underline">{name}</p>
+          {typeof isOnline === "boolean" && (
+            <span
+              className={`flex shrink-0 items-center gap-1.5 text-xs ${
+                isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2 rounded-full ${
+                  isOnline ? "bg-emerald-500" : "bg-muted-foreground/50"
+                }`}
+              />
+              {isOnline ? "Online" : "Offline"}
+            </span>
+          )}
+        </div>
         <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
       </div>
     </>
