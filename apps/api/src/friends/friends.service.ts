@@ -218,6 +218,14 @@ export class FriendsService {
         const block = await this.prisma.$transaction(async (tx) => {
             await this.lockUserPair(tx, userId, targetUserId);
 
+            const targetUser = await tx.user.findUnique({
+                where: { id: targetUserId },
+                select: { id: true },
+            });
+            if (!targetUser) {
+                throw new NotFoundException('User not found');
+            }
+
             const existingBlock = await tx.block.findUnique({
                 where: {
                     blockerId_blockedId: {
