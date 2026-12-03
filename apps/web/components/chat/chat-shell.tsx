@@ -46,11 +46,11 @@ export function ChatShell() {
     conversationIdsRef.current = new Set(conversations.map((c) => c.conversationId));
   }, [conversations]);
 
-  useEffect(() => {
-    if (initialConversationId) {
-      setActiveConversationId(initialConversationId);
-    }
-  }, [initialConversationId]);
+  const [prevConversationParam, setPrevConversationParam] = useState(initialConversationId);
+  if (initialConversationId !== prevConversationParam) {
+    setPrevConversationParam(initialConversationId);
+    if (initialConversationId) setActiveConversationId(initialConversationId);
+  }
 
   const refreshConversations = useCallback(async (): Promise<boolean> => {
     refreshAbortRef.current?.abort();
