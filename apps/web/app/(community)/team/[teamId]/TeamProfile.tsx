@@ -1,12 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { CreatePost } from "@/components/ui/create-post"
-import { Button } from "@/components/ui/button"
-import { getCurrentUser } from "./_lib/team-api"
+import { CreatePost } from "@/components/ui/create-post";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { CurrentUser } from "@/hooks/use-current-user";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { getTeamRole } from "../_lib/get-role";
 import type { Team, TeamMember } from "../_lib/types";
 import TeamInvitations from "./_components/invite-request";
@@ -16,8 +16,6 @@ import TeamActions from "./_components/team-actions";
 import TeamHeader from "./_components/team-header";
 import TeamInfo from "./_components/team-info";
 import TeamPosts from "./_components/TeamPosts";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 
 /** Decides which team sections and tabs to show based on the viewer's role. */
 export default function TeamProfile({
@@ -30,17 +28,9 @@ export default function TeamProfile({
   
 }) {
 
-  const router = useRouter()
-  const [user, setUser] = useState<CurrentUser | null>(null)
-  const [composerOpen, setComposerOpen] = useState(false)
-  const [postsVersion, setPostsVersion] = useState(0)
-
-  // get the logged in user, if not logged in go to login
-  useEffect(() => {
-    getCurrentUser()
-      .then(setUser)
-      .catch(() => router.replace("/login"))
-  }, [router])
+  const { user } = useCurrentUser();
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [postsVersion, setPostsVersion] = useState(0);
 
   if (!user) {
     return <p className="p-10 text-muted-foreground">Loading...</p>;

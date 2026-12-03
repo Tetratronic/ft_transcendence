@@ -1,5 +1,4 @@
 import * as z from "zod";
-import { getSafeHttpUrl } from "@/lib/display-helpers";
 import type { Team } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -184,9 +183,6 @@ function optionalHttpUrl(label: string) {
       }
     });
 }
-
-// Re-export check helper so callers can share URL safety checks if needed.
-export { getSafeHttpUrl };
 
 const teamFormSchema = z.object({
   name: requiredText(TEAM_FORM_LIMITS.nameMin, TEAM_FORM_LIMITS.nameMax, "Team name"),

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatShortDate, getFullName } from "@/lib/display-helpers";
 import { teamApi } from "../../_lib/team-api";
-import {getInvitations , cancelInvitations} from "../_lib/team-api"
 import type { TeamRequest } from "../../_lib/types";
 
 /** Outgoing invitations sent by this team. Shown to team admins only. */
@@ -18,7 +17,8 @@ export default function TeamInvitations({ teamId }: { teamId: string }) {
   useEffect(() => {
     const controller = new AbortController();
 
-    getInvitations(teamId)
+    teamApi
+      .getTeamInvitations(teamId, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) {
           setInvitations(data.filter((item) => item.status === "PENDING"));
@@ -38,7 +38,7 @@ export default function TeamInvitations({ teamId }: { teamId: string }) {
   async function cancel(inviteId: string) {
     setError("");
     try {
-      cancelInvitations(teamId, inviteId);
+      await teamApi.cancelInvitation(teamId, inviteId);
       setInvitations((old) => old.filter((item) => item.id !== inviteId));
     } catch {
       setError("Could not cancel the invitation.");

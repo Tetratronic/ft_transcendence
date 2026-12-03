@@ -6,13 +6,12 @@ import {attachCounts} from './post.counts'
 export class FeedService {
     constructor(private readonly prisma: PrismaService) {}
 
-    async getFeed({ page, limit, category, userId, teamId }: {page:number, limit: number, category?: string, userId?: string, teamId?: string}) {
+    async getFeed({ page, limit, category, userId }: {page:number, limit: number, category?: string, userId?: string}) {
         const take = limit > 50 ? 50 : limit;
         const skip = (page - 1) * take;
 
         const where = {
             ...(category ? { category: { slug: category } } : {}),
-            ...(teamId ? { teamId } : {}),
         };
 
         const [posts, total] = await Promise.all([

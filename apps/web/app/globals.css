@@ -186,16 +186,12 @@
 }
 
 @theme {
-  --color-post-bg: #0b0b0e;
   --color-post-text: #f4f1ef;
   --color-post-dim: #8b8790;
   --color-post-border: #26262b;
   --color-post-blue: #e50914;
-  --color-post-like: #ff1a2e;
   --color-post-hover: rgba(255, 255, 255, 0.03);
   --color-post-card: #141417;
-  --color-post-overlay: rgba(0, 0, 0, 0.6);
-  --color-post-disabled: #39393b;
   --color-post-white: #ffffff;
 }
 

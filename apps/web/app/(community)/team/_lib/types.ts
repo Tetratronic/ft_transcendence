@@ -89,16 +89,6 @@ export type UserInvitation = {
   inviter: { username: string };
 };
 
-/** Team invitation item used by settings MyInvitations. */
-export type Invitation = {
-  id: string;
-  team: {
-    name: string;
-    imageUrl?: string | null;
-  };
-  invitedBy?: string | null;
-};
-
 /** Paginated team post page returned by `/posts/team/:teamId`. */
 export type TeamPostsPage = {
   items: Post[];
