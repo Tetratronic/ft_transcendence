@@ -22,7 +22,8 @@ export default function FriendsPage() {
 }
 
 function FriendsContent() {
-  const initialTab = useSearchParams().get("tab") === "requests" ? "requests" : "friends";
+  const tabParam = useSearchParams().get("tab");
+  const initialTab = sections.some((section) => section.value === tabParam) ? tabParam! : "friends";
   const [friendsRefreshKey, setFriendsRefreshKey] = useState(0);
   const [requestsRefreshKey, setRequestsRefreshKey] = useState(0);
   const [blockedRefreshKey, setBlockedRefreshKey] = useState(0);
@@ -31,7 +32,11 @@ function FriendsContent() {
   useEffect(() => {
     const refresh = (href?: string) => {
       if (href === "/friends?tab=requests") setRequestsRefreshKey((key) => key + 1);
-      if (href === "/friends") setFriendsRefreshKey((key) => key + 1);
+      if (href === "/friends?tab=blocked") setBlockedRefreshKey((key) => key + 1);
+      if (href === "/friends") {
+        setFriendsRefreshKey((key) => key + 1);
+        setRequestsRefreshKey((key) => key + 1);
+      }
     };
     socket?.on("notifications.changed", refresh);
     return () => { socket?.off("notifications.changed", refresh); };
@@ -63,7 +68,7 @@ function FriendsContent() {
     <main className="min-w-0 flex-1">
       <header className="flex flex-col gap-2 px-4 pt-7 pb-5 sm:px-6">
         <p className="font-mono text-xs text-muted-foreground">YOUR COMMUNITY</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Friends</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">Friends</h2>
         <p className="text-sm leading-6 text-muted-foreground">
           Find people, manage friend requests, and keep track of your connections.
         </p>
