@@ -127,12 +127,23 @@ export class TeamInviteService {
 
     await this.assertCanManage(teamId, actorId);
 
-    const { count } = await this.prisma.teamInvitation.updateMany({
-      where: { id, teamId, status: RequestType.PENDING },
-      data: { status: RequestType.CANCELED },
+    return this.notifications.withNotification(async (tx) => {
+      const [invite] = await tx.teamInvitation.updateManyAndReturn({
+        where: { id, teamId, status: RequestType.PENDING },
+        data: { status: RequestType.CANCELED },
+        select: { inviteeId: true },
+      });
+      if (!invite) throw new NotFoundException('Pending invitation not found');
+      return {
+        result: { id, status: RequestType.CANCELED },
+        notice: {
+          actorId,
+          recipientId: invite.inviteeId,
+          text: `canceled your invitation to join ${team.name}.`,
+          href: '/team/invitations',
+        },
+      };
     });
-    if (count === 0) throw new NotFoundException('Pending invitation not found');
-    return { id, status: RequestType.CANCELED };
   }
 
 
