@@ -50,20 +50,20 @@ export class FriendsController {
         return this.friendsService.acceptFriendRequest(req.user.sub, requestId);
     }
 
-    @Delete(':requestId')
-    async rejectRequest(
-        @Request() req: AuthenticatedRequest, 
-        @Param('requestId') requestId: string
-    ) {
-        return this.friendsService.rejectOrCancelRequest(req.user.sub, requestId);
-    }
-
     @Delete('block/:targetUserId')
     async unblockUser(
         @Request() req: AuthenticatedRequest, 
         @Param('targetUserId') targetUserId: string
     ) {
         return this.friendsService.unblockUser(req.user.sub, targetUserId);
+    }
+
+    @Delete(':requestId')
+    async rejectRequest(
+        @Request() req: AuthenticatedRequest, 
+        @Param('requestId') requestId: string
+    ) {
+        return this.friendsService.rejectOrCancelRequest(req.user.sub, requestId);
     }
 
     @Get()

@@ -22,7 +22,7 @@ export const chatMessageSelect = {
     select: {
       id: true,
       username: true,
-      profile: { select: { name: true, imageUrl: true } },
+      profile: { select: { name: true, lastName: true, imageUrl: true } },
     },
   },
 } satisfies Prisma.MessageSelect;
@@ -36,6 +36,7 @@ export interface ChatUserSummary {
   username: string;
   profile: {
     name: string | null;
+    lastName: string | null;
     imageUrl: string | null;
   } | null;
 }
