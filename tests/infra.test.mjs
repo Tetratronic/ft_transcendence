@@ -25,7 +25,7 @@ test('compose.yaml defines core services with healthchecks and loopback-only pos
     'PostgreSQL port must be bound to loopback (127.0.0.1) only',
   );
 
-  assert.deepEqual(compose.services.mailpit.profiles, ['dev']);
+  assert.equal(compose.services.mailpit.profiles, undefined);
 });
 
 test('nginx proxy enforces HTTPS and routes API and Socket.IO traffic', async () => {

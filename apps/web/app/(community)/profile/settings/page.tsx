@@ -148,6 +148,7 @@ export default function SettingsPage() {
                 value={form.name}
                 onChange={(v) => set("name", v)}
                 error={errors.name}
+                required={true}
               />
               <TextField
                 id="lastName"

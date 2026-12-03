@@ -5,8 +5,6 @@
 
 -include .env
 
-COMPOSE_FLAGS := $(if $(filter mailpit,$(strip $(SMTP_HOST))),--profile dev,)
-
 ifeq ($(filter up,$(MAKECMDGOALS)),)
 POSTGRES_USER     ?= transcendence
 POSTGRES_DB       ?= transcendence
@@ -19,6 +17,7 @@ endif
 endif
 export DATABASE_URL
 export JWT_ACCESS_SECRET JWT_REFRESH_SECRET TWO_FACTOR_ENCRYPTION_KEY
+export ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD
 export NODE_ENV             := development
 export GITHUB_CLIENT_ID     := $(or $(GITHUB_CLIENT_ID),local)
 export GITHUB_CLIENT_SECRET := $(or $(GITHUB_CLIENT_SECRET),local)
@@ -34,13 +33,13 @@ export SMTP_REQUIRE_TLS     ?= false
 export SMTP_SECURE          ?= false
 endif
 
-.PHONY: help up dev install db demo api web test build clean check-auth-env check-db-env
+.PHONY: help up dev install db api web test build clean check-auth-env check-db-env
 
 up:
-	docker compose $(COMPOSE_FLAGS) up --build
+	docker compose up --build
 
 help:
-	@printf '%s\n' 'make up    - build and start the Docker Compose stack (enables mailpit when SMTP_HOST=mailpit)' 'make dev   - install, migrate, seed categories, start API and web' 'make db    - apply migrations and seed categories (no demo accounts)' 'make demo  - explicitly seed/reset local demo accounts' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
+	@printf '%s\n' 'make up    - build and start the Docker Compose stack' 'make dev   - install, migrate, seed categories and admin, start API and web' 'make db    - apply migrations and seed categories and admin from .env' 'make test  - run infrastructure, API, SQL migration and web tests' 'make build - build both apps' 'make clean - remove build output'
 
 dev: check-auth-env check-db-env
 	$(MAKE) install
@@ -62,15 +61,12 @@ check-db-env:
 	fi
 
 install:
-	pnpm install --no-frozen-lockfile
+	pnpm install --frozen-lockfile
 
 db: check-db-env
 	pnpm --dir apps/api exec prisma generate
 	pnpm --dir apps/api exec prisma migrate deploy
 	pnpm --dir apps/api run db:seed
-
-demo: check-db-env
-	SEED_DEMO_USERS=true pnpm --dir apps/api run db:seed
 
 api: check-auth-env check-db-env
 	pnpm --dir apps/api run start:dev

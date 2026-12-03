@@ -8,7 +8,7 @@ import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { API_URL } from "@/lib/api";
-import { ApiError, deletePost, getPost, likePost, unlikePost, type Post } from "@/lib/posts-api";
+import { ApiError, deletePost, getPost, likePost, sharePostLink, unlikePost, type Post } from "@/lib/posts-api";
 import { postIdSchema } from "@/lib/post-form-schema";
 
 export default function PostDetailPage() {
@@ -25,7 +25,6 @@ export default function PostDetailPage() {
   const [likeError, setLikeError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
@@ -93,14 +92,6 @@ export default function PostDetailPage() {
       setLikeError(
         err instanceof Error ? err.message : "Could not update like.",
       );
-    }
-  }
-
-  async function handleShare() {
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
   }
 
@@ -191,7 +182,7 @@ export default function PostDetailPage() {
                   .getElementById("comments")
                   ?.scrollIntoView({ behavior: "smooth" })
               }
-              onShare={handleShare}
+              onShare={() => sharePostLink(post.id)}
               onViewProfile={
                 authorProfileId
                   ? () => router.push(`/profile/${authorProfileId}`)
@@ -222,16 +213,6 @@ export default function PostDetailPage() {
           }}
         />
       )}
-
-      <div
-        role="status"
-        aria-live="polite"
-        className={`fixed bottom-4 right-4 z-50 rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white ${
-          copied ? "block" : "hidden"
-        }`}
-      >
-        Link copied!
-      </div>
     </div>
   );
 }

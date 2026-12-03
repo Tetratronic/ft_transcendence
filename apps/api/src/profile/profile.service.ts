@@ -66,6 +66,7 @@ export class ProfileService {
           OR: [
             { name: { startsWith: term, mode: 'insensitive' } },
             { lastName: { startsWith: term, mode: 'insensitive' } },
+            { auth: { username: { startsWith: term, mode: 'insensitive' } } }
           ],
         }
       : undefined, // no search text -> return everyone
@@ -78,9 +79,9 @@ export class ProfileService {
       country: true,
       level: true,
       id_user: true,
-      // do not select email here, this list is public
+     auth:{select: {username: true}}
     },
-    orderBy: { name: 'asc' },
+    orderBy: [{ name: 'asc' }, { auth: { username: 'asc' } }],
     take: 10,
   })
   } 
