@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { AVATAR_IMAGE_RULES } from "@/lib/avatar-validation";
 import { getSafeHttpUrl } from "@/lib/display-helpers";
 
 /* ------------------------------------------------------------------ */
@@ -119,12 +120,7 @@ export const PROFILE_LIMITS = {
   tagLength: 40,
 } as const;
 
-export const PROFILE_IMAGE_RULES = {
-  maxMb: 2,
-  maxBytes: 2 * 1024 * 1024,
-  allowedTypes: ["image/jpeg", "image/png", "image/webp"] as readonly string[],
-  accept: "image/jpeg,image/png,image/webp",
-} as const;
+export const PROFILE_IMAGE_RULES = AVATAR_IMAGE_RULES;
 
 export const EMPTY_PROFILE_FORM: ProfileForm = {
   imageUrl: "",

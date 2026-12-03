@@ -4,12 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { apiFetch, extractApiMessage } from "@/lib/api-client";
+import { validateAvatarFile } from "@/lib/avatar-validation";
 import { withMutationToast } from "@/lib/mutation-notifications";
 import {
   EMPTY_PROFILE_FORM,
   formToProfilePayload,
   PROFILE_ENDPOINTS,
-  PROFILE_IMAGE_RULES,
   profileToForm,
   validateProfileForm,
   type ProfileForm,
@@ -105,12 +105,9 @@ export function useProfileForm() {
 
   /* ---------- Upload avatar ---------- */
   async function uploadPhoto(file: File) {
-    if (!PROFILE_IMAGE_RULES.allowedTypes.includes(file.type)) {
-      toast.error("Use a JPG, PNG, or WebP image.");
-      return;
-    }
-    if (file.size > PROFILE_IMAGE_RULES.maxBytes) {
-      toast.error(`The image must be ${PROFILE_IMAGE_RULES.maxMb} MB or smaller.`);
+    const validationError = await validateAvatarFile(file);
+    if (validationError) {
+      toast.error(validationError);
       return;
     }
 

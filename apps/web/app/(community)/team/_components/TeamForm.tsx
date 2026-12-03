@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { validateAvatarFile } from "@/lib/avatar-validation";
 import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import SpecializationMultiSelect from "../components/checkboxChoices";
 import CountrySelect from "../components/countrySelection";
@@ -141,14 +142,10 @@ export default function TeamForm({
 
   async function uploadImage(file: File) {
     setImageError(null);
-    if (!file.type.startsWith("image/")) {
+    const validationError = await validateAvatarFile(file);
+    if (validationError) {
       setImageStatus("error");
-      setImageError("Please choose an image file");
-      return;
-    }
-    if (file.size > TEAM_IMAGE_RULES.maxBytes) {
-      setImageStatus("error");
-      setImageError(`Image must be smaller than ${TEAM_IMAGE_RULES.maxMb} MB`);
+      setImageError(validationError);
       return;
     }
 
@@ -164,9 +161,9 @@ export default function TeamForm({
       const imageUrl = await onUploadImage(file);
       setField("imageUrl", imageUrl);
       setImageStatus("done");
-    } catch {
+    } catch (err) {
       setImageStatus("error");
-      setImageError("Upload failed, please try again");
+      setImageError(err instanceof Error ? err.message : "Upload failed, please try again");
     }
   }
 
@@ -365,7 +362,7 @@ export default function TeamForm({
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  JPG, PNG, or WebP. {TEAM_IMAGE_RULES.maxMb} MB maximum.
+                  {TEAM_IMAGE_RULES.hint}
                 </p>
               </div>
             </div>

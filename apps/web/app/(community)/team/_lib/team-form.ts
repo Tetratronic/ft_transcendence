@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { AVATAR_IMAGE_RULES } from "@/lib/avatar-validation";
 import { getSafeHttpUrl } from "@/lib/display-helpers";
 import type { Team } from "./types";
 
@@ -51,11 +52,7 @@ export const TEAM_FORM_LIMITS = {
   categoryMax: 10,
 } as const;
 
-export const TEAM_IMAGE_RULES = {
-  maxMb: 5,
-  maxBytes: 5 * 1024 * 1024,
-  accept: "image/jpeg,image/png,image/webp",
-} as const;
+export const TEAM_IMAGE_RULES = AVATAR_IMAGE_RULES;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
