@@ -414,5 +414,3 @@ export function Comments({
     </section>
   );
 }
-
-export default Comments;

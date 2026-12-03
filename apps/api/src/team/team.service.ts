@@ -92,7 +92,7 @@ export class TeamService {
    })
 
  }
-  catch(error){
+  catch {
 
       throw new ConflictException("Team name or slug already exists.")
   }
@@ -180,7 +180,7 @@ export class TeamService {
           },
         };
       });
-    } catch (error) {
+    } catch {
       throw new ConflictException("Team name or slug already exists.")
     }
   }

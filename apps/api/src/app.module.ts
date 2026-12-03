@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { HealthController } from './health.controller';
 import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ConfigModule } from '@nestjs/config';
 import { ProfileModule } from './profile/profile.module';
@@ -30,7 +29,6 @@ import { AdminModule } from './admin/admin.module';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 500 }]),
     PrismaModule,
     AuthModule,
-    UsersModule,
     ProfileModule,
     FriendsModule,
     TeamModule,

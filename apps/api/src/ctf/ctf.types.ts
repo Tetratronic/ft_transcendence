@@ -15,7 +15,6 @@ export interface CtftimeEvent {
   organizers?: { id: number; name: string }[] | null;
   restrictions?: string | null;
   description?: string | null;
-  duration?: { days?: number; hours?: number } | null;
 }
 
 export type CtfStatus = 'live' | 'upcoming';

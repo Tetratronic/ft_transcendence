@@ -50,9 +50,6 @@ export const editAdminUserSchema = z.object({
   role: adminRoleSchema,
 });
 
-export type CreateAdminUserValues = z.infer<typeof createAdminUserSchema>;
-export type EditAdminUserValues = z.infer<typeof editAdminUserSchema>;
-
 export function parseAdminRole(value: string): GlobalRole {
   const result = adminRoleSchema.safeParse(value);
   return result.success ? result.data : "USER";
