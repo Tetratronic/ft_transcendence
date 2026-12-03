@@ -8,13 +8,9 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAvatarUrl } from "@/lib/display-helpers";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import { acceptFriendRequest, rejectFriendRequest } from "../friends-api";
 import type { FriendUser, IncomingFriendRequest, OutgoingFriendRequest } from "../types";
-
-function initials(name: string) {
-  return name.trim().slice(0, 2).toUpperCase() || "?";
-}
 
 function displayName(user: FriendUser) {
   // display name of a user, join first and last name if available, else fallback to username
@@ -39,7 +35,7 @@ export function RequestUser({
       {/* if the friend has image, display it. else, display AvatarFallback initials */}
       <Avatar size="lg">
         {avatarSrc && <AvatarImage src={avatarSrc} alt="" />}
-        <AvatarFallback>{initials(name)}</AvatarFallback>
+        <AvatarFallback>{getShortInitials(name)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
