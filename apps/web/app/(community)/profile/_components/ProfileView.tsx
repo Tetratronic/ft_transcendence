@@ -11,8 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   getAvatarUrl,
   getFullName,
-  getInitials,
   getSafeHttpUrl,
+  getShortInitials,
 } from "@/lib/display-helpers";
 import { findCountry } from "@/app/(community)/team/components/countrySelection";
 import { LEVEL_LABELS, PROFILE_LINKS, TAG_FIELDS, type Profile } from "../_lib/profile-config";
@@ -97,7 +97,7 @@ export function ProfileView({
 }: ProfileViewProps) {
   const fallbackName = showUsername && profile.username ? profile.username : "Unnamed user";
   const fullName = getFullName(profile.name, profile.lastName, fallbackName);
-  const initials = getInitials(profile.name, profile.lastName);
+  const initials = getShortInitials(fullName);
   const avatarSrc = getAvatarUrl(profile.imageUrl);
   const visibleLinks = PROFILE_LINKS.filter(({ key }) => Boolean(profile[key]));
   const hasExpertise =

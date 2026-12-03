@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
@@ -17,6 +18,7 @@ export type AuthenticatedSocket = Socket<
 @WebSocketGateway(websocketOptions)
 export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() private server!: Server;
+  private readonly logger = new Logger(SocketGateway.name);
   private readonly connectionsByUserId = new Map<string, Set<string>>();
 
   constructor(
@@ -42,7 +44,7 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
     await client.join(`user:${client.data.userId}`);
 
     if (!wasOnline && this.isUserOnline(client.data.userId)) {
-      await this.broadcastPresence(client.data.userId, true);
+      await this.safeBroadcastPresence(client.data.userId, true);
     }
   }
 
@@ -58,7 +60,7 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
     }
 
     this.connectionsByUserId.delete(client.data.userId);
-    await this.broadcastPresence(client.data.userId, false);
+    await this.safeBroadcastPresence(client.data.userId, false);
   }
 
   isUserOnline(userId: string): boolean {
@@ -66,11 +68,11 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
   }
 
   notifyUser(userId: string, href?: string) {
-    this.server.to(`user:${userId}`).emit('notifications.changed', href);
+    this.server?.to(`user:${userId}`).emit('notifications.changed', href);
   }
 
   emitToRoom(room: string, event: string, payload: unknown) {
-    this.server.to(room).emit(event, payload);
+    this.server?.to(room).emit(event, payload);
   }
 
   disconnectUser(userId: string) {
@@ -81,6 +83,17 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
       }
     }
     this.server?.in(`user:${userId}`).disconnectSockets(true);
+  }
+
+  private async safeBroadcastPresence(userId: string, isOnline: boolean) {
+    try {
+      await this.broadcastPresence(userId, isOnline);
+    } catch (error) {
+      this.logger.error(
+        `Failed to broadcast presence for ${userId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   private async broadcastPresence(userId: string, isOnline: boolean) {
@@ -101,7 +114,7 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
       const friendId = friendship.requesterId === userId
         ? friendship.addresseeId
         : friendship.requesterId;
-      this.server.to(`user:${friendId}`).emit('friends.presence.changed', { userId, isOnline });
+      this.server?.to(`user:${friendId}`).emit('friends.presence.changed', { userId, isOnline });
     }
   }
 

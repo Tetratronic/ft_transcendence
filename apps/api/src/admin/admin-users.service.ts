@@ -11,6 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { lockAuthUser } from '../auth/auth.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SocketGateway } from '../websocket/websocket.gateway';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -32,6 +33,7 @@ export class AdminUsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly sockets: SocketGateway,
   ) {}
 
   async list(actorId: string | undefined, q: string, page: number, limit: number) {
@@ -187,7 +189,7 @@ export class AdminUsersService {
     }
 
     try {
-      return await this.notifications.withNotification(async (tx) => {
+      const updated = await this.notifications.withNotification(async (tx) => {
         let previousRole: GlobalRole | undefined;
         if (data.role !== undefined) {
           await lockAuthUser(tx, id);
@@ -224,6 +226,10 @@ export class AdminUsersService {
           },
         };
       });
+      if (dto.password !== undefined) {
+        this.sockets.disconnectUser(id);
+      }
+      return updated;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -270,7 +276,9 @@ export class AdminUsersService {
       );
     }
 
-    return this.prisma.user.delete({ where: { id }, select: userSelect });
+    const deleted = await this.prisma.user.delete({ where: { id }, select: userSelect });
+    this.sockets.disconnectUser(id);
+    return deleted;
   }
 
   private async getActorRole(actorId: string | undefined) {

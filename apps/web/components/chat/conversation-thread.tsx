@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, LoaderCircle, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useRealtime } from "@/components/realtime-provider";
@@ -11,6 +11,7 @@ import {
   type ChatDisabledReason,
   type ChatMessage,
 } from "@/lib/chat-api";
+import { getAvatarUrl } from "@/lib/display-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { Message, MessageAvatar, MessageContent, MessageHeader } from "@/compone
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatDate,
-  formatTime,
+  formatMessageTime,
   getDisabledMessage,
   getDisabledStatusLabel,
   getErrorMessage,
@@ -28,6 +29,8 @@ import {
 } from "./chat-utils";
 import { MessageComposer } from "./message-composer";
 
+const NEAR_BOTTOM_PX = 120;
+
 export function ConversationThread({
   conversationId,
   participant,
@@ -35,7 +38,9 @@ export function ConversationThread({
   disabledReason,
   currentUserId,
   onBack,
-  onActivity,
+  onMessageActivity,
+  onMarkedRead,
+  onRefreshInbox,
 }: {
   conversationId: string;
   participant: ChatConversation["participant"];
@@ -43,7 +48,9 @@ export function ConversationThread({
   disabledReason: ChatDisabledReason | null;
   currentUserId: string | null;
   onBack: () => void;
-  onActivity: () => void;
+  onMessageActivity: (message: ChatMessage) => void;
+  onMarkedRead: (conversationId: string) => void;
+  onRefreshInbox: () => void;
 }) {
   const { socket } = useRealtime();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -55,6 +62,46 @@ export function ConversationThread({
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const forceScrollRef = useRef(true);
+  const seenMessageIdsRef = useRef<Set<string>>(new Set());
+  const pendingReadIdRef = useRef<string | null>(null);
+  const readTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushMarkRead = useCallback(() => {
+    if (document.hidden) return;
+    const messageId = pendingReadIdRef.current;
+    if (!messageId) return;
+    pendingReadIdRef.current = null;
+    void markChatConversationRead(conversationId, messageId)
+      .then(() => onMarkedRead(conversationId))
+      .catch(() => {});
+  }, [conversationId, onMarkedRead]);
+
+  const scheduleMarkRead = useCallback(
+    (messageId: string | undefined) => {
+      if (!messageId) return;
+      pendingReadIdRef.current = messageId;
+      if (document.hidden) return;
+      if (readTimerRef.current) clearTimeout(readTimerRef.current);
+      readTimerRef.current = setTimeout(() => {
+        readTimerRef.current = null;
+        flushMarkRead();
+      }, 300);
+    },
+    [flushMarkRead],
+  );
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (!document.hidden) flushMarkRead();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (readTimerRef.current) clearTimeout(readTimerRef.current);
+    };
+  }, [flushMarkRead]);
 
   // Load initial messages (or reload on retry / socket reconnect) and mark the thread read.
   useEffect(() => {
@@ -63,17 +110,17 @@ export function ConversationThread({
     getChatMessages(conversationId, null, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return;
+        forceScrollRef.current = true;
+        seenMessageIdsRef.current = new Set(page.messages.map((item) => item.id));
         setMessages(page.messages);
         setNextCursor(page.hasMore ? page.nextCursor : null);
         setError(null);
         setLoading(false);
 
         const lastMessage = page.messages.at(-1);
-        void markChatConversationRead(conversationId, lastMessage?.id, controller.signal)
-          .then(() => {
-            if (!controller.signal.aborted) onActivity();
-          })
-          .catch(() => {});
+        if (lastMessage) {
+          scheduleMarkRead(lastMessage.id);
+        }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -82,7 +129,7 @@ export function ConversationThread({
       });
 
     return () => controller.abort();
-  }, [conversationId, reloadCount, onActivity]);
+  }, [conversationId, reloadCount, scheduleMarkRead]);
 
   // Join this conversation's Socket.IO room and append live incoming messages.
   useEffect(() => {
@@ -99,39 +146,63 @@ export function ConversationThread({
 
     const handleMessageCreated = (message: ChatMessage) => {
       if (message.conversationId !== conversationId) return;
+      if (seenMessageIdsRef.current.has(message.id)) return;
+      seenMessageIdsRef.current.add(message.id);
 
       setMessages((prev) =>
         prev.some((item) => item.id === message.id) ? prev : [...prev, message],
       );
-
+      onMessageActivity(message);
       if (message.senderId !== currentUserId) {
-        void markChatConversationRead(conversationId, message.id)
-          .catch(() => {})
-          .finally(() => onActivity());
-      } else {
-        onActivity();
+        scheduleMarkRead(message.id);
+      }
+    };
+
+    const handleSocketException = (payload: unknown) => {
+      if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "message" in payload &&
+        typeof payload.message === "string"
+      ) {
+        toast.error(payload.message);
       }
     };
 
     if (socket.connected) handleConnect();
     socket.on("connect", handleConnect);
     socket.on("message.created", handleMessageCreated);
+    socket.on("exception", handleSocketException);
 
     return () => {
       socket.off("connect", handleConnect);
       socket.off("message.created", handleMessageCreated);
+      socket.off("exception", handleSocketException);
       if (socket.connected) {
         socket.emit("conversation.leave", { conversationId });
       }
     };
-  }, [socket, conversationId, currentUserId, onActivity]);
+  }, [socket, conversationId, currentUserId, onMessageActivity, scheduleMarkRead]);
 
-  // Scroll to bottom when the latest message changes (initial load or new message).
-  const latestMessageId = messages.at(-1)?.id ?? null;
+  // Scroll to bottom on initial load, own sent messages, or when already near the bottom.
+  const latestMessage = messages.at(-1) ?? null;
+  const latestMessageId = latestMessage?.id ?? null;
+  const latestIsMine = latestMessage?.senderId === currentUserId;
   useEffect(() => {
     if (!latestMessageId) return;
-    bottomRef.current?.scrollIntoView({ behavior: "auto" });
-  }, [latestMessageId]);
+    if (forceScrollRef.current || latestIsMine || isNearBottomRef.current) {
+      forceScrollRef.current = false;
+      bottomRef.current?.scrollIntoView({ behavior: "auto" });
+    }
+  }, [latestMessageId, latestIsMine]);
+
+  function handleScroll() {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const distanceFromBottom =
+      scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    isNearBottomRef.current = distanceFromBottom <= NEAR_BOTTOM_PX;
+  }
 
   function handleRetry() {
     setLoading(true);
@@ -140,10 +211,12 @@ export function ConversationThread({
   }
 
   function handleMessageSent(message: ChatMessage) {
+    forceScrollRef.current = true;
+    seenMessageIdsRef.current.add(message.id);
     setMessages((prev) =>
       prev.some((item) => item.id === message.id) ? prev : [...prev, message],
     );
-    onActivity();
+    onMessageActivity(message);
   }
 
   async function loadOlderMessages() {
@@ -154,6 +227,9 @@ export function ConversationThread({
     setLoadingOlder(true);
     try {
       const page = await getChatMessages(conversationId, nextCursor);
+      for (const item of page.messages) {
+        seenMessageIdsRef.current.add(item.id);
+      }
       setMessages((prev) => {
         const existingIds = new Set(prev.map((item) => item.id));
         const older = page.messages.filter((item) => !existingIds.has(item.id));
@@ -174,6 +250,7 @@ export function ConversationThread({
   }
 
   const title = userName(participant);
+  const participantAvatarUrl = getAvatarUrl(participant?.profile?.imageUrl);
   const isOnline = canSendMessage && Boolean(participant?.isOnline);
   const disabledMessage = !canSendMessage ? getDisabledMessage(disabledReason) : null;
 
@@ -193,9 +270,7 @@ export function ConversationThread({
           <ArrowLeft aria-hidden="true" />
         </Button>
         <Avatar className="size-10">
-          {participant?.profile?.imageUrl && (
-            <AvatarImage src={participant.profile.imageUrl} alt="" />
-          )}
+          {participantAvatarUrl && <AvatarImage src={participantAvatarUrl} alt="" />}
           <AvatarFallback>{initials(title)}</AvatarFallback>
         </Avatar>
         <div className="min-w-0">
@@ -228,7 +303,7 @@ export function ConversationThread({
         ref={scrollerRef}
         role="log"
         aria-label="Conversation messages"
-        aria-live="polite"
+        onScroll={handleScroll}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4"
       >
         {loading && (
@@ -292,6 +367,7 @@ export function ConversationThread({
                   new Date(previous.createdAt).toDateString();
               const isMine = message.senderId === currentUserId;
               const senderName = isMine ? "You" : userName(message.sender);
+              const senderAvatarUrl = getAvatarUrl(message.sender.profile?.imageUrl);
               const align = isMine ? "end" : "start";
 
               return (
@@ -313,9 +389,7 @@ export function ConversationThread({
                     {!isMine && (
                       <MessageAvatar>
                         <Avatar className="size-8">
-                          {message.sender.profile?.imageUrl && (
-                            <AvatarImage src={message.sender.profile.imageUrl} alt="" />
-                          )}
+                          {senderAvatarUrl && <AvatarImage src={senderAvatarUrl} alt="" />}
                           <AvatarFallback>{initials(senderName)}</AvatarFallback>
                         </Avatar>
                       </MessageAvatar>
@@ -324,16 +398,11 @@ export function ConversationThread({
                       <MessageHeader className="gap-2">
                         <span>{senderName}</span>
                         <time dateTime={message.createdAt} className="font-normal">
-                          {formatTime(message.createdAt)}
+                          {formatMessageTime(message.createdAt)}
                         </time>
                       </MessageHeader>
                       <Bubble align={align} variant={isMine ? "default" : "muted"}>
                         <BubbleContent className="whitespace-pre-wrap">
-                          {message.replyTo && (
-                            <p className="mb-1 border-s-2 border-current/30 ps-2 text-xs opacity-80">
-                              Replying to: {message.replyTo.content ?? "Deleted message"}
-                            </p>
-                          )}
                           {message.content ?? (
                             <span className="italic opacity-75">This message was deleted</span>
                           )}
@@ -355,7 +424,7 @@ export function ConversationThread({
         disabled={!canSendMessage}
         disabledMessage={disabledMessage}
         onSent={handleMessageSent}
-        onSendFailed={onActivity}
+        onSendFailed={onRefreshInbox}
       />
     </section>
   );

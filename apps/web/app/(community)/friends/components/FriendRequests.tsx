@@ -8,37 +8,54 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { API_URL } from "@/lib/api";
+import { getAvatarUrl, getShortInitials } from "@/lib/display-helpers";
 import { acceptFriendRequest, rejectFriendRequest } from "../friends-api";
 import type { FriendUser, IncomingFriendRequest, OutgoingFriendRequest } from "../types";
-
-function initials(name: string) {
-  return name.trim().slice(0, 2).toUpperCase() || "?";
-}
 
 function displayName(user: FriendUser) {
   // display name of a user, join first and last name if available, else fallback to username
   return [user.profile?.name, user.profile?.lastName].filter(Boolean).join(" ") || user.username;
 }
 
-// Helper function to generate the profile image absolute URL
-function profileImageUrl(imageUrl: string) {
-  return /^(https?:\/\/|\/)/.test(imageUrl) ? imageUrl : `${API_URL}/avatar/${encodeURIComponent(imageUrl)}`;
-}
-
-export function RequestUser({ user, interactive = true }: { user: FriendUser; interactive?: boolean }) {
+export function RequestUser({
+  user,
+  interactive = true,
+  isOnline,
+}: {
+  user: FriendUser;
+  interactive?: boolean;
+  isOnline?: boolean;
+}) {
   const name = displayName(user);
-  const profileHref = user.profile?.id ? `/profile/${encodeURIComponent(user.profile.id)}` : null;
+  const avatarSrc = getAvatarUrl(user.profile?.imageUrl);
+  const profileHref = `/profile/${encodeURIComponent(user.profile?.id ?? user.username)}`;
 
   const content = (
     <>
       {/* if the friend has image, display it. else, display AvatarFallback initials */}
       <Avatar size="lg">
-        {user.profile?.imageUrl && <AvatarImage src={profileImageUrl(user.profile.imageUrl)} alt="" />}
-        <AvatarFallback>{initials(name)}</AvatarFallback>
+        {avatarSrc && <AvatarImage src={avatarSrc} alt="" />}
+        <AvatarFallback>{getShortInitials(name)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium group-hover:underline">{name}</p>
+        <div className="flex items-center gap-2">
+          <p className="truncate text-sm font-medium group-hover:underline">{name}</p>
+          {typeof isOnline === "boolean" && (
+            <span
+              className={`flex shrink-0 items-center gap-1.5 text-xs ${
+                isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2 rounded-full ${
+                  isOnline ? "bg-emerald-500" : "bg-muted-foreground/50"
+                }`}
+              />
+              {isOnline ? "Online" : "Offline"}
+            </span>
+          )}
+        </div>
         <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
       </div>
     </>
@@ -146,12 +163,15 @@ export function FriendRequests({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const reloadIncoming = incoming.reload;
+  const reloadOutgoing = outgoing.reload;
+
   useEffect(() => {
     if (refreshKey > 0) {
-      incoming.reload();
-      outgoing.reload();
+      reloadIncoming();
+      reloadOutgoing();
     }
-  }, [refreshKey]);
+  }, [refreshKey, reloadIncoming, reloadOutgoing]);
 
   async function runAction(action: () => Promise<unknown>, accepted = false) {
     setBusy(true);
@@ -168,7 +188,7 @@ export function FriendRequests({
     }
   }
 
-  if (incoming.loading && outgoing.loading) {
+  if (incoming.loading || outgoing.loading) {
     return <RequestsLoading />;
   }
 
@@ -202,8 +222,6 @@ export function FriendRequests({
   return (
     <div className="flex flex-col gap-8">
       {actionError && <Alert variant="destructive"><AlertDescription>{actionError}</AlertDescription></Alert>}
-      {incoming.error && <Alert variant="destructive"><AlertDescription>{incoming.error}</AlertDescription></Alert>}
-      {outgoing.error && <Alert variant="destructive"><AlertDescription>{outgoing.error}</AlertDescription></Alert>}
       <IncomingRequests
         requests={incomingRequests}
         busy={busy}

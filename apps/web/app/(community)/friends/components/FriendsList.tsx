@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
-import { useApiResource } from "@/hooks/use-api-resource";
+import { ConfirmAction } from "@/components/moderation/confirm-action";
+import { useRealtime } from "@/components/realtime-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { createDirectConversation } from "@/lib/chat-api";
 import type { Friendship } from "../types";
 import { RequestUser } from "./FriendRequests";
-import { blockUser, removeFriend } from "../friends-api";
+import { blockUser, getFriends, removeFriend } from "../friends-api";
 
-// Helper functions, trim the name, take the first two char.to_upper. If the name is empty, return "?"
-
+type PendingConfirmation =
+  | { type: "remove"; friendshipId: string; username: string }
+  | { type: "block"; friendshipId: string; userId: string; username: string };
 
 function FriendsLoading() {
   return (
@@ -39,27 +43,105 @@ export function FriendsList({
   onUserRemoved?: () => void;
   onUserBlocked?: () => void;
 }) {
-  /* useApiResource: has 4 properties - data, loading, error, reload */
-  const friends = useApiResource<Friendship[]>("/friends");
+  const router = useRouter();
+  const { socket } = useRealtime();
+  const [friends, setFriends] = useState<Friendship[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [actingFriendshipId, setActingFriendshipId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<PendingConfirmation | null>(null);
+  // Sequence numbers keep socket presence updates that arrive during an in-flight fetch.
+  const eventSeqRef = useRef(0);
+  const presenceRef = useRef<Record<string, { isOnline: boolean; seq: number }>>({});
 
-  /* useEffect: if any changes to refreshKey, reload the friends list
-  abstruct: if any change to dependency array do the effect code */
+  const reload = useCallback((showLoading = false) => {
+    if (showLoading) {
+      setLoading(true);
+      setError(null);
+    }
+    setReloadNonce((value) => value + 1);
+  }, []);
+
   useEffect(() => {
-    if (refreshKey > 0)
-      friends.reload();
-  }, [refreshKey]);
+    const controller = new AbortController();
+    const fetchStartedAt = eventSeqRef.current;
+
+    getFriends(controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const pendingPresence = presenceRef.current;
+        for (const [id, entry] of Object.entries(pendingPresence)) {
+          if (entry.seq <= fetchStartedAt) delete pendingPresence[id];
+        }
+        setFriends(
+          data.map((item) => {
+            const pending = pendingPresence[item.friend.id];
+            return pending
+              ? { ...item, friend: { ...item.friend, isOnline: pending.isOnline } }
+              : item;
+          }),
+        );
+        setError(null);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "We couldn't load this right now.");
+        setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [refreshKey, reloadNonce]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleConnect = () => reload();
+    const handlePresence = ({ userId, isOnline }: { userId: string; isOnline: boolean }) => {
+      const seq = ++eventSeqRef.current;
+      presenceRef.current[userId] = { isOnline, seq };
+      setFriends((current) =>
+        current?.map((item) =>
+          item.friend.id === userId
+            ? { ...item, friend: { ...item.friend, isOnline } }
+            : item,
+        ) ?? current,
+      );
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("friends.presence.changed", handlePresence);
+    return () => {
+      socket.off("connect", handleConnect);
+      socket.off("friends.presence.changed", handlePresence);
+    };
+  }, [socket, reload]);
+
+  async function handleMessage(friendshipId: string, userId: string) {
+    setActingFriendshipId(friendshipId);
+    setActionError(null);
+    try {
+      const { id } = await createDirectConversation(userId);
+      router.push(`/chat?conversation=${encodeURIComponent(id)}`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Unable to open conversation.");
+    } finally {
+      setActingFriendshipId(null);
+    }
+  }
 
   async function handleRemove(friendshipId: string) {
     setActingFriendshipId(friendshipId);
     setActionError(null);
     try {
       await removeFriend(friendshipId);
-      friends.reload();
+      reload();
       onUserRemoved?.();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Unable to remove this friend.");
+      throw error;
     } finally {
       setActingFriendshipId(null);
     }
@@ -70,30 +152,31 @@ export function FriendsList({
     setActionError(null);
     try {
       await blockUser(userId);
-      friends.reload();
+      reload();
       onUserBlocked?.();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Unable to block this friend.");
+      throw error;
     } finally {
       setActingFriendshipId(null);
     }
   }
 
-  if (friends.loading)
+  if (loading)
     return <FriendsLoading />;
 
-  if (friends.error) {
+  if (error) {
     return (
       <div className="flex flex-col items-start gap-3">
         <Alert variant="destructive">
-          <AlertDescription>{friends.error}</AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
-        <Button variant="outline" onClick={friends.reload}>Try again</Button>
+        <Button variant="outline" onClick={() => reload(true)}>Try again</Button>
       </div>
     );
   }
 
-  if (!friends.data || friends.data.length === 0) {
+  if (!friends || friends.length === 0) {
     return (
       <Empty className="min-h-64 border border-border">
         <EmptyHeader>
@@ -113,20 +196,30 @@ export function FriendsList({
         </Alert>
       )}
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">{friends.data.length} {friends.data.length === 1 ? "friend" : "friends"}</h2>
-        <Button variant="outline" size="sm" disabled={friends.loading} onClick={friends.reload}>Refresh</Button>
+        <h2 className="text-sm font-medium">{friends.length} {friends.length === 1 ? "friend" : "friends"}</h2>
+        <Button variant="outline" size="sm" disabled={loading} onClick={() => reload(true)}>Refresh</Button>
       </div>
       <ul className="divide-y divide-border rounded-xl border border-border">
-        {friends.data.map(({ friendshipId, friend }) => {
+        {friends.map(({ friendshipId, friend }) => {
           return (
             <li key={friendshipId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <RequestUser user={friend} />
+              <RequestUser user={friend} isOnline={friend.isOnline} />
               <div className="flex flex-wrap gap-2 sm:shrink-0">
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={actingFriendshipId !== null}
-                  onClick={() => void handleRemove(friendshipId)}
+                  onClick={() => void handleMessage(friendshipId, friend.id)}
+                >
+                  Message
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actingFriendshipId !== null}
+                  onClick={() =>
+                    setConfirming({ type: "remove", friendshipId, username: friend.username })
+                  }
                 >
                   Remove friend
                 </Button>
@@ -134,7 +227,14 @@ export function FriendsList({
                   size="sm"
                   variant="outline"
                   disabled={actingFriendshipId !== null}
-                  onClick={() => void handleBlock(friendshipId, friend.id)}
+                  onClick={() =>
+                    setConfirming({
+                      type: "block",
+                      friendshipId,
+                      userId: friend.id,
+                      username: friend.username,
+                    })
+                  }
                 >
                   Block
                 </Button>
@@ -143,6 +243,27 @@ export function FriendsList({
           );
         })}
       </ul>
+      {confirming && (
+        <ConfirmAction
+          title={
+            confirming.type === "remove"
+              ? `Remove @${confirming.username}?`
+              : `Block @${confirming.username}?`
+          }
+          description={
+            confirming.type === "remove"
+              ? "They will be removed from your friends list and you won’t be able to message each other until you reconnect."
+              : "This removes them from your friends list and prevents future friend requests or messages."
+          }
+          label={confirming.type === "remove" ? "Remove friend" : "Block user"}
+          onConfirm={() =>
+            confirming.type === "remove"
+              ? handleRemove(confirming.friendshipId)
+              : handleBlock(confirming.friendshipId, confirming.userId)
+          }
+          onClose={() => setConfirming(null)}
+        />
+      )}
     </section>
   );
 }

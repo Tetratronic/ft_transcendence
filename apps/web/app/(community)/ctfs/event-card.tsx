@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { ArrowUpRight, Clock3, Globe, MapPin, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getShortInitials } from "@/lib/display-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ function formatDuration(hours: number) {
 
 export const EventCard = memo(function EventCard({ event }: { event: CtfEvent }) {
   const live = event.status === "live";
-  const initials = event.title.trim().slice(0, 2).toUpperCase() || "CT";
+  const initials = getShortInitials(event.title, "CT");
 
   return (
     <Card

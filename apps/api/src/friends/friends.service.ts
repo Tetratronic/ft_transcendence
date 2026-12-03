@@ -2,7 +2,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SocketGateway } from '../websocket/websocket.gateway';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { FriendshipStatus } from '@prisma/client';
+import { FriendshipStatus, Prisma } from '@prisma/client';
 
 
 @Injectable()
@@ -13,45 +13,55 @@ export class FriendsService {
         private readonly sockets: SocketGateway,
     ) {}
 
+    // Serialize mutations per unordered user pair so concurrent requests/blocks cannot race.
+    private async lockUserPair(tx: Prisma.TransactionClient, firstUserId: string, secondUserId: string) {
+        const pairKey = firstUserId < secondUserId
+            ? `friends:${firstUserId}:${secondUserId}`
+            : `friends:${secondUserId}:${firstUserId}`;
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${pairKey}, 0::bigint))`;
+    }
+
     async sendFriendRequest(requesterId: string, addresseeId: string) {
         if (requesterId === addresseeId) {
             throw new BadRequestException('You cannot send a friend request to yourself');
         }
 
-        const addressee = await this.prisma.user.findUnique({
-            where: { id: addresseeId },
-            select: { id: true },
-        });
-        if (!addressee) {
-            throw new NotFoundException('User not found');
-        }
+        const created = await this.notifications.withNotification(async (tx) => {
+            await this.lockUserPair(tx, requesterId, addresseeId);
 
-        const isBlocked = await this.prisma.block.findFirst({
-            where: {
-                OR: [
-                    { blockerId: requesterId, blockedId: addresseeId },
-                    { blockerId: addresseeId, blockedId: requesterId },
-                ],
-            },
-        });
+            const addressee = await tx.user.findUnique({
+                where: { id: addresseeId },
+                select: { id: true },
+            });
+            if (!addressee) {
+                throw new NotFoundException('User not found');
+            }
 
-        if (isBlocked) {
-            throw new BadRequestException('Cannot send friend request due to blocking');
-        }
+            const isBlocked = await tx.block.findFirst({
+                where: {
+                    OR: [
+                        { blockerId: requesterId, blockedId: addresseeId },
+                        { blockerId: addresseeId, blockedId: requesterId },
+                    ],
+                },
+            });
 
-        const existing = await this.prisma.friendship.findFirst({
-            where: {
-                OR: [
-                    { requesterId, addresseeId },
-                    { requesterId: addresseeId, addresseeId: requesterId },
-                ],
-            },
-        });
-        if (existing) {
-            throw new ConflictException('A friend request or relationship already exists with this user');
-        }
+            if (isBlocked) {
+                throw new BadRequestException('Cannot send friend request due to blocking');
+            }
 
-        return this.notifications.withNotification(async (tx) => {
+            const existing = await tx.friendship.findFirst({
+                where: {
+                    OR: [
+                        { requesterId, addresseeId },
+                        { requesterId: addresseeId, addresseeId: requesterId },
+                    ],
+                },
+            });
+            if (existing) {
+                throw new ConflictException('A friend request or relationship already exists with this user');
+            }
+
             const result = await tx.friendship.create({
                 data: {
                     requesterId,
@@ -74,6 +84,9 @@ export class FriendsService {
               },
             };
         });
+
+        this.sockets.notifyUser(requesterId, '/friends?tab=requests');
+        return created;
     }
 
     async acceptFriendRequest(userId: string, requestId: string) {
@@ -94,6 +107,8 @@ export class FriendsService {
         }
 
         const accepted = await this.notifications.withNotification(async (tx) => {
+            await this.lockUserPair(tx, request.requesterId, request.addresseeId);
+
             const [result] = await tx.friendship.updateManyAndReturn({
                 where: { id: requestId, status: FriendshipStatus.PENDING },
                 data: { status: FriendshipStatus.ACCEPTED },
@@ -111,6 +126,7 @@ export class FriendsService {
         });
 
         this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(userId, '/friends');
         this.sockets.notifyUser(request.requesterId, '/chat');
         return accepted;
     }
@@ -128,16 +144,29 @@ export class FriendsService {
             throw new ForbiddenException('You are not authorized to modify this request');
         }
 
-        const deleted = await this.prisma.friendship.delete({
-            where: { id: requestId },
+        const deleted = await this.prisma.$transaction(async (tx) => {
+            await this.lockUserPair(tx, request.requesterId, request.addresseeId);
+
+            const current = await tx.friendship.findUnique({
+                where: { id: requestId },
+            });
+            if (!current) {
+                throw new NotFoundException('Request not found');
+            }
+
+            return tx.friendship.delete({
+                where: { id: requestId },
+            });
         });
 
         if (deleted.status === FriendshipStatus.ACCEPTED) {
-            const otherUserId =
-                deleted.requesterId === userId ? deleted.addresseeId : deleted.requesterId;
             this.sockets.notifyUser(deleted.requesterId, '/chat');
             this.sockets.notifyUser(deleted.addresseeId, '/chat');
-            this.sockets.notifyUser(otherUserId, '/friends');
+            this.sockets.notifyUser(deleted.requesterId, '/friends');
+            this.sockets.notifyUser(deleted.addresseeId, '/friends');
+        } else {
+            this.sockets.notifyUser(deleted.requesterId, '/friends?tab=requests');
+            this.sockets.notifyUser(deleted.addresseeId, '/friends?tab=requests');
         }
 
         return deleted;
@@ -149,6 +178,7 @@ export class FriendsService {
                 status: FriendshipStatus.ACCEPTED,
                 OR: [{ requesterId: userId }, { addresseeId: userId }],
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 requester: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },
@@ -165,7 +195,10 @@ export class FriendsService {
                 friendshipId: f.id,
                 status: f.status,
                 createdAt: f.createdAt,
-                friend,
+                friend: {
+                    ...friend,
+                    isOnline: this.sockets.isUserOnline(friend.id),
+                },
             };
         });
     }
@@ -176,6 +209,7 @@ export class FriendsService {
                 addresseeId: userId,
                 status: FriendshipStatus.PENDING,
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 requester: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },
@@ -189,35 +223,49 @@ export class FriendsService {
             throw new BadRequestException('You cannot block yourself');
         }
 
-        const existingBlock = await this.prisma.block.findUnique({
-            where: {
-                blockerId_blockedId: {
+        const block = await this.prisma.$transaction(async (tx) => {
+            await this.lockUserPair(tx, userId, targetUserId);
+
+            const targetUser = await tx.user.findUnique({
+                where: { id: targetUserId },
+                select: { id: true },
+            });
+            if (!targetUser) {
+                throw new NotFoundException('User not found');
+            }
+
+            const existingBlock = await tx.block.findUnique({
+                where: {
+                    blockerId_blockedId: {
+                        blockerId: userId,
+                        blockedId: targetUserId,
+                    },
+                },
+            });
+            if (existingBlock) {
+                throw new BadRequestException('User is already blocked');
+            }
+
+            await tx.friendship.deleteMany({
+                where: {
+                    OR: [
+                        { requesterId: userId, addresseeId: targetUserId },
+                        { requesterId: targetUserId, addresseeId: userId },
+                    ],
+                },
+            });
+
+            return tx.block.create({
+                data: {
                     blockerId: userId,
                     blockedId: targetUserId,
                 },
-            },
-        });
-        if (existingBlock) {
-            throw new BadRequestException('User is already blocked');
-        }
-
-        await this.prisma.friendship.deleteMany({
-            where: {
-                OR: [
-                        { requesterId: userId, addresseeId: targetUserId },
-                        { requesterId: targetUserId, addresseeId: userId },
-                ],
-            },
-        });
-
-        const block = await this.prisma.block.create({
-            data: {
-                blockerId: userId,
-                blockedId: targetUserId,
-            },
+            });
         });
 
         this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(userId, '/friends');
+        this.sockets.notifyUser(userId, '/friends?tab=blocked');
         this.sockets.notifyUser(targetUserId, '/chat');
         this.sockets.notifyUser(targetUserId, '/friends');
 
@@ -225,25 +273,31 @@ export class FriendsService {
     }
 
     async unblockUser(userId: string, targetUserId: string) {
-        const block = await this.prisma.block.findUnique({
-            where: {
-                blockerId_blockedId: {
-                    blockerId: userId,
-                    blockedId: targetUserId,
+        const deleted = await this.prisma.$transaction(async (tx) => {
+            await this.lockUserPair(tx, userId, targetUserId);
+
+            const block = await tx.block.findUnique({
+                where: {
+                    blockerId_blockedId: {
+                        blockerId: userId,
+                        blockedId: targetUserId,
+                    },
                 },
-            },
-        });
+            });
 
-        if (!block) {
-            throw new NotFoundException('Block record not found');
-        }
+            if (!block) {
+                throw new NotFoundException('Block record not found');
+            }
 
-        const deleted = await this.prisma.block.delete({
-            where: { id: block.id },
+            return tx.block.delete({
+                where: { id: block.id },
+            });
         });
 
         this.sockets.notifyUser(userId, '/chat');
+        this.sockets.notifyUser(userId, '/friends?tab=blocked');
         this.sockets.notifyUser(targetUserId, '/chat');
+        this.sockets.notifyUser(targetUserId, '/friends');
 
         return deleted;
     }
@@ -254,6 +308,7 @@ export class FriendsService {
                 requesterId: userId,
                 status: FriendshipStatus.PENDING,
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 addressee: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },
@@ -267,6 +322,7 @@ export class FriendsService {
             where: {
                 blockerId: userId,
             },
+            orderBy: { createdAt: 'desc' },
             include: {
                 blocked: {
                     select: { id: true, username: true, profile: { select: { id: true, name: true, lastName: true, imageUrl: true } } },

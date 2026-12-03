@@ -1,21 +1,20 @@
 import type { Friendship, FriendUser } from "@/app/(community)/friends/types";
 import type { ChatConversation, ChatDisabledReason } from "@/lib/chat-api";
+import { getShortInitials } from "@/lib/display-helpers";
 
 export function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
 
 export function userName(user: FriendUser | ChatConversation["participant"] | null | undefined) {
-  return user?.profile?.name?.trim() || user?.username || "Unknown user";
+  const full = [user?.profile?.name?.trim(), user?.profile?.lastName?.trim()]
+    .filter(Boolean)
+    .join(" ");
+  return full || user?.username || "Unknown user";
 }
 
 export function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "?";
+  return getShortInitials(name);
 }
 
 export function formatTime(value: string | null | undefined) {
@@ -26,6 +25,16 @@ export function formatTime(value: string | null | undefined) {
   return new Intl.DateTimeFormat(undefined, sameDay
     ? { hour: "numeric", minute: "2-digit" }
     : { month: "short", day: "numeric" }).format(date);
+}
+
+export function formatMessageTime(value: string | null | undefined) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
 }
 
 export function formatDate(value: string) {
@@ -47,7 +56,7 @@ export function formatDate(value: string) {
 }
 
 export function friendDisplayName(friend: Friendship["friend"]) {
-  return friend.profile?.name?.trim() || friend.username;
+  return userName(friend);
 }
 
 export function getDisabledMessage(reason: ChatDisabledReason | null | undefined): string {

@@ -2,6 +2,7 @@
 
 import { AlertCircle, MessagesSquare } from "lucide-react";
 import type { ChatConversation } from "@/lib/chat-api";
+import { getAvatarUrl } from "@/lib/display-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,7 @@ export function ConversationList({
     <ul className="space-y-1 px-2 py-2">
       {conversations.map((conversation) => {
         const participant = conversation.participant;
+        const avatarUrl = getAvatarUrl(participant?.profile?.imageUrl);
         const name = userName(participant);
         const preview = conversation.lastMessage?.content ?? (
           conversation.lastMessage ? "Message deleted" : "No messages yet"
@@ -90,9 +92,7 @@ export function ConversationList({
               className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-current:bg-muted"
             >
               <Avatar className="size-11">
-                {participant?.profile?.imageUrl && (
-                  <AvatarImage src={participant.profile.imageUrl} alt="" />
-                )}
+                {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
                 <AvatarFallback>{initials(name)}</AvatarFallback>
               </Avatar>
               <span className="min-w-0 flex-1">

@@ -46,8 +46,8 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function getFriends(): Promise<Friendship[]> {
-  return requestJson("/friends");
+export function getFriends(signal?: AbortSignal): Promise<Friendship[]> {
+  return requestJson("/friends", signal ? { signal } : undefined);
 }
 
 export function sendFriendRequest(addresseeId: string): Promise<FriendshipRecord & { addressee: FriendUser }> {
@@ -88,8 +88,8 @@ export function removeFriend(friendshipId: string): Promise<FriendshipRecord> {
   );
 }
 
-export function getBlockedUsers(): Promise<BlockedUser[]> {
-  return requestJson("/friends/blocked");
+export function getBlockedUsers(signal?: AbortSignal): Promise<BlockedUser[]> {
+  return requestJson("/friends/blocked", signal ? { signal } : undefined);
 }
 
 export function blockUser(targetUserId: string): Promise<BlockRecord> {
