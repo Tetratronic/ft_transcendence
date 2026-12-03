@@ -17,7 +17,7 @@ export type Friendship = {
   friendshipId: string;
   status: FriendshipStatus;
   createdAt: string;
-  friend: FriendUser;
+  friend: FriendUser & { isOnline: boolean };
 };
 
 type FriendRequestBase = {

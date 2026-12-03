@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
+import { useRealtime } from "@/components/realtime-provider";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,12 @@ export function FriendsList({
 }) {
   /* useApiResource: has 4 properties - data, loading, error, reload */
   const friends = useApiResource<Friendship[]>("/friends");
+  const { data: friendsData, reload: reloadFriends } = friends;
+  const { socket } = useRealtime();
+  const [presence, setPresence] = useState<{
+    base: Friendship[] | null;
+    overrides: Record<string, boolean>;
+  }>({ base: null, overrides: {} });
   const [actingFriendshipId, setActingFriendshipId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -48,8 +55,44 @@ export function FriendsList({
   abstruct: if any change to dependency array do the effect code */
   useEffect(() => {
     if (refreshKey > 0)
-      friends.reload();
-  }, [refreshKey]);
+      reloadFriends();
+  }, [refreshKey, reloadFriends]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    let connectedOnce = socket.connected;
+    const handleConnect = () => {
+      if (connectedOnce) reloadFriends();
+      connectedOnce = true;
+    };
+
+    socket.on("connect", handleConnect);
+    return () => {
+      socket.off("connect", handleConnect);
+    };
+  }, [socket, reloadFriends]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handlePresence = ({ userId, isOnline }: { userId: string; isOnline: boolean }) => {
+      setPresence((current) => ({
+        base: friendsData,
+        overrides:
+          current.base === friendsData
+            ? { ...current.overrides, [userId]: isOnline }
+            : { [userId]: isOnline },
+      }));
+    };
+
+    socket.on("friends.presence.changed", handlePresence);
+    return () => {
+      socket.off("friends.presence.changed", handlePresence);
+    };
+  }, [socket, friendsData]);
+
+  const presenceOverrides = presence.base === friendsData ? presence.overrides : {};
 
   async function handleRemove(friendshipId: string) {
     setActingFriendshipId(friendshipId);
@@ -118,9 +161,10 @@ export function FriendsList({
       </div>
       <ul className="divide-y divide-border rounded-xl border border-border">
         {friends.data.map(({ friendshipId, friend }) => {
+          const isOnline = presenceOverrides[friend.id] ?? friend.isOnline;
           return (
             <li key={friendshipId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <RequestUser user={friend} />
+              <RequestUser user={friend} isOnline={isOnline} />
               <div className="flex flex-wrap gap-2 sm:shrink-0">
                 <Button
                   size="sm"
