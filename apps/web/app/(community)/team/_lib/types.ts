@@ -1,3 +1,5 @@
+import type { Post } from "@/lib/posts-api";
+
 export type TeamRole = "OWNER" | "ADMIN" | "USER";
 export type RequestStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELED";
 
@@ -97,31 +99,9 @@ export type Invitation = {
   invitedBy?: string | null;
 };
 
-/** Paginated team post item returned by `/posts/team/:teamId`. */
-export type TeamPost = {
-  id: string;
-  content: string;
-  imageUrl: string | null;
-  createdAt: string;
-  author: {
-    id: string;
-    username: string;
-    profile: {
-      id: string;
-      name: string | null;
-      lastName: string | null;
-      imageUrl: string | null;
-    } | null;
-  };
-  category: { name: string };
-  team: { name: string; slug: string; imageUrl: string | null } | null;
-  likeCount: number;
-  commentCount: number;
-  likedByMe: boolean;
-};
-
+/** Paginated team post page returned by `/posts/team/:teamId`. */
 export type TeamPostsPage = {
-  items: TeamPost[];
+  items: Post[];
   page: number;
   total: number;
   totalPages: number;
