@@ -90,7 +90,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Identity</CardTitle>
-            <CardDescription>Your photo, name, and a one-line summary.</CardDescription>
+            <CardDescription>Your photo, username, name, and a one-line summary.</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-6">
@@ -141,6 +141,17 @@ export default function SettingsPage() {
 
             {/* Text fields */}
             <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                id="username"
+                label="Username"
+                autoComplete="username"
+                placeholder="username"
+                className="sm:col-span-2"
+                value={form.username}
+                onChange={(v) => set("username", v)}
+                error={errors.username}
+                required={true}
+              />
               <TextField
                 id="name"
                 label="First name"
