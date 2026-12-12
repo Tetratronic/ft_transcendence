@@ -7,7 +7,7 @@ import { CreatePost } from "@/components/ui/create-post";
 import { PostCard } from "@/components/ui/post-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 
-import { deletePost, getPostsByAuthor, likePost, unlikePost, type Post } from "@/lib/posts-api";
+import { deletePost, getPostsByAuthor, likePost, sharePostLink, unlikePost, type Post } from "@/lib/posts-api";
 
 type ProfilePostsProps = {
   authorId: string | null | undefined;
@@ -109,11 +109,7 @@ export function ProfilePosts({ authorId, canManage = false }: ProfilePostsProps)
   }
 
   function handleShare(post: Post) {
-    if (navigator.clipboard) {
-      void navigator.clipboard.writeText(
-        `${window.location.origin}/dashboard/posts/${post.id}`,
-      );
-    }
+    sharePostLink(post.id);
   }
 
   async function handleDelete(post: Post) {

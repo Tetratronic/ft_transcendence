@@ -385,9 +385,23 @@ async findTeamMembers(id: string) {
       );
     }
 
-    await this.prisma.teamMember.delete({
-      where: { User_id_team_id: { team_id: teamId, User_id: userId } },
+    return this.notifications.withNotification(async (tx) => {
+      await tx.teamMember.delete({
+        where: { User_id_team_id: { team_id: teamId, User_id: userId } },
+      });
+      const admins = await tx.teamMember.findMany({
+        where: { team_id: teamId, role: { in: [Role.OWNER, Role.ADMIN] } },
+        select: { User_id: true },
+      });
+      return {
+        result: { message: 'Left team' },
+        notice: {
+          actorId: userId,
+          recipientId: admins.map((member) => member.User_id),
+          text: `left ${team.name}.`,
+          href: `/team/${teamId}`,
+        },
+      };
     });
-    return { message: 'Left team' };
   }
 }
