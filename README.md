@@ -96,7 +96,7 @@ docker compose logs -f postgres api web proxy mailpit
 
 ### 4. Local Development, Build, and Tests (Optional)
 
-A `Makefile` and root `pnpm` scripts are available for local workflows:
+Run the following commands from the repository root:
 
 ```bash
 # Install workspace dependencies
@@ -107,9 +107,6 @@ pnpm test
 
 # Build both the backend and frontend packages
 pnpm build
-
-# Run migrations, seed the database, and start API (:3001) + Web (:3000) locally
-make dev
 ```
 
 ---
@@ -547,7 +544,7 @@ erDiagram
 | **User Management** | Advanced permissions system | Major | 2 | Community platforms require clear privilege boundaries for user administration and content moderation. | Implements global roles (`ADMIN`, `MODERATOR`, `USER`) enforced on both backend routes and frontend views: admins perform full user CRUD and role assignment, while moderators inspect accounts and moderate posts, comments, and teams. | `hfalati`, `abenkaro` |
 | **User Management** | An organization system | Major | 2 | CTF competitions are team-based, so players need dedicated organizations to recruit members, manage roles, and publish collaboratively. | Complete CTF team management supporting creation, editing, deletion, member invitations, join requests, role management (`OWNER`, `ADMIN`, `USER`), ownership transfer, and team-scoped posts. | `zel-yama`, `hfalati` |
 | **Web** | Use an ORM for the database | Minor | 1 | An ORM provides strong type safety, consistent relational modeling, and reproducible schema evolution across the team. | Powered by **Prisma ORM** over PostgreSQL with modular schema files, versioned SQL migrations, transactional queries, database seeding, and automated migration tests. | All four |
-| **Web** | Complete notification system for creation, update, and deletion actions | Minor | 1 | Users need immediate visibility into both their own actions and relevant changes made by teammates or peers. | Combines transactional persistent notifications delivered live over WebSockets with immediate toast notifications for likes, comments, friend requests/acceptance, team invitation and join-request lifecycle events, team edits/deletions, and role changes. | `abenkaro`, `zel-yama` |
+| **Web** | Complete notification system for creation, update, and deletion actions | Minor | 1 | Users need immediate visibility into both their own actions and relevant changes made by teammates or peers. | Combines transactional persistent notifications delivered live over WebSockets with immediate toast notifications across create, update, and delete actions — covering likes, comments, team posts, moderated post/comment updates and deletions, friend requests/acceptance, team invitation and join-request lifecycle events (including cancellations), team departures/edits/deletions, and admin account/role updates. | `abenkaro`, `zel-yama` |
 | **Web** | Advanced search functionality with filters, sorting, and pagination | Minor | 1 | As community writeups, players, and recruiting teams grow, structured discovery becomes essential. | Dedicated search endpoints and UI supporting queries across posts, users, and teams with category, source, and image filters, multiple sort orders, and paginated navigation. | `hfalati`, `zel-yama` |
 | **User Management** | Remote authentication with OAuth 2.0 | Minor | 1 | Most developers and CTF players already use GitHub, making federated sign-in faster and more convenient. | Implemented via **GitHub OAuth 2.0** with CSRF state protection, linking external accounts to internal user records while preserving standard session security and 2FA enforcement. | `abenkaro` |
 | **User Management** | Complete 2FA (Two-Factor Authentication) system | Minor | 1 | Adds strong defense-in-depth against compromised passwords with safe account recovery. | TOTP authenticator setup via QR code or secret key, encrypted secret storage, single-use hashed recovery codes, replay prevention, and a dedicated login challenge flow. | `abenkaro` |
@@ -612,7 +609,7 @@ pnpm test
 | Database migrations | `pnpm --filter api run test:db` | PGlite execution of migration history: like-notification deduplication, 2FA columns, role preservation |
 | Web unit tests | `pnpm --filter web test` | Admin user form schema, mutation notifications, post/comment schemas, search filters, 2FA code formats |
 
-Local verification: **62 tests pass** (4 infrastructure, 34 API, 3 migration, 21 web) on Node.js 24.22.3; API/web type-checks pass; web lint reports **0 errors** (warnings only); `pnpm build` succeeds. Node.js **24.9+** is required because the API Jest suites load ESM NestJS packages.
+Local verification: **67 tests pass** (4 infrastructure, 39 API, 3 migration, 21 web) on Node.js 24.22.3; API/web type-checks pass; web lint reports **0 errors** (warnings only); `pnpm build` succeeds. Node.js **24.9+** is required because the API Jest suites load ESM NestJS packages.
 
 CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`/`dev`: web lint, API/web type-checking, the full test suite, the production build, and Docker Compose/NGINX validation. Husky and Commitlint enforce commit message conventions locally.
 
