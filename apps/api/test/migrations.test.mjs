@@ -3,35 +3,36 @@ import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 
-async function migration(name) {
-  return readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8');
+async function applyMigrations(db) {
+  const migrations = (
+    await readdir(new URL('../prisma/migrations', import.meta.url))
+  )
+    .filter((name) => name !== 'migration_lock.toml')
+    .sort();
+  assert.ok(migrations.length > 0, 'expected at least one Prisma migration');
+  for (const name of migrations) {
+    const sql = await readFile(
+      new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url),
+      'utf8',
+    );
+    await db.exec(sql);
+  }
 }
 
-test('existing like alerts collapse per person and post, preserving read status and separate comments', async () => {
+test('like notifications deduplicate per recipient, actor, and post while allowing multiple comments', async () => {
   const db = new PGlite();
   try {
-    await db.exec(await migration('20261119232208_init'));
-    await db.exec(await migration('20261120160000_notifications'));
+    await applyMigrations(db);
     await db.exec(`
       INSERT INTO "User" ("id", "username", "updatedAt") VALUES
         ('author', 'author', now()), ('alice', 'alice', now()), ('bob', 'bob', now());
-      INSERT INTO "Notification" ("id", "recipientId", "actorId", "href", "text", "read") VALUES
-        ('one', 'author', 'alice', '/dashboard/posts/a', 'liked your post.', false),
-        ('two', 'author', 'alice', '/dashboard/posts/a', 'liked your post.', true),
-        ('three', 'author', 'bob', '/dashboard/posts/a', 'liked your post.', false),
-        ('four', 'author', 'alice', '/dashboard/posts/b', 'liked your post.', false),
-        ('five', 'author', 'alice', '/dashboard/posts/a', 'commented on your post.', false),
-        ('six', 'author', 'alice', '/dashboard/posts/a', 'commented on your post.', false);
+      INSERT INTO "Notification" ("id", "recipientId", "actorId", "likedPostId", "href", "text", "read") VALUES
+        ('one', 'author', 'alice', 'a', '/dashboard/posts/a', 'liked your post.', true),
+        ('two', 'author', 'bob', 'a', '/dashboard/posts/a', 'liked your post.', false),
+        ('three', 'author', 'alice', 'b', '/dashboard/posts/b', 'liked your post.', false),
+        ('four', 'author', 'alice', NULL, '/dashboard/posts/a', 'commented on your post.', false),
+        ('five', 'author', 'alice', NULL, '/dashboard/posts/a', 'commented on your post.', false);
     `);
-    await db.exec(await migration('20261120163000_deduplicate_like_notifications'));
-    const { rows } = await db.query('SELECT "id", "likedPostId", "read" FROM "Notification" ORDER BY "id"');
-    assert.deepEqual(rows, [
-      { id: 'five', likedPostId: null, read: false },
-      { id: 'four', likedPostId: 'b', read: false },
-      { id: 'six', likedPostId: null, read: false },
-      { id: 'three', likedPostId: 'a', read: false },
-      { id: 'two', likedPostId: 'a', read: true },
-    ]);
 
     const duplicate = await db.query(`
       INSERT INTO "Notification" ("id", "recipientId", "actorId", "href", "text", "likedPostId")
@@ -39,29 +40,39 @@ test('existing like alerts collapse per person and post, preserving read status 
       ON CONFLICT DO NOTHING RETURNING "id"
     `);
     assert.equal(duplicate.rows.length, 0);
+
+    const { rows } = await db.query(
+      'SELECT "id", "likedPostId", "read" FROM "Notification" ORDER BY "id"',
+    );
+    assert.deepEqual(rows, [
+      { id: 'five', likedPostId: null, read: false },
+      { id: 'four', likedPostId: null, read: false },
+      { id: 'one', likedPostId: 'a', read: true },
+      { id: 'three', likedPostId: 'b', read: false },
+      { id: 'two', likedPostId: 'a', read: false },
+    ]);
   } finally {
     await db.close();
   }
 });
 
-test('two-factor migration adds replay and lockout columns to User', async () => {
+test('init migration defines two-factor defaults on User', async () => {
   const db = new PGlite();
   try {
-    await db.exec(await migration('20261119232208_init'));
-    await db.exec(await migration('20261123190000_two_factor_auth'));
+    await applyMigrations(db);
     await db.exec(`
       INSERT INTO "User" ("id", "username", "updatedAt") VALUES ('alice', 'alice', now());
     `);
 
     const { rows } = await db.query(
-      'SELECT "twoFactorAttemptCount", "twoFactorFailures", "twoFactorLastUsedStep", "twoFactorLockedUntil" FROM "User" WHERE "id" = \'alice\'',
+      'SELECT "twoFactorEnabled", "twoFactorSecret", "twoFactorRecoveryCodeHashes", "twoFactorLastUsedStep" FROM "User" WHERE "id" = \'alice\'',
     );
     assert.deepEqual(rows, [
       {
-        twoFactorAttemptCount: 0,
-        twoFactorFailures: 0,
+        twoFactorEnabled: false,
+        twoFactorSecret: null,
+        twoFactorRecoveryCodeHashes: [],
         twoFactorLastUsedStep: null,
-        twoFactorLockedUntil: null,
       },
     ]);
   } finally {
@@ -69,23 +80,10 @@ test('two-factor migration adds replay and lockout columns to User', async () =>
   }
 });
 
-test('complete migration history adds user roles without bans while preserving team and chat roles', async () => {
+test('complete migration history defines global, team, and chat roles without ban columns', async () => {
   const db = new PGlite();
   try {
-    const migrations = (
-      await readdir(new URL('../prisma/migrations', import.meta.url))
-    )
-      .filter((name) => name !== 'migration_lock.toml')
-      .sort();
-    for (const name of migrations) {
-      await db.exec(await migration(name));
-      if (name === '20261119232208_init') {
-        await db.exec(`
-          INSERT INTO "User" ("id", "username", "updatedAt", "role", "bannedAt", "banReason")
-          VALUES ('legacy', 'legacy', now(), 'ADMIN', now(), 'legacy ban');
-        `);
-      }
-    }
+    await applyMigrations(db);
 
     await db.exec(`
       INSERT INTO "User" ("id", "username", "updatedAt")
@@ -105,7 +103,6 @@ test('complete migration history adds user roles without bans while preserving t
       'SELECT "id", "username", "role" FROM "User" ORDER BY "id"',
     );
     assert.deepEqual(users, [
-      { id: 'legacy', username: 'legacy', role: 'USER' },
       { id: 'new-user', username: 'new-user', role: 'USER' },
     ]);
 

@@ -246,13 +246,28 @@ async cancelRequest(teamIdOrSlug: string, userId: string) {
     throw new ConflictException('This request is no longer pending');
   }
 
-  // status in the where clause guards against an admin answering at the same moment
-  const { count } = await this.prisma.teamJoin.updateMany({
-    where: { id: request.id, status: RequestType.PENDING },
-    data: { status: RequestType.CANCELED },
-  });
-  if (count === 0) throw new ConflictException('This request was just answered');
+  return this.notifications.withNotification(async (tx) => {
+    // status in the where clause guards against an admin answering at the same moment
+    const { count } = await tx.teamJoin.updateMany({
+      where: { id: request.id, status: RequestType.PENDING },
+      data: { status: RequestType.CANCELED },
+    });
+    if (count === 0) throw new ConflictException('This request was just answered');
 
-  return { id: request.id, status: RequestType.CANCELED };
+    const admins = await tx.teamMember.findMany({
+      where: { team_id: teamId, role: { in: [Role.OWNER, Role.ADMIN] } },
+      select: { User_id: true },
+    });
+
+    return {
+      result: { id: request.id, status: RequestType.CANCELED },
+      notice: {
+        actorId: userId,
+        recipientId: admins.map((member) => member.User_id),
+        text: `canceled their request to join ${team.name}.`,
+        href: `/team/${teamId}`,
+      },
+    };
+  });
 }
 }

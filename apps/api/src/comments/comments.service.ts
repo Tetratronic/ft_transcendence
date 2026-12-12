@@ -133,16 +133,29 @@ export class CommentsService {
         if (comment.authorId !== userId && !(await this.canModerate(userId)))
             throw new ForbiddenException('You cannot delete this comment');
         
-        await this.prisma.comment.delete({
-            where: {id: commentId},
-        });
+        return this.notifications.withNotification(async (tx) => {
+            await tx.comment.delete({
+                where: { id: commentId },
+            });
 
-        const commentCount = await this.prisma.comment.count({
-            where: {postId},
+            const commentCount = await tx.comment.count({
+                where: { postId },
+            });
+            return {
+                result: {
+                    deleted: true,
+                    commentCount,
+                },
+                notice:
+                    comment.authorId !== userId
+                        ? {
+                              actorId: userId,
+                              recipientId: comment.authorId,
+                              text: 'deleted your comment.',
+                              href: `/dashboard/posts/${postId}`,
+                          }
+                        : undefined,
+            };
         });
-        return {
-            deleted: true,
-            commentCount,
-        };
     }
 }

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createDirectConversation } from "@/lib/chat-api";
+import { withMutationToast } from "@/lib/mutation-notifications";
 import type { Friendship } from "../types";
 import { RequestUser } from "./FriendRequests";
 import { blockUser, getFriends, removeFriend } from "../friends-api";
@@ -119,11 +120,14 @@ export function FriendsList({
     };
   }, [socket, reload]);
 
-  async function handleMessage(friendshipId: string, userId: string) {
+  async function handleMessage(friendshipId: string, userId: string, username: string) {
     setActingFriendshipId(friendshipId);
     setActionError(null);
     try {
-      const { id } = await createDirectConversation(userId);
+      const { id } = await withMutationToast(
+        createDirectConversation(userId),
+        `Conversation with @${username} opened.`,
+      );
       router.push(`/chat?conversation=${encodeURIComponent(id)}`);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Unable to open conversation.");
@@ -209,7 +213,7 @@ export function FriendsList({
                   size="sm"
                   variant="outline"
                   disabled={actingFriendshipId !== null}
-                  onClick={() => void handleMessage(friendshipId, friend.id)}
+                  onClick={() => void handleMessage(friendshipId, friend.id, friend.username)}
                 >
                   Message
                 </Button>

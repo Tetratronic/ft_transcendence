@@ -190,16 +190,14 @@ export class AdminUsersService {
 
     try {
       const updated = await this.notifications.withNotification(async (tx) => {
-        let previousRole: GlobalRole | undefined;
         if (data.role !== undefined) {
           await lockAuthUser(tx, id);
-          const current = await tx.user.findUnique({
-            where: { id },
-            select: { role: true },
-          });
-          if (!current) throw new NotFoundException('User not found');
-          previousRole = current.role;
         }
+        const current = await tx.user.findUnique({
+          where: { id },
+          select: { email: true, username: true, role: true },
+        });
+        if (!current) throw new NotFoundException('User not found');
 
         const user = await tx.user.update({
           where: { id },
@@ -212,16 +210,30 @@ export class AdminUsersService {
             data: { revokedAt: new Date() },
           });
         }
-        if (previousRole === undefined || previousRole === user.role) {
+
+        const roleChanged = data.role !== undefined && current.role !== user.role;
+        const detailsChanged =
+          dto.password !== undefined ||
+          (data.email !== undefined && data.email !== current.email) ||
+          (data.username !== undefined && data.username !== current.username);
+
+        if (!roleChanged && !detailsChanged) {
           return { result: user };
         }
+
+        const text =
+          roleChanged && detailsChanged
+            ? `updated your account details and changed your role to ${user.role}.`
+            : roleChanged
+              ? `changed your account role to ${user.role}.`
+              : 'updated your account details.';
 
         return {
           result: user,
           notice: {
             actorId,
             recipientId: id,
-            text: `changed your account role to ${user.role}.`,
+            text,
             href: '/profile',
           },
         };
